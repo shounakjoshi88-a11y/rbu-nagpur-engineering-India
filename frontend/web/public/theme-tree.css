@@ -70,7 +70,7 @@ html{scrollbar-color:var(--border-strong) var(--bg);scrollbar-width:thin}
 }
 .tricolour span{display:block}
 .tricolour span:first-child{background:var(--flag-saffron)}
-.tricolour span:nth-child(2){background:var(--bg);position:relative;border-inline:1px solid var(--border)}
+.tricolour span:nth-child(2){background:var(--bg);position:relative;border-inline:1px solid var(--border);border-block:1px solid var(--border)}
 .tricolour span:nth-child(2)::after{
   content:"";position:absolute;left:50%;top:50%;width:8px;height:8px;
   border:1px solid var(--royal);border-radius:50%;transform:translate(-50%,-50%)
@@ -246,7 +246,7 @@ main{position:relative;z-index:2}
 }
 
 /* ---------------- theme-tree specifics ---------------- */
-.tree-hero{min-height:min(880px,92svh)}
+.tree-hero{min-height:min(640px,78svh)}
 /* No boxed hero. Copy sits directly on the canvas; the flag rule above is
    the only framing device. */
 #hero .hero__veil{display:none}

@@ -28,7 +28,7 @@
 
   var W = 900, H = 520;            // viewBox coordinate space
   var GROUND = H - 26;
-  var TRUNK_X = 150;
+  var TRUNK_X = 450;
   var TRUNK_END = 10;
   var TIP = { x: TRUNK_X, y: TRUNK_END };
 
@@ -109,7 +109,8 @@
     crown.forEach(function (b) {
       var p = trunkPoint(b.t);
       var rad = (b.ang * Math.PI) / 180;
-      var ex = p.x + Math.cos(rad) * b.len, ey = p.y + Math.sin(rad) * b.len;
+      var ex = Math.max(28, Math.min(W - 28, p.x + Math.cos(rad) * b.len));
+      var ey = Math.max(20, Math.min(H - 90, p.y + Math.sin(rad) * b.len));
       crownEnds.push({ x: ex, y: ey });
       el("path", {
         d: curve(p.x, p.y, ex, ey, 26, rand), fill: "none", stroke: b.col,
@@ -130,6 +131,8 @@
     /* canopy: leaf clusters along the crown */
     var leafGroup = el("g", {});
     function leafBlob(cx, cy, s) {
+      cx = Math.max(36, Math.min(W - 36, cx));
+      cy = Math.max(28, Math.min(H - 70, cy));
       for (var j = 0; j < 7; j++) {
         var ang = (j / 7) * Math.PI * 2 + rand();
         var d = 10 + rand() * 18;
