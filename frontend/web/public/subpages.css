@@ -88,6 +88,10 @@
 .source-note a{color:var(--ink-2);text-decoration:none;border-bottom:1px solid var(--rule-2)}
 .source-note a:hover{color:var(--ink);border-color:var(--ink)}
 
+/* Subpages keep their content static. The single entrance lives on the
+   home page hero; there is no scroll-triggered fade on every section. */
+.js [data-reveal],.js [data-reveal].in{opacity:1;transform:none;transition:none}
+
 @media (prefers-reduced-motion:reduce){
-  .page-sec [data-reveal],.page-hero [data-reveal]{opacity:1;transform:none;transition:none}
+  *,*::before,*::after{transition-duration:0.01ms !important;animation-duration:0.01ms !important;animation-iteration-count:1 !important}
 }
