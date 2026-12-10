@@ -159,7 +159,7 @@
    behind it, so content never depends on the animation. */
 .page-sec--banyan{background:var(--surface-alt)}
 .banyan{
-  --trunk-x:150px;
+  --trunk-x:16.667%;
   position:relative;margin-top:clamp(32px,4vw,48px);
   min-height:clamp(560px,86vh,880px)
 }

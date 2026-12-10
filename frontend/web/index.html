@@ -372,9 +372,16 @@
     }
   });
 
-t  /* the banyan timeline */
-  if (window.mountBanyan) {
-    mountBanyan(document.getElementById("banyan-tree"), { seed: 7 });
+  /* the banyan timeline (theme-flag.js is deferred, so wait if needed) */
+  var initBanyan = function () {
+    if (window.mountBanyan) {
+      mountBanyan(document.getElementById("banyan-tree"), { seed: 7 });
+    }
+  };
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initBanyan);
+  } else {
+    initBanyan();
   }
 
   /* one reveal observer for the copy */

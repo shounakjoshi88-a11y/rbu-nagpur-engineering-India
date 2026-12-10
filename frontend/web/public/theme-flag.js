@@ -161,13 +161,13 @@
       buds.forEach(function (b) {
         var t = parseFloat(b.getAttribute("data-t")) || 0;
         b.style.opacity = p >= t ? 1 : 0;
-        b.style.transform = p >= t ? "scale(1)" : "scale(0.6)";
+        b.style.transform = p >= t ? "translate(-50%,-50%) scale(1)" : "translate(-50%,-50%) scale(0.6)";
       });
       cards.forEach(function (c) {
         var t = parseFloat(c.getAttribute("data-t")) || 0;
         var on = p >= t;
         c.style.opacity = on ? 1 : 0;
-        c.style.transform = on ? "none" : "translateY(10px)";
+        c.style.transform = on ? "translateY(-50%)" : "translateY(calc(-50% + 10px))";
         c.style.pointerEvents = on ? "auto" : "none";
         var img = c.querySelector("img");
         if (img && !img.dataset.warmed) {
