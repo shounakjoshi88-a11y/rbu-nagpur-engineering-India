@@ -20,4 +20,4 @@ docs/        design notes and decisions
 .github/     CI and deploy workflows
 ~~~
 
-This scaffold contains folders and placeholders only. Application code and dependencies come in the next steps.
+`frontend/web/` now contains the public site imported from `shounakjoshi88-a11y/web-demo-site` (white Tree theme at `/`, classic theme at `/classic.html`). `frontend/admin/` and `backend/` are still placeholders; their code comes in later steps.

@@ -1,0 +1,811 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Engineering India RBU — Think nationally, act locally.</title>
+<meta name="description" content="Engineering India is a student-driven community at RBU: 350+ coordinators across eight engineering colleges, building ideas and initiatives that create meaningful impact.">
+<meta name="theme-color" content="#efe3c2">
+<meta property="og:title" content="Engineering India RBU">
+<meta property="og:description" content="A student-driven community building ideas, initiatives and experiences that create meaningful impact.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="media/cover.jpg">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%2316140f'/%3E%3Ctext x='32' y='44' font-family='Georgia,serif' font-size='30' fill='%23efe3c2' text-anchor='middle'%3EEI%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;1,9..144,300&family=Archivo:wght@300;400;500&family=Noto+Serif+Devanagari:wght@300;400&display=swap">
+<style>
+:root{
+  --paper:#efe3c2;
+  --ink:#16140f;
+  --ink-2:#3d372b;
+  --muted:#6f6555;
+  --rule:rgba(22,20,15,.15);
+  --rule-2:rgba(22,20,15,.34);
+  --accent:#8f2f21;
+  --gutter:clamp(20px,5vw,72px);
+  --max:1360px;
+  --ease:cubic-bezier(.22,.68,.16,1);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{
+  margin:0;background:var(--paper);color:var(--ink);
+  font-family:Archivo,system-ui,-apple-system,"Segoe UI",sans-serif;
+  font-size:17px;line-height:1.7;font-weight:300;
+  -webkit-font-smoothing:antialiased;overflow-x:hidden;
+}
+body::after{ /* one pass of paper grain over the whole document */
+  content:"";position:fixed;inset:0;z-index:90;pointer-events:none;opacity:.045;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+img{max-width:100%;display:block}
+a{color:inherit}
+::selection{background:var(--ink);color:var(--paper)}
+html{scrollbar-color:rgba(22,20,15,.35) transparent;scrollbar-width:thin}
+::-webkit-scrollbar{width:11px}
+::-webkit-scrollbar-track{background:var(--paper)}
+::-webkit-scrollbar-thumb{background:rgba(22,20,15,.28);border-radius:11px;border:4px solid var(--paper)}
+[id]{scroll-margin-top:96px}
+
+.wrap{width:100%;max-width:var(--max);margin:0 auto;padding:0 var(--gutter)}
+.skip{position:absolute;left:-9999px;top:12px;z-index:100;background:var(--ink);color:var(--paper);
+  padding:10px 16px;border-radius:999px;font-size:13px;text-decoration:none}
+.skip:focus{left:16px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:2px}
+
+/* ---------------- nav ---------------- */
+.nav{
+  position:fixed;inset:0 0 auto;z-index:50;border-bottom:1px solid transparent;
+  transition:background-color .45s var(--ease),border-color .45s var(--ease),
+             backdrop-filter .45s var(--ease),transform .45s var(--ease);
+}
+.nav.scrolled{
+  background:rgba(239,227,194,.84);
+  -webkit-backdrop-filter:blur(14px) saturate(1.1);
+  backdrop-filter:blur(14px) saturate(1.1);
+  border-bottom-color:var(--rule);
+}
+.nav.hidden{transform:translateY(-101%)}
+.nav__row{display:flex;align-items:center;justify-content:space-between;gap:28px;height:76px}
+.brand{display:flex;align-items:center;gap:11px;text-decoration:none;letter-spacing:-.01em}
+.brand__logo{height:60px;width:auto;display:block}
+@media (max-width:700px){.brand__logo{height:48px}}
+.nav__links{display:flex;align-items:center;gap:clamp(16px,2.2vw,34px);font-size:13px;color:var(--ink-2)}
+.nav__links a{position:relative;text-decoration:none;padding:4px 0}
+.nav__links a::after{
+  content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:currentColor;
+  transform:scaleX(0);transform-origin:left;transition:transform .4s var(--ease)
+}
+.nav__links a:hover::after,.nav__links a:focus-visible::after{transform:scaleX(1)}
+
+.theme-toggle{border:1px solid var(--rule-2);padding:4px 10px;border-radius:999px;font-size:12px}
+/* the links row (with the desktop toggle) hides ≤880px — keep a pill on mobile */
+.theme-toggle--m{display:none}
+@media (max-width:880px){
+  .theme-toggle--m{display:inline-flex;align-items:center;padding:6px 12px;background:#fff}
+}
+
+.btn{
+  display:inline-flex;align-items:center;gap:10px;text-decoration:none;
+  background:var(--ink);color:var(--paper);border-radius:999px;
+  font-size:13px;font-weight:400;letter-spacing:.01em;
+  padding:12px 21px;border:1px solid var(--ink);
+  transition:background-color .3s var(--ease),color .3s var(--ease)
+}
+.btn svg{transition:transform .3s var(--ease)}
+.btn:hover{background:transparent;color:var(--ink)}
+.btn:hover svg{transform:translate(2px,-2px)}
+.btn--sm{padding:9px 16px;font-size:12.5px}
+.btn--light{background:var(--paper);color:var(--ink);border-color:var(--paper)}
+.btn--light:hover{background:transparent;color:var(--paper)}
+
+/* ---------------- hero ---------------- */
+.hero{
+  position:relative;min-height:100svh;display:flex;flex-direction:column;
+  padding-top:76px;overflow:hidden;isolation:isolate
+}
+.hero__art{position:absolute;inset:0;z-index:0;pointer-events:none}
+.hero__art iframe{
+  position:absolute;top:0;left:0;width:152%;height:100%;border:0;pointer-events:none;
+  transform:translateY(calc(var(--drift,0) * 1px))
+}
+.hero__veil{
+  position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:
+    linear-gradient(90deg,rgba(239,227,194,.97) 0%,rgba(239,227,194,.93) 26%,rgba(239,227,194,.52) 46%,rgba(239,227,194,0) 62%),
+    linear-gradient(180deg,rgba(239,227,194,.95) 0%,rgba(239,227,194,0) 20%),
+    linear-gradient(0deg,rgba(239,227,194,.97) 0%,rgba(239,227,194,.55) 12%,rgba(239,227,194,0) 30%)
+}
+.hero__inner{
+  position:relative;z-index:2;flex:1;display:flex;flex-direction:column;justify-content:center;
+  padding-top:clamp(24px,4vh,56px);padding-bottom:clamp(28px,5vh,64px)
+}
+.eyebrow{display:flex;align-items:center;gap:10px;margin:0 0 clamp(18px,2.4vw,28px);
+  font-size:12px;letter-spacing:.06em;color:var(--muted)}
+.eyebrow i{width:5px;height:5px;background:var(--accent);border-radius:50%;display:block;flex:0 0 auto}
+h1{
+  font-family:Fraunces,Georgia,"Times New Roman",serif;
+  font-weight:300;font-variation-settings:"opsz" 144;
+  font-size:clamp(3rem,5.7vw,5.1rem);
+  line-height:.94;letter-spacing:-.035em;margin:0;max-width:16em
+}
+h1 .l{display:block;overflow:hidden;padding-bottom:.06em}
+h1 .l > span{display:block;transform:translateY(105%);transition:transform 1.15s var(--ease)}
+h1 .l:nth-child(2) > span{transition-delay:.09s}
+body.is-ready h1 .l > span{transform:translateY(0)}
+.lede{margin:clamp(22px,2.6vw,32px) 0 0;max-width:46ch;
+  font-size:clamp(1rem,1.2vw,1.06rem);line-height:1.68;color:var(--ink-2)}
+.actions{display:flex;align-items:center;gap:clamp(16px,2vw,28px);margin-top:clamp(26px,3.2vw,40px);flex-wrap:wrap}
+.link{display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-size:13.5px;
+  color:var(--ink);padding-bottom:3px;border-bottom:1px solid var(--rule-2);
+  transition:border-color .3s var(--ease)}
+.link svg{transition:transform .3s var(--ease)}
+.link:hover{border-color:var(--ink)}
+.link:hover svg{transform:translate(2px,-2px)}
+
+[data-load]{opacity:0;transform:translateY(14px);transition:opacity .85s var(--ease),transform .85s var(--ease)}
+body.is-ready [data-load]{opacity:1;transform:none}
+.eyebrow[data-load]{transition-delay:.05s}
+.lede[data-load]{transition-delay:.42s}
+.actions[data-load]{transition-delay:.52s}
+
+.hero__stats{
+  position:relative;z-index:2;border-top:1px solid var(--rule);
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:clamp(16px,3vw,48px);padding:clamp(18px,2.2vw,26px) 0 clamp(22px,3vw,30px)
+}
+.stat{display:flex;align-items:baseline;gap:14px}
+.stat b{font-family:Fraunces,Georgia,serif;font-weight:300;font-size:clamp(1.5rem,2.2vw,2rem);
+  letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--muted);letter-spacing:.02em;line-height:1.4}
+
+/* ---------------- sections ---------------- */
+section{position:relative}
+.sec{padding:clamp(64px,8vw,112px) 0}
+#association{padding-bottom:clamp(40px,4.5vw,64px)}
+.sec--tight{padding:clamp(64px,8vw,110px) 0}
+.label{font-size:11.5px;letter-spacing:.08em;color:var(--muted);display:flex;align-items:center;gap:9px}
+.label::before{content:"";width:16px;height:1px;background:var(--rule-2);display:block;flex:0 0 auto}
+
+h2{font-family:Fraunces,Georgia,serif;font-weight:300;font-variation-settings:"opsz" 96;
+  font-size:clamp(1.85rem,3.3vw,2.85rem);line-height:1.14;letter-spacing:-.028em;margin:0;max-width:24em}
+.prose{margin:clamp(20px,2.6vw,30px) 0 0;max-width:60ch;color:var(--ink-2)}
+.prose p{margin:0 0 1em}
+.prose p:last-child{margin-bottom:0}
+
+.about__grid{display:grid;grid-template-columns:minmax(0,.32fr) minmax(0,1fr);gap:clamp(26px,6vw,90px)}
+.quote{margin:clamp(38px,5vw,60px) 0 0;padding-top:clamp(24px,3vw,32px);
+  border-top:1px solid var(--rule);max-width:44ch}
+.quote p{margin:0;font-family:Fraunces,Georgia,serif;font-style:italic;font-weight:300;
+  font-size:clamp(1.3rem,2.1vw,1.75rem);line-height:1.32;letter-spacing:-.02em}
+.quote footer{margin-top:14px;font-size:12px;color:var(--muted);letter-spacing:.02em}
+
+/* photography */
+.figure{margin:0}
+.figure img{width:100%;height:auto;display:block;border:1px solid var(--rule);background:#e4d7b4}
+.figure figcaption{margin-top:12px;font-size:12px;color:var(--muted);
+  display:flex;align-items:baseline;justify-content:space-between;gap:16px}
+.figure figcaption b{font-weight:400;color:var(--ink-2)}
+.about__photo{margin-top:clamp(48px,6vw,84px)}
+
+/* festival band */
+.band{background:var(--ink);color:var(--paper);padding:clamp(76px,9.5vw,140px) 0}
+.band .label{color:rgba(239,227,194,.6)}
+.band .label::before{background:rgba(239,227,194,.4)}
+.band h2{color:var(--paper);font-size:clamp(1.9rem,3.6vw,3rem);max-width:20em}
+.band__grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.92fr);
+  gap:clamp(34px,5vw,76px);align-items:center}
+.band .sanskrit{font-family:"Noto Serif Devanagari",Fraunces,serif;font-weight:300;
+  font-size:clamp(1.1rem,1.9vw,1.5rem);line-height:1.5;color:rgba(239,227,194,.78);
+  margin:clamp(18px,2.4vw,26px) 0 0}
+.band .prose{color:rgba(239,227,194,.72)}
+.band .figure img{border-color:rgba(239,227,194,.22);background:#1d1a14}
+.band .figure figcaption{color:rgba(239,227,194,.55)}
+.band__foot{display:flex;align-items:baseline;justify-content:space-between;gap:24px;flex-wrap:wrap;
+  margin-top:clamp(38px,5vw,60px);padding-top:clamp(20px,2.4vw,26px);
+  border-top:1px solid rgba(239,227,194,.18)}
+.band__foot a{color:var(--paper);text-decoration:none;font-size:13.5px;display:inline-flex;align-items:center;gap:8px;
+  border-bottom:1px solid rgba(239,227,194,.4);padding-bottom:3px}
+.band__foot a:hover{border-color:var(--paper)}
+.band__foot span{font-size:12px;color:rgba(239,227,194,.55)}
+
+/* events */
+#events{overflow:hidden}
+#events .wrap{position:relative;z-index:1}
+.ribbon{position:absolute;inset:0;z-index:0;pointer-events:none}
+.events{margin-top:clamp(30px,3.8vw,48px);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(18px,2.4vw,32px)}
+.event{margin:0;display:flex;flex-direction:column;gap:12px}
+.event__img{overflow:hidden;aspect-ratio:3/2;border:1px solid var(--rule);background:#e4d7b4}
+.event__img img{width:100%;height:100%;object-fit:cover;transition:transform .7s var(--ease)}
+.event:hover .event__img img{transform:scale(1.045)}
+.event figcaption{display:flex;flex-direction:column;gap:3px}
+.event figcaption b{font-weight:400;font-size:14px;color:var(--ink)}
+.event figcaption span{font-size:12px;color:var(--muted);line-height:1.5}
+.event--wide{grid-column:span 2}
+
+/* association */
+.assoc__grid{display:grid;grid-template-columns:minmax(0,.32fr) minmax(0,1fr);gap:clamp(26px,6vw,90px)}
+.domains{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;
+  margin:clamp(34px,4.5vw,52px) 0 0;border-top:1px solid var(--rule)}
+.domains span{padding:16px 0 0;font-size:13px;color:var(--ink-2);border-right:1px solid var(--rule)}
+.domains span:last-child{border-right:0}
+.domains span:nth-child(n+2){padding-left:clamp(12px,2vw,24px)}
+.assoc__logo{height:60px;width:auto;margin-top:clamp(26px,3.5vw,40px)}
+@media (max-width:880px){.assoc__logo{margin-top:20px;height:52px}}
+
+/* join */
+.join{padding:0 0 clamp(64px,8vw,112px)}
+.join__inner{border-top:1px solid var(--rule);padding-top:clamp(32px,3.6vw,52px)}
+.join h2{font-size:clamp(2.2rem,5vw,4rem);max-width:18em;line-height:1.02}
+.join .actions{margin-top:clamp(30px,3.6vw,46px)}
+.join__mail{font-size:13px;color:var(--muted)}
+.join__mail a{color:var(--ink-2);text-decoration:none;border-bottom:1px solid var(--rule-2);padding-bottom:2px}
+.join__mail a:hover{color:var(--ink);border-color:var(--ink)}
+
+/* footer */
+.foot{background:var(--ink);color:var(--paper);padding:clamp(52px,6vw,80px) 0 clamp(28px,3vw,40px)}
+.foot__grid{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(2,minmax(0,.7fr));gap:clamp(28px,5vw,64px)}
+.foot__mark{font-family:Fraunces,Georgia,serif;font-weight:300;font-size:clamp(1.5rem,2.4vw,2.1rem);
+  letter-spacing:-.03em;line-height:1.1;margin:0 0 12px}
+.foot p{margin:0;font-size:13px;color:rgba(239,227,194,.6);max-width:34ch;line-height:1.6}
+.foot h3{font-size:11.5px;letter-spacing:.08em;color:rgba(239,227,194,.5);font-weight:400;margin:0 0 14px}
+.foot ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px;font-size:13.5px}
+.foot ul a{color:rgba(239,227,194,.86);text-decoration:none}
+.foot ul a:hover{color:var(--paper);text-decoration:underline;text-underline-offset:3px}
+.foot__base{display:flex;align-items:baseline;justify-content:space-between;gap:20px;flex-wrap:wrap;
+  margin-top:clamp(40px,5vw,64px);padding-top:20px;border-top:1px solid rgba(239,227,194,.16);
+  font-size:12px;color:rgba(239,227,194,.48)}
+
+/* reveal */
+.js [data-reveal]{opacity:0;transform:translateY(22px);transition:opacity .9s var(--ease),transform .9s var(--ease)}
+.js [data-reveal].in{opacity:1;transform:none}
+
+/* ---------------- responsive ---------------- */
+@media (max-width:1080px){
+  .hero__art iframe{width:118%}
+  .hero__veil{background:
+    linear-gradient(90deg,rgba(239,227,194,.96) 0%,rgba(239,227,194,.9) 40%,rgba(239,227,194,.45) 66%,rgba(239,227,194,0) 84%),
+    linear-gradient(180deg,rgba(239,227,194,.96) 0%,rgba(239,227,194,0) 22%),
+    linear-gradient(0deg,rgba(239,227,194,.98) 0%,rgba(239,227,194,.6) 14%,rgba(239,227,194,0) 34%)}
+  .band__grid{grid-template-columns:1fr;gap:clamp(28px,4vw,44px)}
+}
+@media (max-width:880px){
+  .nav__links{display:none}
+  .about__grid,.assoc__grid{grid-template-columns:1fr;gap:clamp(20px,4vw,32px)}
+  .hero__stats{grid-template-columns:1fr;gap:12px}
+  .stat{justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--rule);padding-bottom:12px}
+  .stat:last-child{border-bottom:0;padding-bottom:0}
+  .domains{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .domains span:nth-child(2n){border-right:0}
+  .domains span:nth-child(n+3){padding-top:20px}
+  .events{grid-template-columns:1fr;gap:24px}
+  .event--wide{grid-column:auto}
+  .event__img{aspect-ratio:4/3}
+  .foot__grid{grid-template-columns:1fr;gap:32px}
+}
+@media (min-width:701px) and (max-width:880px){
+  /* the single-column thread runs behind the captions here, so they sit
+     on their own piece of paper */
+  .event figcaption{background:var(--paper)}
+}
+@media (max-width:700px){
+  body{font-size:16px}
+  .hero{padding-top:68px}
+  .nav__row{height:68px}
+  .hero__art iframe{width:100%}
+  .hero__veil{background:
+    linear-gradient(180deg,rgba(239,227,194,.97) 0%,rgba(239,227,194,.9) 34%,rgba(239,227,194,.72) 52%,rgba(239,227,194,.9) 72%,rgba(239,227,194,.99) 100%)}
+  h1{font-size:clamp(2.6rem,11vw,3.4rem)}
+  .hero__inner{justify-content:flex-end;padding-bottom:clamp(24px,5vh,48px)}
+  .lede{max-width:38ch}
+  .figure figcaption{flex-direction:column;gap:2px}
+
+  /* phones: the events become a deck of cards — each one sticks, and the
+     next rides up over it, leaving the stack fanned out behind */
+  #events{overflow:visible}
+  .ribbon{display:none}
+  .events{display:block}
+  .event{
+    position:sticky;
+    top:calc(80px + var(--i,0) * 7px);
+    background:#f6ecd2;
+    border:1px solid var(--rule);
+    box-shadow:0 24px 48px -30px rgba(22,20,15,.5);
+    padding:10px 10px 18px;
+    margin-bottom:18px;
+    transform:rotate(-.4deg);
+  }
+  .event:nth-child(even){transform:rotate(.4deg)}
+  .event__img{aspect-ratio:4/3;border:0;border-radius:2px}
+  .event figcaption{padding:0 2px}
+  .js .events .event,.js .events .event.in{opacity:1;transform:rotate(-.4deg)}
+  .js .events .event:nth-child(even),.js .events .event:nth-child(even).in{transform:rotate(.4deg)}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  h1 .l > span{transform:none;transition:none}
+  [data-load],.js [data-reveal]{opacity:1;transform:none;transition:none}
+  .hero__art iframe{transform:none}
+  .nav{transition:none}
+  .nav.hidden{transform:none}
+}
+</style>
+</head>
+<body>
+<script>document.documentElement.classList.remove("no-js");document.documentElement.classList.add("js")</script>
+
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav" id="nav">
+  <div class="wrap nav__row">
+    <a class="brand" href="./" aria-label="Engineering India RBU, home">
+      <img class="brand__logo" src="/media/ei-logo.png" width="434" height="212" alt="Engineering India">
+    </a>
+    <nav class="nav__links" aria-label="Primary">
+      <a href="#about">About</a>
+      <a href="#abhyudaya">Abhyudaya</a>
+      <a href="#events">Events</a>
+      <a href="#association">Vidarbha Vaibhav</a>
+      <a href="index.html" class="theme-toggle">Theme: Tree</a>
+      <a href="#join">Join</a>
+    </nav>
+    <a href="index.html" class="theme-toggle theme-toggle--m" aria-label="Switch to the Tree theme">Theme: Tree</a>
+    <a class="btn btn--sm" href="#join">
+      Join us
+      <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2 10 10 2M4 2h6v6"/></svg>
+    </a>
+  </div>
+</header>
+
+<main id="main">
+
+  <!-- ============ hero ============ -->
+  <section class="hero" aria-label="Engineering India RBU">
+    <div class="hero__art" aria-hidden="true">
+      <iframe src="butterfly/?embed=1" title="" tabindex="-1" loading="eager" scrolling="no"></iframe>
+    </div>
+    <div class="hero__veil" aria-hidden="true"></div>
+
+    <div class="wrap hero__inner">
+      <p class="eyebrow" data-load><i></i>Nagpur, Maharashtra</p>
+      <h1>
+        <span class="l"><span>Think nationally,</span></span>
+        <span class="l"><span>act locally.</span></span>
+      </h1>
+      <p class="lede" data-load>
+        A student-driven community building ideas, initiatives and experiences
+        that create meaningful impact — 350 coordinators across eight
+        engineering colleges.
+      </p>
+      <div class="actions" data-load>
+        <a class="link" href="#abhyudaya">
+          See Abhyudaya
+          <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M6 1v10M1.5 6.5 6 11l4.5-4.5"/></svg>
+        </a>
+      </div>
+    </div>
+
+    <div class="wrap">
+      <div class="hero__stats">
+        <div class="stat"><b>2010</b><span>Established</span></div>
+        <div class="stat"><b>8</b><span>Engineering colleges</span></div>
+        <div class="stat"><b>350+</b><span>Coordinators</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ about ============ -->
+  <section class="sec" id="about">
+    <div class="wrap">
+      <div class="about__grid">
+        <div data-reveal>
+          <p class="label">Who we are</p>
+        </div>
+        <div>
+          <h2 data-reveal>A community built around action.</h2>
+          <div class="prose" data-reveal>
+            <p>
+              Engineering India brings together ideas, people and initiatives to
+              create experiences that leave something behind. Not a club with a
+              calendar, but a network of students who organise, build and follow
+              through.
+            </p>
+            <p>
+              The work is social as much as technical: teaching, outreach,
+              festivals, and the unglamorous logistics that make any of it
+              possible.
+            </p>
+          </div>
+          <blockquote class="quote" data-reveal>
+            <p>&ldquo;Manpower without unity is not a strength.&rdquo;</p>
+            <footer>Sardar Vallabhbhai Patel</footer>
+          </blockquote>
+        </div>
+      </div>
+
+      <figure class="figure about__photo" data-reveal>
+        <img src="/media/cover.jpg" srcset="/media/cover-sm.jpg 1100w, media/cover.jpg 2200w"
+             sizes="(max-width: 880px) 100vw, 1216px"
+             width="2200" height="1467" loading="lazy" decoding="async"
+             alt="Engineering India members gathered in a hall at RBU.">
+        <figcaption><b>The chapter, together</b><span>Full membership, RBU</span></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ============ abhyudaya ============ -->
+  <section class="band" id="abhyudaya">
+    <div class="wrap">
+      <div class="band__grid">
+        <div>
+          <p class="label" data-reveal>Abhyudaya</p>
+          <h2 data-reveal>Central Nagpur&rsquo;s largest socio-technical festival.</h2>
+          <p class="sanskrit" data-reveal lang="sa">परं वैभवं नेतुमेतत् स्वराष्ट्रम्</p>
+          <div class="prose" data-reveal>
+            <p>
+              A student-driven initiative that brings together ideas, people and
+              experiences to create meaningful impact in the community — organised
+              entirely by students, for the city around them.
+            </p>
+          </div>
+        </div>
+        <figure class="figure" data-reveal>
+          <img src="/media/abhyudaya-25.webp" width="1600" height="901" loading="lazy" decoding="async"
+               alt="Engineering India members holding large ABHYUDAYA 25 letters at the festival.">
+          <figcaption><b>Abhyudaya &rsquo;25</b><span>RBU</span></figcaption>
+        </figure>
+      </div>
+      <div class="band__foot">
+        <a href="https://www.youtube.com/@EngineeringIndia_RBU" target="_blank" rel="noopener">
+          Watch on YouTube
+          <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2 10 10 2M4 2h6v6"/></svg>
+        </a>
+        <span>Nagpur, Maharashtra</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ events ============ -->
+  <section class="sec" id="events">
+    <svg class="ribbon" id="ribbon" aria-hidden="true"></svg>
+    <div class="wrap">
+      <h2 data-reveal>The year, told in events.</h2>
+      <p class="prose" data-reveal>
+        Festivals, workshops, outreach and industrial visits — planned and run by
+        the students themselves.
+      </p>
+
+      <div class="events">
+        <figure class="event event--wide" data-reveal>
+          <div class="event__img"><img src="/media/friendship-day.webp" width="1400" height="1050" loading="lazy" decoding="async" alt="Members with children during Friendship Day celebrations."></div>
+          <figcaption><b>Friendship Day Celebration</b><span>Sharing joy, building bonds.</span></figcaption>
+        </figure>
+        <figure class="event" data-reveal>
+          <div class="event__img"><img src="/media/independence-day.webp" width="1050" height="1400" loading="lazy" decoding="async" alt="Members gathered under a tree on Independence Day."></div>
+          <figcaption><b>Balsadan Visit</b><span>Independence Day</span></figcaption>
+        </figure>
+        <figure class="event" data-reveal>
+          <div class="event__img"><img src="/media/central-orientation.webp" width="1400" height="1050" loading="lazy" decoding="async" alt="Members outside a school building during central orientation."></div>
+          <figcaption><b>Central Orientation</b><span>Connecting coordinators, building a stronger community.</span></figcaption>
+        </figure>
+        <figure class="event" data-reveal>
+          <div class="event__img"><img src="/media/engineers-day.webp" width="1400" height="1050" loading="lazy" decoding="async" alt="Members with students during a career session on Engineer's Day."></div>
+          <figcaption><b>National Engineer&rsquo;s Day</b><span>Inspiring dreams, guiding futures.</span></figcaption>
+        </figure>
+        <figure class="event" data-reveal>
+          <div class="event__img"><img src="/media/seva-sankalp2.webp" width="1280" height="725" loading="lazy" decoding="async" alt="Students sitting with elderly residents during a Seva Sankalp visit."></div>
+          <figcaption><b>Seva Sankalp 2.0</b><span>Sharing joy, gaining wisdom.</span></figcaption>
+        </figure>
+        <figure class="event event--wide" data-reveal>
+          <div class="event__img"><img src="/media/republic-day.webp" width="1400" height="1050" loading="lazy" decoding="async" alt="Members visiting Sitabuldi Fort for Republic Day."></div>
+          <figcaption><b>Sitabuldi Fort Visit</b><span>Exploring, connecting and creating memories.</span></figcaption>
+        </figure>
+        <figure class="event" data-reveal>
+          <div class="event__img"><img src="/media/youth-day.webp" width="1400" height="1050" loading="lazy" decoding="async" alt="Members at the National Youth Day programme."></div>
+          <figcaption><b>National Youth Day</b><span>Youth today, leaders of a Viksit Bharat tomorrow.</span></figcaption>
+        </figure>
+        <figure class="event" data-reveal>
+          <div class="event__img"><img src="/media/bhajan-clubbing.webp" width="1400" height="788" loading="lazy" decoding="async" alt="Members during a Bhajan Clubbing session."></div>
+          <figcaption><b>Bhajan Clubbing</b><span>Music, togetherness and positive vibes.</span></figcaption>
+        </figure>
+        <figure class="event" data-reveal>
+          <div class="event__img"><img src="/media/neurosync.webp" width="1280" height="960" loading="lazy" decoding="async" alt="Participants at the NeuroSync mental-health event."></div>
+          <figcaption><b>NeuroSync</b><span>With the Counselling Cell, RBU.</span></figcaption>
+        </figure>
+        <figure class="event" data-reveal>
+          <div class="event__img"><img src="/media/chatbot.webp" width="1400" height="1050" loading="lazy" decoding="async" alt="Attendees of the chatbot and RAG workshop."></div>
+          <figcaption><b>Chatbot &amp; RAG Workshop</b><span>With Prabodh Mahajan Ji, live from London.</span></figcaption>
+        </figure>
+        <figure class="event" data-reveal>
+          <div class="event__img"><img src="/media/infocepts.webp" width="1400" height="1050" loading="lazy" decoding="async" alt="Members during the InfoCept industrial visit."></div>
+          <figcaption><b>InfoCept Industrial Visit</b><span>Learning, connecting and growing.</span></figcaption>
+        </figure>
+        <figure class="event event--wide" data-reveal>
+          <div class="event__img"><img src="/media/airport-event.webp" width="1400" height="1050" loading="lazy" decoding="async" alt="Members at the felicitation ceremony with Dr. Prathosh AP."></div>
+          <figcaption><b>Felicitation Ceremony</b><span>Interaction with Dr. Prathosh AP, IISc Bengaluru.</span></figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ association ============ -->
+  <section class="sec" id="association">
+    <div class="wrap assoc__grid">
+      <div data-reveal>
+        <p class="label">Our association</p>
+        <img class="assoc__logo" src="/media/vidarbha-vaibhav-logo.png" width="1503" height="618"
+             alt="Vidarbha Vaibhav" loading="lazy">
+      </div>
+      <div>
+        <h2 data-reveal>Part of a larger vision for meaningful change.</h2>
+        <div class="prose" data-reveal>
+          <p>
+            Engineering India is the student arm of Vidarbha Vaibhav, an initiative
+            for holistic rural development across the Vidarbha region. It brings
+            together NGOs, academic institutions, students and corporates to address
+            challenges that no single group can solve alone.
+          </p>
+        </div>
+        <div class="domains" data-reveal>
+          <span>Education</span>
+          <span>Healthcare</span>
+          <span>Agriculture</span>
+          <span>Infrastructure</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ join ============ -->
+  <section class="join" id="join">
+    <div class="wrap">
+      <div class="join__inner">
+        <h2 data-reveal>Turn ideas into social impact.</h2>
+        <div class="prose" data-reveal>
+          <p>
+            Bring your ideas, skills and perspective to a community that believes
+            meaningful change begins with action. Recruitment opens each year.
+          </p>
+        </div>
+        <div class="actions" data-reveal>
+          <a class="btn" href="mailto:engineeringindia@rbu.ac.in">
+            Write to the team
+            <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2 10 10 2M4 2h6v6"/></svg>
+          </a>
+          <span class="join__mail">
+            or <a href="mailto:engineeringindia@rbu.ac.in">engineeringindia@rbu.ac.in</a>
+          </span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot__grid">
+      <div>
+        <p class="foot__mark">Engineering India</p>
+        <p>A student-driven community creating meaningful experiences through ideas, collaboration and action.</p>
+      </div>
+      <div>
+        <h3>Explore</h3>
+        <ul>
+          <li><a href="#about">About</a></li>
+          <li><a href="#abhyudaya">Abhyudaya</a></li>
+          <li><a href="#events">Events</a></li>
+          <li><a href="#association">Vidarbha Vaibhav</a></li>
+          <li><a href="#join">Join us</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Find us</h3>
+        <ul>
+          <li><a href="https://www.instagram.com/engineeringindia_rbu/" target="_blank" rel="noopener">Instagram</a></li>
+          <li><a href="https://www.linkedin.com/company/engineeringindia-2047/" target="_blank" rel="noopener">LinkedIn</a></li>
+          <li><a href="https://www.youtube.com/@EngineeringIndia_RBU" target="_blank" rel="noopener">YouTube</a></li>
+          <li><a href="mailto:engineeringindia@rbu.ac.in">Email</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="foot__base">
+      <span>&copy; 2026 Engineering India, RBU chapter</span>
+      <span>Nagpur, Maharashtra</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+(() => {
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const nav = document.getElementById("nav");
+  const art = document.querySelector(".hero__art iframe");
+
+  /* the type arrives first; the butterflies take their own time */
+  requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add("is-ready")));
+
+  let lastY = 0, ticking = false;
+  function onScroll() {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(() => {
+      const y = window.scrollY;
+      nav.classList.toggle("scrolled", y > 8);
+      nav.classList.toggle("hidden", y > 320 && y > lastY);
+      if (!reduce && art && y < window.innerHeight * 1.2) {
+        art.style.setProperty("--drift", (y * 0.12).toFixed(1));
+      }
+      lastY = y;
+      ticking = false;
+    });
+  }
+  addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+    }
+  }, { threshold: 0.15, rootMargin: "0px 0px -6% 0px" });
+  document.querySelectorAll("[data-reveal]").forEach((n) => io.observe(n));
+
+  /* on phones the event cards stack in a deck; each needs its own shelf */
+  document.querySelectorAll(".events .event")
+    .forEach((n, i) => n.style.setProperty("--i", i));
+
+  /* the tricolour thread: it enters from the left edge of the events grid,
+     passes through every card in reading order, and leaves at the right
+     edge — drawn forward by the scroll itself, so the photographs are
+     literally threaded together as you travel down the page. */
+  const sec = document.getElementById("events");
+  const svg = document.getElementById("ribbon");
+  if (sec && svg) {
+    const NS = "http://www.w3.org/2000/svg";
+    const stripes = ["#e98a31", "#f8f0dc", "#3e7c4f"].map((c) => {
+      const p = document.createElementNS(NS, "path");
+      p.setAttribute("fill", "none");
+      p.setAttribute("stroke", c);
+      svg.appendChild(p);
+      return p;
+    });
+    const pulse = document.createElementNS(NS, "path");
+    pulse.setAttribute("fill", "none");
+    pulse.setAttribute("stroke", "rgba(255,255,255,.8)");
+    pulse.setAttribute("stroke-linecap", "round");
+    svg.appendChild(pulse);
+
+    let W = 0, H = 0, sw = 8, lens = [0, 0, 0], plen = 0;
+
+    /* Catmull-Rom through every anchor, as one smooth ribbon */
+    function spline(pts) {
+      let d = "M " + pts[0].x.toFixed(1) + " " + pts[0].y.toFixed(1);
+      for (let i = 0; i < pts.length - 1; i++) {
+        const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1],
+              p3 = pts[Math.min(pts.length - 1, i + 2)];
+        d += " C " +
+          (p1.x + (p2.x - p0.x) / 6).toFixed(1) + " " + (p1.y + (p2.y - p0.y) / 6).toFixed(1) + ", " +
+          (p2.x - (p3.x - p1.x) / 6).toFixed(1) + " " + (p2.y - (p3.y - p1.y) / 6).toFixed(1) + ", " +
+          p2.x.toFixed(1) + " " + p2.y.toFixed(1);
+      }
+      return d;
+    }
+
+    /* offset a route sideways, so the three stripes stay three stripes
+       even when the thread runs vertically */
+    function offsetRoute(pts, d) {
+      return pts.map((p, i) => {
+        const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
+        const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+        return { x: p.x - (dy / len) * d, y: p.y + (dx / len) * d };
+      });
+    }
+
+    function build() {
+      W = sec.clientWidth;
+      H = sec.clientHeight;
+      svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+      sw = W < 700 ? 5 : W < 1080 ? 6.5 : 8;
+      stripes.forEach((p) => p.setAttribute("stroke-width", sw));
+      stripes.forEach((p) => p.setAttribute("stroke-linecap", "round"));
+      pulse.setAttribute("stroke-width", Math.max(2, sw - 5));
+
+      const sr = sec.getBoundingClientRect();
+      const sl = sr.left, st = sr.top;
+      const off = sw * 1.05;
+      let pts;
+
+      if (W < 880) {
+        /* one column: a single thread down the page, behind every photo,
+           surfacing in the gap under each caption */
+        const cards = [...sec.querySelectorAll(".event")].map((fig) => {
+          const ir = fig.querySelector(".event__img").getBoundingClientRect();
+          return { cx: ir.left - sl + ir.width / 2, cy: ir.top - st + ir.height / 2 };
+        });
+        if (!cards.length) return;
+        pts = [{ x: cards[0].cx, y: -60 }];
+        cards.forEach((c) => pts.push({ x: c.cx, y: c.cy }));
+      } else {
+        /* wide screens: a stitched weave. Each row is threaded left to
+           right, then right to left, the turns rounded off in the page
+           margins between rows — captions never touched */
+        const cards = [...sec.querySelectorAll(".event")].map((fig) => {
+          const ir = fig.querySelector(".event__img").getBoundingClientRect();
+          return { cx: ir.left - sl + ir.width / 2, left: ir.left - sl,
+                   right: ir.right - sl, t: ir.top - st, h: ir.height };
+        });
+        if (!cards.length) return;
+
+        const rows = [];
+        cards.forEach((c) => {
+          const r = rows[rows.length - 1];
+          if (r && Math.abs(r[0].t - c.t) < 60) r.push(c); else rows.push([c]);
+        });
+        rows.forEach((r) => { r.cy = r[0].t + Math.min(...r.map((c) => c.h)) / 2; });
+
+        const marginR = Math.min(Math.max(...cards.map((c) => c.right)) + 46, W - 8);
+        const marginL = Math.max(Math.min(...cards.map((c) => c.left)) - 46, 8);
+
+        pts = [{ x: -80, y: rows[0].cy }];
+        rows.forEach((r, i) => {
+          const forward = i % 2 === 0;
+          const seq = forward ? r : [...r].reverse();
+          if (i > 0) {
+            const side = (i - 1) % 2 === 0 ? marginR : marginL;
+            pts.push({ x: side, y: rows[i - 1].cy + 90 }, { x: side, y: r.cy - 90 });
+          }
+          seq.forEach((c) => pts.push({ x: c.cx, y: r.cy }));
+        });
+        const lastRow = rows[rows.length - 1];
+        pts.push({ x: (rows.length - 1) % 2 === 0 ? W + 80 : -80, y: lastRow.cy });
+      }
+
+      lens = [0, 1, 2].map((i) => {
+        const d = spline(offsetRoute(pts, (i - 1) * off));
+        stripes[i].setAttribute("d", d);
+        const L = stripes[i].getTotalLength();
+        stripes[i].setAttribute("stroke-dasharray", `${L} ${L + 12}`);
+        return L;
+      });
+      plen = lens[1];
+      pulse.setAttribute("d", spline(pts));
+      pulse.setAttribute("stroke-dasharray", `90 ${plen}`);
+      update();
+    }
+
+    /* how far the thread has been pulled through, by the scroll */
+    function update() {
+      const r = sec.getBoundingClientRect();
+      const vh = window.innerHeight;
+      const p = reduce ? 1 : Math.max(0, Math.min(1, (vh * 0.92 - r.top) / (r.height + vh * 0.42)));
+      stripes.forEach((s, i) => s.setAttribute("stroke-dashoffset", (lens[i] * (1 - p)).toFixed(1)));
+    }
+
+    addEventListener("scroll", update, { passive: true });
+    if ("ResizeObserver" in window) {
+      new ResizeObserver(() => build()).observe(sec);
+    } else {
+      addEventListener("resize", () => { clearTimeout(build.t); build.t = setTimeout(build, 150); }, { passive: true });
+    }
+    build();
+
+    /* one pulse of light travelling the thread, over and over */
+    let inView = false, running = false;
+    const watch = new IntersectionObserver(([e]) => {
+      inView = e.isIntersecting;
+      if (inView && !running && !reduce) { running = true; requestAnimationFrame(tick); }
+      if (!inView) running = false;
+    }, { rootMargin: "160px 0px" });
+    watch.observe(sec);
+
+    function tick(now) {
+      if (!inView) { running = false; return; }
+      pulse.setAttribute("stroke-dashoffset", (plen + 90 - ((now * 0.42) % (plen + 90))).toFixed(1));
+      requestAnimationFrame(tick);
+    }
+  }
+})();
+</script>
+</body>
+</html>

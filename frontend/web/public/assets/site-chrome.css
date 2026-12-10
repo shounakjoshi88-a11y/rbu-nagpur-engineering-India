@@ -1,0 +1,45 @@
+/* The one thing added to the butterfly piece: a way back to the landing page.
+   It has to survive on cream paper, so it borrows the piece's own ink. */
+a.site-back{
+  position:fixed;
+  left:16px;
+  bottom:16px;
+  z-index:2147483000;
+  padding:7px 14px 8px;
+  font-family:Archivo,system-ui,-apple-system,"Segoe UI",sans-serif;
+  font-size:12px;
+  font-weight:500;
+  letter-spacing:.01em;
+  line-height:1;
+  color:#1f1f1c;
+  background:rgba(247,238,214,.94);
+  border:1px solid rgba(31,31,28,.42);
+  border-radius:999px;
+  text-decoration:none;
+  -webkit-backdrop-filter:blur(6px);
+  backdrop-filter:blur(6px);
+  transition:background-color .18s ease,color .18s ease,border-color .18s ease;
+}
+a.site-back:hover{background:#1f1f1c;color:#efe3c2;border-color:#1f1f1c}
+a.site-back:focus-visible{outline:2px solid #1f1f1c;outline-offset:3px}
+a.site-back:active{transform:translateY(1px)}
+
+@media (prefers-reduced-motion:reduce){
+  a.site-back{transition:none}
+  a.site-back:active{transform:none}
+}
+
+/* The piece's control bar wraps its own labels once the frame gets narrow
+   (it does when the piece is embedded in the landing page on a phone).
+   Keep it on one line. */
+@media (max-width:560px){
+  .bar{
+    gap:6px;
+    padding:5px 8px;
+    font-size:13px;
+    max-width:calc(100% - 24px);
+  }
+  .bar span{font-size:12px}
+  .bar input{width:3.2em;font-size:16px}
+  .bar button{font-size:13px;padding:3px 9px;white-space:nowrap}
+}
