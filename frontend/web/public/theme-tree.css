@@ -4,7 +4,7 @@
   --border:#E0D6D7; --border-strong:#8B7F80;
   --text:#16224F; --text-muted:#47506E;
   --royal:#16224F;
-  --flag-saffron:#C65E16; --flag-green:#0F6B3C;
+  --flag-saffron:#C65E16; --flag-green:#0F6B3C; --gold:#A67C00;
   --brand:#7A1F2B; --brand-hover:#651822; --brand-active:#50121B;
   --brand-tint:#F6E9EB; --on-brand:#FFFFFF; --focus:var(--brand);
   /* legacy aliases keep existing selectors readable */
