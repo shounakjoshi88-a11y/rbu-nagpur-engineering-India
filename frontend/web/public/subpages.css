@@ -81,6 +81,13 @@
 .steps p{margin:0;color:var(--ink-2)}
 @media (max-width:700px){.steps li{grid-template-columns:1fr;gap:6px}}
 
+.source-note{
+  margin:clamp(20px,2.6vw,30px) 0 0;font-size:12px;line-height:1.6;
+  color:var(--muted);max-width:72ch
+}
+.source-note a{color:var(--ink-2);text-decoration:none;border-bottom:1px solid var(--rule-2)}
+.source-note a:hover{color:var(--ink);border-color:var(--ink)}
+
 @media (prefers-reduced-motion:reduce){
   .page-sec [data-reveal],.page-hero [data-reveal]{opacity:1;transform:none;transition:none}
 }

@@ -23,6 +23,6 @@ npm run build    # emits dist/
 npm run preview  # preview the build locally
 ```
 
-The subpages use copy extracted from the v0 site at `engineering-india-website.rbu-2026.workers.dev` (About, Events and the team roster). The v0 Contact and Join pages were still placeholders, so those two remain intentionally light until the real content and backend arrive. Individual event links on the home page still point to the v0 event routes.
+The subpages use copy extracted from the v0 site at `engineering-india-website.rbu-2026.workers.dev` (About, Events and the team roster), expanded with public sources linked inline on each page: `engineeringindia.co.in` (Abhyudaya), `vidarbhavaibhav.org` (UPAY), and `rbunagpur.in/contact` (campus address and phone). The v0 Contact and Join pages were still placeholders, so those two remain intentionally light until the real content and backend arrive. Individual event links on the home page still point to the v0 event routes.
 
 The existing `src/` folders are empty placeholders reserved for the planned React rewrite.
