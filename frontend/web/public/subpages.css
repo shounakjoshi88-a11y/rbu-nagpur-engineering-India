@@ -16,6 +16,10 @@
 .page-sec h2{max-width:22ch}
 .page-sec .prose{margin-top:clamp(20px,2.6vw,30px)}
 
+.page-sec--focus{background:var(--surface-alt)}
+.card--social{border-top:4px solid var(--flag-saffron)}
+.card--technical{border-top:4px solid var(--flag-green)}
+
 .page-grid{
   display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));
   gap:clamp(24px,3.5vw,44px);margin-top:clamp(28px,3.4vw,44px)

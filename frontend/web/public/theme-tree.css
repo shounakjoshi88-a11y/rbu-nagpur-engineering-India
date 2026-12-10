@@ -2,7 +2,9 @@
   color-scheme:light;
   --bg:#FFFFFF; --surface:#FFFFFF; --surface-alt:#F7F4F4;
   --border:#E0D6D7; --border-strong:#8B7F80;
-  --text:#1E1416; --text-muted:#5B4B4E;
+  --text:#16224F; --text-muted:#47506E;
+  --royal:#16224F;
+  --flag-saffron:#C65E16; --flag-green:#0F6B3C;
   --brand:#7A1F2B; --brand-hover:#651822; --brand-active:#50121B;
   --brand-tint:#F6E9EB; --on-brand:#FFFFFF; --focus:var(--brand);
   /* legacy aliases keep existing selectors readable */
@@ -12,7 +14,7 @@
   --gutter:16px; --header-h:60px; --max:1200px;
   --r-sm:4px; --r-md:6px; --r-lg:10px;
   --shadow-float:0 8px 24px rgba(30,20,22,.12);
-  --foot-text:#EFE9DF; --foot-muted:#A89E94; --foot-border:#4A3C3E;
+  --foot-text:#F5F1E8; --foot-muted:#C9C4D6; --foot-border:#4A4366;
   --danger:#B42318;
   --font-body:Archivo,system-ui,-apple-system,"Segoe UI",sans-serif;
   --font-head:Fraunces,Georgia,"Times New Roman",serif;
@@ -52,12 +54,25 @@ html{scrollbar-color:var(--border-strong) var(--bg);scrollbar-width:thin}
   position:fixed;inset:0 0 auto;z-index:50;background:var(--bg);
   border-bottom:1px solid var(--border)
 }
+.nav .wrap{max-width:none}
 .nav__row{
   display:flex;align-items:center;justify-content:space-between;gap:24px;
   min-height:var(--header-h);padding-block:env(safe-area-inset-top,0px) 0
 }
-.brand{display:flex;align-items:center;gap:11px;text-decoration:none}
-.brand__logo{height:44px;width:auto;display:block}
+.brand{display:inline-flex;align-items:center;text-decoration:none;flex:0 0 auto}
+.brand__logo{height:56px;width:auto;display:block}
+@media (max-width:700px){.brand__logo{height:44px}}
+
+/* A quiet tricolour rule under the header — saffron, white, green. */
+.tricolour{display:grid;grid-template-columns:repeat(3,1fr);height:6px;position:relative;z-index:49}
+.tricolour span{display:block}
+.tricolour span:first-child{background:var(--flag-saffron)}
+.tricolour span:nth-child(2){background:var(--bg);position:relative;border-inline:1px solid var(--border)}
+.tricolour span:nth-child(2)::after{
+  content:"";position:absolute;left:50%;top:50%;width:8px;height:8px;
+  border:1px solid var(--royal);border-radius:50%;transform:translate(-50%,-50%)
+}
+.tricolour span:last-child{background:var(--flag-green)}
 .nav__links{display:flex;align-items:center;gap:clamp(12px,1.6vw,24px);font-size:16px;color:var(--text-muted)}
 .nav__links a{
   position:relative;display:inline-flex;align-items:center;min-height:44px;
@@ -229,13 +244,10 @@ main{position:relative;z-index:2}
 
 /* ---------------- theme-tree specifics ---------------- */
 .tree-hero{min-height:min(880px,92svh)}
-/* the copy sits on a solid panel; no gradient or blurred wash */
+/* No boxed hero. Copy sits directly on the canvas; the flag rule above is
+   the only framing device. */
 #hero .hero__veil{display:none}
-.tree-hero .hero__inner{
-  background:var(--bg);padding:clamp(24px,4vw,40px);
-  max-width:min(100%,760px);margin-left:0;margin-right:auto;
-  border:1px solid var(--border)
-}
+.tree-hero .hero__inner{max-width:min(100%,840px);margin-left:0;margin-right:auto}
 
 /* hero: the dolphin + dot field live inside the hero, not fixed */
 .hero-field-canvas,.hero-live-canvas{position:absolute;inset:0;pointer-events:none}
@@ -279,7 +291,6 @@ main{position:relative;z-index:2}
 .no-js .branch-pin .event__img img,.no-js .branch-pin .event figcaption{opacity:1}
 @media (max-width:700px){
   .branch-pin .event__img{aspect-ratio:4/3}
-  .tree-hero .hero__inner{padding:24px}
 }
 
 /* the chapter panel (About) */
