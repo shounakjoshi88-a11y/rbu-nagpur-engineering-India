@@ -1,0 +1,7 @@
+{
+  "name": "rbu-nagpur-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Secure admin API for the RBU Nagpur engineering website"
+}
