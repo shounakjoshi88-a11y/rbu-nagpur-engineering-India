@@ -64,7 +64,10 @@ html{scrollbar-color:var(--border-strong) var(--bg);scrollbar-width:thin}
 @media (max-width:700px){.brand__logo{height:44px}}
 
 /* A quiet tricolour rule under the header — saffron, white, green. */
-.tricolour{display:grid;grid-template-columns:repeat(3,1fr);height:6px;position:relative;z-index:49}
+.tricolour{
+  display:grid;grid-template-columns:repeat(3,1fr);height:6px;
+  position:fixed;top:var(--header-h);left:0;right:0;z-index:51
+}
 .tricolour span{display:block}
 .tricolour span:first-child{background:var(--flag-saffron)}
 .tricolour span:nth-child(2){background:var(--bg);position:relative;border-inline:1px solid var(--border)}
