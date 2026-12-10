@@ -1,9 +1,10 @@
 import { resolve } from "node:path";
 import { defineConfig } from "vite";
 
+const pages = ["index", "classic", "about", "events", "team", "contact", "join"];
+
 export default defineConfig({
-  input: {
-    index: resolve(import.meta.dirname, "index.html"),
-    classic: resolve(import.meta.dirname, "classic.html"),
-  },
+  input: Object.fromEntries(
+    pages.map((name) => [name, resolve(import.meta.dirname, `${name}.html`)])
+  ),
 });

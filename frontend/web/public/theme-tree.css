@@ -297,3 +297,27 @@ main{position:relative;z-index:2}
   /* the dolphin swims high: anchor the copy low */
   #hero .hero__inner{justify-content:flex-end;padding-bottom:clamp(40px,6vh,64px)}
 }
+
+/* mobile menu: the desktop links row hides <=880px, so keep the same
+   destinations reachable without a separate JS menu. */
+.nav__menu{display:none;position:relative}
+.nav__menu summary{
+  list-style:none;cursor:pointer;font-size:12px;color:var(--ink-2);
+  padding:10px 12px;border:1px solid var(--rule-2);border-radius:999px;
+  min-height:44px;display:flex;align-items:center
+}
+.nav__menu summary::-webkit-details-marker{display:none}
+.nav__menu nav{
+  position:absolute;right:0;top:calc(100% + 8px);z-index:60;
+  display:flex;flex-direction:column;gap:2px;min-width:190px;
+  background:var(--paper);border:1px solid var(--rule);padding:10px;
+  box-shadow:0 12px 30px rgba(22,20,15,.09)
+}
+.nav__menu nav a{
+  text-decoration:none;color:var(--ink-2);font-size:13.5px;
+  padding:10px 12px;border-radius:2px
+}
+.nav__menu nav a:hover,.nav__menu nav a[aria-current="page"]{
+  background:rgba(22,20,15,.05);color:var(--ink)
+}
+@media (max-width:880px){.nav__menu{display:block}}
