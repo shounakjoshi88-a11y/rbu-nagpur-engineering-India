@@ -160,7 +160,7 @@
 .page-sec--banyan{background:var(--surface-alt)}
 .banyan{
   position:relative;margin-top:clamp(32px,4vw,48px);
-  min-height:clamp(1200px,175vh,1550px)
+  min-height:clamp(1250px,190vh,1750px)
 }
 .banyan-canvas{position:absolute;inset:0;width:100%;height:100%;z-index:0}
 .banyan-card{
@@ -168,17 +168,17 @@
   transform:translateY(-50%);background:var(--surface);border:1px solid var(--border);
   border-radius:var(--r-lg);padding:20px;opacity:0;transition:opacity 400ms ease-out,transform 400ms ease-out
 }
-.banyan-card--left{left:calc(var(--x) * 1% - 340px)}
-.banyan-card--right{left:calc(var(--x) * 1% + 40px)}
-.banyan-card-img{width:100%;height:160px;object-fit:cover;border-radius:var(--r-md);margin-bottom:12px}
+.banyan-card--left{left:calc(var(--x) * 1% - 360px)}
+.banyan-card--right{left:calc(var(--x) * 1% + 60px)}
+.banyan-card-img{width:100%;height:120px;object-fit:cover;border-radius:var(--r-md);margin-bottom:12px}
 .banyan-card .card__meta{margin-bottom:8px}
 .banyan-card h3{margin:0 0 8px;font-family:var(--font-head);font-size:1.15rem;font-weight:600;line-height:1.3}
 .banyan-card p{margin:0;color:var(--text-muted);font-size:14px;line-height:1.65}
 .banyan-card::before{
-  content:"";position:absolute;top:50%;width:40px;height:2px;background:var(--border-strong)
+  content:"";position:absolute;top:50%;width:60px;height:2px;background:var(--border-strong)
 }
-.banyan-card--left::before{right:-40px}
-.banyan-card--right::before{left:-40px}
+.banyan-card--left::before{right:-60px}
+.banyan-card--right::before{left:-60px}
 @media (max-width:880px){
   .banyan{min-height:0;display:flex;flex-direction:column;gap:24px}
   .banyan-canvas{display:none}

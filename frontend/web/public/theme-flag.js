@@ -131,7 +131,7 @@
       }
 
       /* canopy ellipse geometry, shared by leaves and root origins */
-      var ccx = 0.56, ccy = 0.10, crx = 0.55, cry = 0.155;
+      var ccx = 0.52, ccy = 0.17, crx = 0.44, cry = 0.125;
       function lowerEdgeY(x) {
         var dx = (x - ccx) / crx;
         if (Math.abs(dx) >= 1) return 0.26;
@@ -148,23 +148,23 @@
       }
 
       /* trunk: rises from the ground into the canopy */
-      var trunkTop = { x: 0.60, y: 0.24 };
+      var trunkTop = { x: 0.56, y: 0.28 };
       var tSteps = Math.max(30, Math.round((0.995 - trunkTop.y) * H / (cell * 0.5)));
       for (var ti = 0; ti <= tSteps; ti++) {
         var tf = ti / tSteps; // 0 bottom -> 1 top
         var ty = 0.995 - (0.995 - trunkTop.y) * tf;
-        var tx = 0.60 + Math.sin(tf * 9) * 0.006 * (1 - tf * 0.4);
-        var trad = 3.4 + (1.25 - 3.4) * Math.pow(tf, 0.75);
+        var tx = 0.56 + Math.sin(tf * 9) * 0.006 * (1 - tf * 0.4);
+        var trad = 4.2 + (1.6 - 4.2) * Math.pow(tf, 0.75);
         stamp(tx, ty, trad, woodPick, 0.04 + tf * 0.26);
       }
       /* root flare */
-      [[0.50, 0.995], [0.545, 0.998], [0.66, 0.998], [0.71, 0.995]].forEach(function (rp) {
-        stroke({ x: 0.60, y: 0.965 }, { x: (0.60 + rp[0]) / 2, y: 0.985 }, { x: rp[0], y: rp[1] },
+      [[0.46, 0.995], [0.505, 0.998], [0.62, 0.998], [0.67, 0.995]].forEach(function (rp) {
+        stroke({ x: 0.56, y: 0.965 }, { x: (0.56 + rp[0]) / 2, y: 0.985 }, { x: rp[0], y: rp[1] },
           1.5, 0.7, 0.035, 0.07, woodPick);
       });
 
       /* branches fanning into the canopy */
-      var branchEnds = [[0.14, 0.21], [0.28, 0.15], [0.42, 0.11], [0.76, 0.11], [0.89, 0.15], [0.97, 0.21]];
+      var branchEnds = [[0.16, 0.24], [0.30, 0.18], [0.44, 0.13], [0.68, 0.13], [0.84, 0.18], [0.94, 0.24]];
       branchEnds.forEach(function (be) {
         var ex = be[0], ey = be[1];
         var p1 = { x: (trunkTop.x + ex) / 2, y: Math.min(trunkTop.y, ey) - 0.055 };
@@ -202,7 +202,7 @@
       /* aerial roots: each event hangs at the tip of a descending root */
       events.forEach(function (ev, k) {
         var startY = lowerEdgeY(ev.x) + 0.008;
-        var sway = (rnd() - 0.5) * 0.02;
+        var sway = (rnd() - 0.5) * 0.07;
         var p0 = { x: ev.x, y: startY };
         var p2 = { x: ev.x, y: ev.y };
         var p1 = { x: ev.x + sway, y: (startY + ev.y) / 2 };
@@ -217,12 +217,12 @@
       });
 
       /* prop roots that reach the ground and thicken into minor trunks */
-      [0.20, 0.33, 0.47, 0.74, 0.87, 0.94].forEach(function (x, k) {
+      [0.22, 0.42, 0.68, 0.88].forEach(function (x, k) {
         var startY = lowerEdgeY(x) + 0.008;
         var base = 0.40 + (1 - x) * 0.32 + k * 0.008;
         var sway2 = (rnd() - 0.5) * 0.018;
         stroke({ x: x, y: startY }, { x: x + sway2, y: (startY + 0.985) / 2 }, { x: x, y: 0.985 },
-          0.9, 1.1, base, base + 0.15, woodPick);
+          0.75, 0.95, base, base + 0.15, woodPick);
         stamp(x, 0.982, 2.1, woodPick, base + 0.15);
       });
 
