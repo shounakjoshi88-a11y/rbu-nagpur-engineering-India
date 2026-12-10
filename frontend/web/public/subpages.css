@@ -163,9 +163,10 @@
   position:relative;margin-top:clamp(32px,4vw,48px);
   min-height:clamp(1200px,175vh,1550px)
 }
-.banyan-svg{position:absolute;inset:0;width:100%;height:100%}
+.banyan-svg{position:absolute;inset:0;width:100%;height:100%;z-index:0}
 .banyan-ground-label{font-size:11px;fill:var(--text-muted);font-family:var(--font-body)}
 .banyan-node{
+  z-index:3;
   position:absolute;left:var(--trunk-x);top:calc((1 - var(--t)) * 100%);
   width:16px;height:16px;border-radius:50%;transform:translate(-50%,-50%);
   border:2px solid var(--bg);opacity:0;transition:opacity 300ms ease-out,transform 300ms ease-out
@@ -176,11 +177,11 @@
 .banyan-card{
   position:absolute;top:calc((1 - var(--t,0)) * 100%);width:min(300px,30vw);
   transform:translateY(-50%);background:var(--surface);border:1px solid var(--border);
-  border-radius:var(--r-lg);padding:20px;opacity:0;transition:opacity 400ms ease-out,transform 400ms ease-out
+  border-radius:var(--r-lg);padding:20px;opacity:0;z-index:2;transition:opacity 400ms ease-out,transform 400ms ease-out
 }
 .banyan-card--left{left:auto;right:calc(50% + 40px)}
 .banyan-card--right{left:calc(50% + 40px)}
-.banyan-card-img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:var(--r-md);margin-bottom:12px}
+.banyan-card-img{width:100%;height:160px;object-fit:cover;border-radius:var(--r-md);margin-bottom:12px}
 .banyan-card .card__meta{margin-bottom:8px}
 .banyan-card h3{margin:0 0 8px;font-family:var(--font-head);font-size:1.15rem;font-weight:600;line-height:1.3}
 .banyan-card p{margin:0;color:var(--text-muted);font-size:14px;line-height:1.65}

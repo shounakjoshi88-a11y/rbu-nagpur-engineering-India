@@ -65,6 +65,7 @@
     var svgNS = "http://www.w3.org/2000/svg";
     var svg = document.createElementNS(svgNS, "svg");
     svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    svg.setAttribute("preserveAspectRatio", "none");
     svg.setAttribute("class", "banyan-svg");
     svg.setAttribute("aria-hidden", "true");
     svg.setAttribute("focusable", "false");
@@ -72,6 +73,7 @@
 
     function el(name, attrs) {
       var n = document.createElementNS(svgNS, name);
+      if (name === "path" || name === "line") n.setAttribute("vector-effect", "non-scaling-stroke");
       for (var k in attrs) n.setAttribute(k, attrs[k]);
       svg.appendChild(n);
       return n;
@@ -141,7 +143,7 @@
         circ.setAttribute("cx", lx.toFixed(1));
         circ.setAttribute("cy", ly.toFixed(1));
         circ.setAttribute("rx", (8 + rand() * 7).toFixed(1));
-        circ.setAttribute("ry", (4 + rand() * 3).toFixed(1));
+        circ.setAttribute("ry", ((4 + rand() * 3) * 0.45).toFixed(1));
         circ.setAttribute("fill", rand() > 0.72 ? ROOT.leafGold : (rand() > 0.5 ? ROOT.leafLight : ROOT.leaf));
         circ.setAttribute("opacity", (0.55 + rand() * 0.4).toFixed(2));
         circ.setAttribute("transform", "rotate(" + Math.round(rand() * 180) + " " + lx.toFixed(1) + " " + ly.toFixed(1) + ")");
