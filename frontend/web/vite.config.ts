@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 import { defineConfig } from "vite";
 
-const pages = ["index", "classic", "about", "events", "team", "contact", "join"];
+const pages = ["index", "about", "events", "team", "contact", "join"];
 
 export default defineConfig({
   input: Object.fromEntries(
