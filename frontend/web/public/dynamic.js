@@ -38,7 +38,11 @@
         var html = rows.map(function (e) {
           var meta = [fmtDate(e.starts_at), e.venue].filter(Boolean).join(" · ");
           var img = e.image_url
-            ? '<img src="' + esc(e.image_url) + '" alt="' + esc(e.title) + '" loading="lazy" decoding="async">'
+            ? '<img src="' + esc(e.image_url) + '"' +
+              (e.image_thumb_url
+                ? ' srcset="' + esc(e.image_thumb_url) + ' 480w, ' + esc(e.image_url) + ' 1600w" sizes="(max-width: 880px) 100vw, 420px"'
+                : "") +
+              ' alt="' + esc(e.title) + '" loading="lazy" decoding="async">'
             : "";
           return (
             '<article class="event-row">' + img + "<div>" +
@@ -50,6 +54,7 @@
         }).join("");
         evBox.innerHTML = '<p class="source-note">Latest published events from the team.</p>' + html;
         evBox.hidden = false;
+        upscaleImages(evBox);
         var st = document.getElementById("events-static");
         if (st) st.style.display = "none";
       })
@@ -64,7 +69,11 @@
   function teamCard(m) {
     var meta = [m.year, m.branch].filter(Boolean).join(" · ");
     var photo = m.photo_url
-      ? '<div class="flip-card-photo-wrap"><img src="' + esc(m.photo_url) + '" alt="' + esc(m.name) + '" loading="lazy" decoding="async"></div>'
+      ? '<div class="flip-card-photo-wrap"><img src="' + esc(m.photo_url) + '"' +
+        (m.photo_thumb_url
+          ? ' srcset="' + esc(m.photo_thumb_url) + ' 240w, ' + esc(m.photo_url) + ' 800w" sizes="112px"'
+          : "") +
+        ' alt="' + esc(m.name) + '" loading="lazy" decoding="async"></div>'
       : '<div class="flip-card-photo-wrap flip-card-photo-wrap--empty" aria-hidden="true">' + esc(initials(m.name)) + "</div>";
     return (
       '<article class="flip-card" tabindex="0" aria-label="' + esc(m.name) + ", " + esc(m.role_title) + '. Press Enter to flip.">' +
@@ -97,10 +106,76 @@
         if (!rows || !rows.length) return;
         teamBox.innerHTML = rows.map(teamCard).join("");
         teamBox.hidden = false;
+        upscaleImages(teamBox);
         var st = document.getElementById("team-static");
         if (st) st.style.display = "none";
         bindFlips(teamBox);
       })
       .catch(function () {});
+  }
+
+  /* ---- client-side upscale + sharpen ----
+     Stored images arrive pre-compressed (max 1600px events / 800px team).
+     When a display slot is wider than the source warrants, redraw the
+     image up to 2x display width with high-quality smoothing and a light
+     unsharp pass so edges stay crisp. Bounded: max 12 images, idle-time
+     scheduling, silent fallback to the original on any failure. */
+  function sharpen(ctx2, w, h, amount) {
+    try {
+      var src = ctx2.getImageData(0, 0, w, h);
+      var dst = ctx2.createImageData(w, h);
+      var s = src.data, d = dst.data;
+      d.set(s);
+      for (var y = 1; y < h - 1; y++) {
+        for (var x = 1; x < w - 1; x++) {
+          var i = (y * w + x) * 4;
+          for (var ch = 0; ch < 3; ch++) {
+            var blur = (s[i - w * 4 + ch] + s[i + w * 4 + ch] + s[i - 4 + ch] + s[i + 4 + ch]) / 4;
+            var v = s[i + ch] + (s[i + ch] - blur) * amount;
+            d[i + ch] = v < 0 ? 0 : v > 255 ? 255 : v;
+          }
+        }
+      }
+      ctx2.putImageData(dst, 0, 0);
+    } catch (e) { /* canvas tainted or unsupported: keep original */ }
+  }
+
+  function upscaleOne(img) {
+    try {
+      var displayW = img.clientWidth || 0;
+      if (!displayW) return;
+      var url = img.currentSrc || img.src;
+      if (!url || url.indexOf("data:") === 0) return;
+      var targetW = Math.min(1600, Math.ceil(displayW * 2));
+      var probe = new Image();
+      probe.crossOrigin = "anonymous";
+      probe.onload = function () {
+        try {
+          if (probe.naturalWidth >= targetW) return; // already crisp enough
+          var targetH = Math.max(1, Math.round((probe.naturalHeight * targetW) / probe.naturalWidth));
+          var c = document.createElement("canvas");
+          c.width = targetW;
+          c.height = targetH;
+          var cctx = c.getContext("2d");
+          if (!cctx) return;
+          cctx.imageSmoothingEnabled = true;
+          cctx.imageSmoothingQuality = "high";
+          cctx.drawImage(probe, 0, 0, targetW, targetH);
+          sharpen(cctx, targetW, targetH, 0.35);
+          img.removeAttribute("srcset");
+          img.src = c.toDataURL("image/webp", 0.85);
+        } catch (e) { /* keep original */ }
+      };
+      probe.src = url;
+    } catch (e) { /* ignore */ }
+  }
+
+  function upscaleImages(box) {
+    var imgs = Array.prototype.slice.call(box.querySelectorAll("img")).slice(0, 12);
+    imgs.forEach(function (img, idx) {
+      var run = function () { upscaleOne(img); };
+      if (window.requestIdleCallback) window.requestIdleCallback(run, { timeout: 2500 });
+      else setTimeout(run, 150 * (idx + 1));
+    });
   }
 })();

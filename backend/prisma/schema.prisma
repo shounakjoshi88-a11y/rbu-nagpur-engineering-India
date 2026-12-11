@@ -64,6 +64,7 @@ model Event {
   startsAt    DateTime?     @map("starts_at") @db.Timestamptz(6)
   endsAt      DateTime?     @map("ends_at") @db.Timestamptz(6)
   imageUrl    String?       @map("image_url")
+  imageThumbUrl String?     @map("image_thumb_url")
   status      ContentStatus @default(draft)
   createdBy   String?       @map("created_by") @db.Uuid
   creator     Profile?      @relation("EventCreator", fields: [createdBy], references: [id], onDelete: SetNull)
@@ -82,6 +83,7 @@ model Post {
   excerpt     String?
   body        String?
   imageUrl    String?       @map("image_url")
+  imageThumbUrl String?     @map("image_thumb_url")
   status      ContentStatus @default(draft)
   createdBy   String?       @map("created_by") @db.Uuid
   creator     Profile?      @relation("PostCreator", fields: [createdBy], references: [id], onDelete: SetNull)
@@ -154,6 +156,7 @@ model TeamMember {
   year         String?
   branch       String?
   photoUrl     String?       @map("photo_url")
+  photoThumbUrl String?      @map("photo_thumb_url")
   email        String?
   linkedinUrl  String?       @map("linkedin_url")
   instagramUrl String?       @map("instagram_url")

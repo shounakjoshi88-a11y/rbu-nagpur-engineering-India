@@ -23,7 +23,7 @@ export async function buildApp() {
     table: "events",
     subjectType: "event",
     titleField: "title",
-    fields: ["title", "slug", "description", "venue", "starts_at", "ends_at", "image_url"],
+    fields: ["title", "slug", "description", "venue", "starts_at", "ends_at", "image_url", "image_thumb_url"],
     orderBy: "starts_at",
     orderAsc: false,
   });
@@ -32,7 +32,7 @@ export async function buildApp() {
     table: "posts",
     subjectType: "post",
     titleField: "title",
-    fields: ["title", "slug", "excerpt", "body", "image_url"],
+    fields: ["title", "slug", "excerpt", "body", "image_url", "image_thumb_url"],
     orderBy: "created_at",
     orderAsc: false,
   });
@@ -41,7 +41,7 @@ export async function buildApp() {
     table: "team_members",
     subjectType: "team_member",
     titleField: "name",
-    fields: ["name", "role_title", "year", "branch", "photo_url", "email", "linkedin_url", "instagram_url", "sort_order"],
+    fields: ["name", "role_title", "year", "branch", "photo_url", "photo_thumb_url", "email", "linkedin_url", "instagram_url", "sort_order"],
     orderBy: "sort_order",
     orderAsc: true,
   });

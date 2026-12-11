@@ -136,6 +136,117 @@ function renderLogin() {
   });
 }
 
+/* ---------------- image pipeline ----------------
+   Browser-side: decode -> resize (high-quality smoothing) -> WebP ~0.82
+   (near-lossless at display sizes; EXIF dropped by re-encoding) -> upload
+   full + thumbnail to Supabase Storage. Only URLs are stored in the DB. */
+
+function fmtBytes(n: number): string {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function canvasBlob(canvas: HTMLCanvasElement, type: string, quality: number): Promise<Blob | null> {
+  return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
+}
+
+interface ProcessedImage { blob: Blob; thumb: Blob }
+
+async function processImage(file: File, max: number, square: boolean): Promise<ProcessedImage> {
+  const bmp = await createImageBitmap(file);
+  try {
+    const draw = (maxDim: number): HTMLCanvasElement => {
+      let sw = bmp.width, sh = bmp.height, sx = 0, sy = 0;
+      if (square) {
+        const side = Math.min(sw, sh);
+        sx = (sw - side) / 2;
+        sy = (sh - side) / 2;
+        sw = side; sh = side;
+      }
+      const scale = Math.min(1, maxDim / Math.max(sw, sh));
+      const w = Math.max(1, Math.round(sw * scale));
+      const h = Math.max(1, Math.round(sh * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d")!;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(bmp, sx, sy, sw, sh, 0, 0, w, h);
+      return canvas;
+    };
+    const main = draw(max);
+    const blob =
+      (await canvasBlob(main, "image/webp", 0.82)) ||
+      (await canvasBlob(main, "image/jpeg", 0.85));
+    if (!blob) throw new Error("Could not encode image");
+    const thumbCanvas = draw(square ? 240 : 480);
+    const thumb =
+      (await canvasBlob(thumbCanvas, "image/webp", 0.8)) ||
+      (await canvasBlob(thumbCanvas, "image/jpeg", 0.82)) ||
+      blob;
+    return { blob, thumb };
+  } finally {
+    bmp.close();
+  }
+}
+
+async function uploadProcessed(kind: string, img: ProcessedImage): Promise<{ url: string; thumbUrl: string }> {
+  const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const base = `${profile!.id}/${kind}/${stamp}`;
+  const ext = (b: Blob) => (b.type.includes("webp") ? "webp" : "jpg");
+  const mainPath = `${base}.${ext(img.blob)}`;
+  const thumbPath = `${base}-thumb.${ext(img.thumb)}`;
+  const up1 = await supabase.storage.from("content-images").upload(mainPath, img.blob, {
+    contentType: img.blob.type,
+    upsert: false,
+  });
+  if (up1.error) throw new Error(up1.error.message);
+  const up2 = await supabase.storage.from("content-images").upload(thumbPath, img.thumb, {
+    contentType: img.thumb.type,
+    upsert: false,
+  });
+  if (up2.error) throw new Error(up2.error.message);
+  const bucket = supabase.storage.from("content-images");
+  return {
+    url: bucket.getPublicUrl(mainPath).data.publicUrl,
+    thumbUrl: bucket.getPublicUrl(thumbPath).data.publicUrl,
+  };
+}
+
+function wireImage(
+  fileId: string, urlId: string, thumbId: string, previewId: string, sizeId: string,
+  max: number, square: boolean, kind: string
+) {
+  const fileEl = document.getElementById(fileId) as HTMLInputElement | null;
+  if (!fileEl) return;
+  fileEl.addEventListener("change", async () => {
+    const file = fileEl.files?.[0];
+    if (!file) return;
+    const urlEl = document.getElementById(urlId) as HTMLInputElement | null;
+    const thumbEl = document.getElementById(thumbId) as HTMLInputElement | null;
+    const preview = document.getElementById(previewId) as HTMLImageElement | null;
+    const sizeEl = document.getElementById(sizeId);
+    if (preview) {
+      preview.src = URL.createObjectURL(file);
+      preview.style.display = "block";
+    }
+    if (sizeEl) sizeEl.textContent = "Compressing…";
+    try {
+      const processed = await processImage(file, max, square);
+      const { url, thumbUrl } = await uploadProcessed(kind, processed);
+      if (urlEl) urlEl.value = url;
+      if (thumbEl) thumbEl.value = thumbUrl;
+      if (sizeEl) {
+        sizeEl.textContent = `Original ${fmtBytes(file.size)} → compressed ${fmtBytes(processed.blob.size)} (thumbnail ${fmtBytes(processed.thumb.size)})`;
+      }
+    } catch (err) {
+      if (sizeEl) sizeEl.textContent = err instanceof Error ? err.message : "Upload failed";
+    }
+  });
+}
+
 /* ---------------- submit tab ---------------- */
 
 function renderSubmit() {
@@ -154,7 +265,12 @@ function renderSubmit() {
     <div class="field"><label for="ev-title">Event title *</label><input id="ev-title" name="title" required></div>
     <div class="field"><label for="ev-date">Starts at</label><input id="ev-date" name="starts_at" type="datetime-local"></div>
     <div class="field"><label for="ev-venue">Venue</label><input id="ev-venue" name="venue"></div>
-    <div class="field"><label for="ev-image">Image URL</label><input id="ev-image" name="image_url" type="url" placeholder="https://…"></div>
+    <div class="field"><label for="ev-file">Photo — compressed automatically</label>
+      <input id="ev-file" type="file" accept="image/*">
+      <img id="ev-preview" alt="Event photo preview" style="display:none;width:100%;height:140px;object-fit:cover;border-radius:6px">
+      <span class="muted" id="ev-size"></span></div>
+    <div class="field"><label for="ev-image">Image URL</label><input id="ev-image" name="image_url" type="url" placeholder="Filled after upload, or paste a URL">
+      <input type="hidden" name="image_thumb_url" id="ev-thumb"></div>
     <div class="field"><label for="ev-desc">Description</label><textarea id="ev-desc" name="description"></textarea></div>
     <button class="btn" type="submit">Create &amp; submit for approval</button>
   </form>
@@ -165,7 +281,12 @@ function renderSubmit() {
     <div class="field"><label for="tm-role">Role *</label><input id="tm-role" name="role_title" placeholder="Coordinator" required></div>
     <div class="field"><label for="tm-year">Year</label><input id="tm-year" name="year" placeholder="2nd Year"></div>
     <div class="field"><label for="tm-branch">Branch</label><input id="tm-branch" name="branch" placeholder="CSE"></div>
-    <div class="field"><label for="tm-photo">Photo URL</label><input id="tm-photo" name="photo_url" type="url" placeholder="https://…"></div>
+    <div class="field"><label for="tm-file">Photo — compressed automatically (square crop)</label>
+      <input id="tm-file" type="file" accept="image/*">
+      <img id="tm-preview" alt="Team photo preview" style="display:none;width:112px;height:112px;object-fit:cover;border-radius:50%">
+      <span class="muted" id="tm-size"></span></div>
+    <div class="field"><label for="tm-photo">Photo URL</label><input id="tm-photo" name="photo_url" type="url" placeholder="Filled after upload, or paste a URL">
+      <input type="hidden" name="photo_thumb_url" id="tm-thumb"></div>
     <div class="field"><label for="tm-email">Email</label><input id="tm-email" name="email" type="email" inputmode="email" autocapitalize="none" spellcheck="false"></div>
     <button class="btn" type="submit">Create &amp; submit for approval</button>
   </form>
@@ -233,6 +354,8 @@ function renderSubmit() {
     setFlash("ok", "Candidate registered and sent to the owner.");
     renderMain();
   });
+  wireImage("ev-file", "ev-image", "ev-thumb", "ev-preview", "ev-size", 1600, false, "events");
+  wireImage("tm-file", "tm-photo", "tm-thumb", "tm-preview", "tm-size", 800, true, "team");
 }
 
 /* ---------------- my submissions ---------------- */
