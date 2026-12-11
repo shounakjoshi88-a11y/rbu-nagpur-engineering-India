@@ -17,7 +17,7 @@ interface Profile {
 
 let session: Session | null = null;
 let profile: Profile | null = null;
-let tab: "submit" | "mine" | "notifications" | "approvals" | "users" | "audit" = "submit";
+let tab: "submit" | "mine" | "notifications" | "account" | "approvals" | "users" | "audit" = "submit";
 let notifTimer: number | undefined;
 let inviteFlow = false;
 let flash: { kind: "ok" | "err"; text: string } | null = null;
@@ -608,6 +608,7 @@ async function renderMain() {
     { id: "submit", label: "Submit new" },
     { id: "mine", label: "My submissions" },
     { id: "notifications", label: "Notifications" },
+    { id: "account", label: "Account" },
     ...(isOwner ? [
       { id: "approvals" as const, label: "Approvals" },
       { id: "users" as const, label: "Accounts" },
@@ -631,10 +632,47 @@ async function renderMain() {
   });
 }
 
+function renderAccount() {
+  viewEl().innerHTML = `<h1>Account</h1>${flashHtml()}
+    <div class="card">
+      <p><b>${esc(profile?.full_name || "")}</b> · ${esc(profile?.email || "")} <span class="rolebadge">${esc(profile?.role || "")}</span></p>
+      <h3 style="margin-top:24px">Change password</h3>
+      <p class="muted">Use a long, unique password. If you signed in with a temporary password, change it now.</p>
+      <form id="pw-form">
+        <div class="field"><label for="pw-new">New password *</label>
+          <input id="pw-new" name="password" type="password" autocomplete="new-password" minlength="8" required></div>
+        <div class="field"><label for="pw-confirm">Confirm new password *</label>
+          <input id="pw-confirm" name="confirm" type="password" autocomplete="new-password" minlength="8" required></div>
+        <button class="btn" type="submit">Update password</button>
+      </form>
+    </div>`;
+  document.getElementById("pw-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target as HTMLFormElement);
+    const pw = String(fd.get("password") || "");
+    const confirm = String(fd.get("confirm") || "");
+    if (pw.length < 8) {
+      setFlash("err", "Password must be at least 8 characters.");
+      renderMain();
+      return;
+    }
+    if (pw !== confirm) {
+      setFlash("err", "Passwords do not match.");
+      renderMain();
+      return;
+    }
+    const { error } = await supabase.auth.updateUser({ password: pw });
+    if (error) setFlash("err", error.message);
+    else setFlash("ok", "Password updated.");
+    renderMain();
+  });
+}
+
 async function renderTab() {
   if (tab === "submit") renderSubmit();
   else if (tab === "mine") await renderMine();
   else if (tab === "notifications") await renderNotifications();
+  else if (tab === "account") renderAccount();
   else if (tab === "approvals") await renderApprovals();
   else if (tab === "users") await renderUsers();
   else if (tab === "audit") await renderAudit();
