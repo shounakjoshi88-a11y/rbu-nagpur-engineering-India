@@ -1,4 +1,6 @@
 import { createClient, type Session } from "@supabase/supabase-js";
+import { Capacitor } from "@capacitor/core";
+import { Camera, CameraResultType, CameraSource } from "@capacitor/camera";
 
 const SUPABASE_URL =
   import.meta.env.VITE_SUPABASE_URL || "https://oyqaczokmcryycxbwjia.supabase.co";
@@ -163,8 +165,32 @@ function canvasBlob(canvas: HTMLCanvasElement, type: string, quality: number): P
 
 interface ProcessedImage { blob: Blob; thumb: Blob }
 
+interface LoadedImage {
+  src: CanvasImageSource;
+  width: number;
+  height: number;
+  close: () => void;
+}
+
+async function loadBitmap(file: File): Promise<LoadedImage> {
+  try {
+    const bmp = await createImageBitmap(file);
+    return { src: bmp, width: bmp.width, height: bmp.height, close: () => bmp.close() };
+  } catch {
+    // Older WebViews: fall back to <img> decoding via object URL.
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("The source image could not be decoded."));
+      el.src = url;
+    });
+    return { src: img, width: img.naturalWidth, height: img.naturalHeight, close: () => {} };
+  }
+}
+
 async function processImage(file: File, max: number, square: boolean): Promise<ProcessedImage> {
-  const bmp = await createImageBitmap(file);
+  const bmp = await loadBitmap(file);
   try {
     const draw = (maxDim: number): HTMLCanvasElement => {
       let sw = bmp.width, sh = bmp.height, sx = 0, sy = 0;
@@ -183,7 +209,7 @@ async function processImage(file: File, max: number, square: boolean): Promise<P
       const ctx = canvas.getContext("2d")!;
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(bmp, sx, sy, sw, sh, 0, 0, w, h);
+      ctx.drawImage(bmp.src, sx, sy, sw, sh, 0, 0, w, h);
       return canvas;
     };
     const main = draw(max);
@@ -231,15 +257,8 @@ function wireImage(
 ) {
   const fileEl = document.getElementById(fileId) as HTMLInputElement | null;
   if (!fileEl) return;
-  fileEl.addEventListener("change", async () => {
-    const file = fileEl.files?.[0];
-    if (!file) return;
-    if (file.size > 20 * 1024 * 1024) {
-      const sizeEl0 = document.getElementById(sizeId);
-      if (sizeEl0) sizeEl0.textContent = `File too large (${fmtBytes(file.size)}). Max 20 MB before compression.`;
-      fileEl.value = "";
-      return;
-    }
+
+  const handle = async (file: File) => {
     const urlEl = document.getElementById(urlId) as HTMLInputElement | null;
     const thumbEl = document.getElementById(thumbId) as HTMLInputElement | null;
     const preview = document.getElementById(previewId) as HTMLImageElement | null;
@@ -260,6 +279,51 @@ function wireImage(
     } catch (err) {
       if (sizeEl) sizeEl.textContent = err instanceof Error ? err.message : "Upload failed";
     }
+  };
+
+  if (Capacitor.isNativePlatform()) {
+    // Native gallery pick via Camera plugin: returns base64 bytes we own,
+    // avoiding SAF file-input quirks on older Android WebViews.
+    fileEl.addEventListener("click", async (e) => {
+      e.preventDefault();
+      const sizeEl = document.getElementById(sizeId);
+      try {
+        const photo = await Camera.getPhoto({
+          source: CameraSource.Photos,
+          resultType: CameraResultType.Base64,
+          quality: 90,
+          allowEditing: false,
+        });
+        if (!photo.base64String) return;
+        const bin = atob(photo.base64String);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        if (bytes.byteLength > 20 * 1024 * 1024) {
+          if (sizeEl) sizeEl.textContent = `File too large (${fmtBytes(bytes.byteLength)}). Max 20 MB before compression.`;
+          return;
+        }
+        const format = (photo.format || "jpeg").toLowerCase();
+        const mime = format === "png" ? "image/png" : format === "webp" ? "image/webp" : "image/jpeg";
+        const file = new File([bytes], `photo.${format === "jpeg" ? "jpg" : format}`, { type: mime });
+        await handle(file);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Photo pick failed";
+        if (!/cancel/i.test(msg) && sizeEl) sizeEl.textContent = msg;
+      }
+    });
+    return;
+  }
+
+  fileEl.addEventListener("change", async () => {
+    const file = fileEl.files?.[0];
+    if (!file) return;
+    if (file.size > 20 * 1024 * 1024) {
+      const sizeEl0 = document.getElementById(sizeId);
+      if (sizeEl0) sizeEl0.textContent = `File too large (${fmtBytes(file.size)}). Max 20 MB before compression.`;
+      fileEl.value = "";
+      return;
+    }
+    await handle(file);
   });
 }
 
