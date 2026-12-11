@@ -1,2 +1,144 @@
-// Planned models: User, Role, Event, ContentPost, Approval, AuditLog.
-// Schema will be defined when data modelling starts.
+// Prisma models mirroring the Supabase Postgres schema.
+// Source of truth for DDL: supabase/migrations/* (applied via Supabase MCP).
+// Project: rbu-nagpur-engineering-india (oyqaczokmcryycxbwjia), ap-south-1, free tier.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum UserRole {
+  owner
+  admin
+  user
+}
+
+enum ContentStatus {
+  draft
+  pending
+  approved
+  rejected
+  published
+}
+
+enum ApprovalDecision {
+  pending
+  approved
+  rejected
+}
+
+model Profile {
+  id        String   @id @db.Uuid
+  email     String
+  fullName  String?  @map("full_name")
+  role      UserRole @default(user)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  eventsCreated     Event[]    @relation("EventCreator")
+  postsCreated      Post[]     @relation("PostCreator")
+  juniorsCreated    Junior[]   @relation("JuniorCreator")
+  juniorsReviewed   Junior[]   @relation("JuniorReviewer")
+  approvalsSubmitted Approval[] @relation("ApprovalSubmitter")
+  approvalsReviewed  Approval[] @relation("ApprovalReviewer")
+  auditLogs         AuditLog[]
+
+  @@map("profiles")
+}
+
+model Event {
+  id          String        @id @default(uuid()) @db.Uuid
+  title       String
+  slug        String        @unique
+  description String?
+  venue       String?
+  startsAt    DateTime?     @map("starts_at") @db.Timestamptz(6)
+  endsAt      DateTime?     @map("ends_at") @db.Timestamptz(6)
+  imageUrl    String?       @map("image_url")
+  status      ContentStatus @default(draft)
+  createdBy   String?       @map("created_by") @db.Uuid
+  creator     Profile?      @relation("EventCreator", fields: [createdBy], references: [id], onDelete: SetNull)
+  publishedAt DateTime?     @map("published_at") @db.Timestamptz(6)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([status, startsAt])
+  @@map("events")
+}
+
+model Post {
+  id          String        @id @default(uuid()) @db.Uuid
+  title       String
+  slug        String        @unique
+  excerpt     String?
+  body        String?
+  imageUrl    String?       @map("image_url")
+  status      ContentStatus @default(draft)
+  createdBy   String?       @map("created_by") @db.Uuid
+  creator     Profile?      @relation("PostCreator", fields: [createdBy], references: [id], onDelete: SetNull)
+  publishedAt DateTime?     @map("published_at") @db.Timestamptz(6)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([status, publishedAt])
+  @@map("posts")
+}
+
+model Junior {
+  id         String        @id @default(uuid()) @db.Uuid
+  fullName   String        @map("full_name")
+  email      String
+  phone      String?
+  college    String?
+  year       String?
+  branch     String?
+  interests  String?
+  status     ContentStatus @default(pending)
+  createdBy  String?       @map("created_by") @db.Uuid
+  creator    Profile?      @relation("JuniorCreator", fields: [createdBy], references: [id], onDelete: SetNull)
+  reviewedBy String?       @map("reviewed_by") @db.Uuid
+  reviewer   Profile?      @relation("JuniorReviewer", fields: [reviewedBy], references: [id], onDelete: SetNull)
+  createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([status])
+  @@map("juniors")
+}
+
+model Approval {
+  id           String           @id @default(uuid()) @db.Uuid
+  subjectType  String           @map("subject_type")
+  subjectId    String           @map("subject_id") @db.Uuid
+  submittedBy  String?          @map("submitted_by") @db.Uuid
+  submitter    Profile?         @relation("ApprovalSubmitter", fields: [submittedBy], references: [id], onDelete: SetNull)
+  reviewerId   String?          @map("reviewer_id") @db.Uuid
+  reviewer     Profile?         @relation("ApprovalReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  decision     ApprovalDecision @default(pending)
+  comment      String?
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  decidedAt    DateTime?        @map("decided_at") @db.Timestamptz(6)
+
+  @@index([subjectType, subjectId])
+  @@map("approvals")
+}
+
+model AuditLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  actorId     String?  @map("actor_id") @db.Uuid
+  actor       Profile? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  actorEmail  String?  @map("actor_email")
+  action      String
+  subjectType String?  @map("subject_type")
+  subjectId   String?  @map("subject_id") @db.Uuid
+  metadata    Json     @default("{}")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([createdAt(sort: Desc)])
+  @@index([actorId, createdAt(sort: Desc)])
+  @@map("audit_logs")
+}
