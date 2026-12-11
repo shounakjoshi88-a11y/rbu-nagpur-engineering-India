@@ -606,7 +606,14 @@ async function renderMain() {
   renderTop();
   if (!session) { renderLogin(); return; }
   if (!profile) {
-    const r = await api<{ data: Profile }>("/me");
+    let r: { status: number; body: { data: Profile } };
+    try {
+      r = await api<{ data: Profile }>("/me");
+    } catch {
+      setFlash("err", `Signed in, but cannot reach the backend API at ${API_URL}. Is it running?`);
+      renderLogin();
+      return;
+    }
     if (r.status !== 200) {
       setFlash("err", "Could not load your profile. Ask the owner to check your account.");
       viewEl().innerHTML = `<h1>Admin panel</h1>${flashHtml()}`;

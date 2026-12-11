@@ -12,7 +12,7 @@ export const env = {
   nodeEnv: process.env.NODE_ENV || "development",
   supabaseUrl: must("SUPABASE_URL"),
   supabaseAnonKey: must("SUPABASE_ANON_KEY"),
-  adminOrigin: (process.env.ADMIN_ORIGIN || "http://localhost:5174")
+  adminOrigin: (process.env.ADMIN_ORIGIN || "http://localhost:5174,http://localhost,https://localhost")
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean),

@@ -5,7 +5,10 @@ const config: CapacitorConfig = {
   appName: "EI Admin",
   webDir: "dist",
   server: {
-    androidScheme: "https",
+    androidScheme: "http",
+    // Allows the dev backend over http://127.0.0.1 (USB reverse / LAN).
+    // Production should use an https API URL and can drop this flag.
+    cleartext: true,
   },
 };
 
