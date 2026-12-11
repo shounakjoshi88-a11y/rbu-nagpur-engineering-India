@@ -22,8 +22,10 @@ html{-webkit-text-size-adjust:100%;background:var(--bg)}
 body{margin:0;font-family:Archivo,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text);background:var(--bg);font-size:16px;line-height:1.55}
 a{color:var(--brand)}
 .wrap{max-width:880px;margin:0 auto;padding:0 16px}
-.top{border-bottom:1px solid var(--border);background:var(--bg)}
-.top__row{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:64px;padding-block:8px}
+.top{border-bottom:1px solid var(--border);background:var(--bg);position:sticky;top:0;z-index:50}
+.top__row{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;min-height:64px;padding-block:8px}
+#top-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+#top-actions .muted{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .brand{font-weight:700;font-size:17px}
 .brand small{display:block;font-weight:400;font-size:12px;color:var(--text-muted)}
 .tricolour{display:grid;grid-template-columns:repeat(3,1fr);height:6px}
@@ -55,7 +57,9 @@ h3{font-size:16px;margin:0 0 12px}
 .btn--ghost:hover{background:var(--surface-alt)}
 .btn--sm{min-height:44px;padding:0 14px;font-size:14px}
 .btnrow{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px}
-.tabs{display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--border);margin-bottom:24px}
+.tabs{display:flex;gap:4px;flex-wrap:nowrap;overflow-x:auto;border-bottom:1px solid var(--border);margin-bottom:24px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:0 0 auto;white-space:nowrap}
 .tab{
   appearance:none;background:transparent;border:0;border-bottom:3px solid transparent;
   font:600 15px Archivo,system-ui,sans-serif;color:var(--text-muted);
@@ -77,7 +81,21 @@ th{font-weight:600;background:var(--surface-alt)}
 .rolebadge{font-size:12px;font-weight:600;color:var(--brand);background:var(--brand-tint);padding:2px 10px;border-radius:999px;text-transform:capitalize}
 .login{max-width:420px;margin:48px auto 0}
 :focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.field input[type="file"]{padding:10px;background:var(--surface-alt);border-style:dashed}
+.field input[type="file"]::file-selector-button{
+  font:600 14px Archivo,system-ui,sans-serif;color:#fff;background:var(--brand);
+  border:1px solid var(--brand);border-radius:6px;padding:8px 14px;margin-right:12px;min-height:40px;cursor:pointer;
+}
+main{padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
 @media (min-width:768px){.wrap{padding:0 24px}}
+@media (max-width:640px){
+  h1{font-size:24px}
+  .card{padding:16px}
+  .brand{font-size:16px}
+  .tab{padding:0 10px}
+  .btnrow .btn{flex:1 1 140px}
+  .wrap{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+}
 </style>
 </head>
 <body>
