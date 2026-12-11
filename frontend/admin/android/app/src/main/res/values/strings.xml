@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">EI Admin</string>
+    <string name="title_activity_main">EI Admin</string>
+    <string name="package_name">in.rbu.eiadmin</string>
+    <string name="custom_url_scheme">in.rbu.eiadmin</string>
+</resources>
