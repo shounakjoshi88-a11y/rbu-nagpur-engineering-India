@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { authenticate, requireRole, mustAuth, staffOnly } from "../middleware/auth.js";
 import { audit } from "../services/audit.js";
+import { notifyOwners } from "../services/notify.js";
 import { fail, pick } from "../utils/http.js";
 
 const FIELDS = ["full_name", "email", "phone", "college", "year", "branch", "interests"];
@@ -24,6 +25,13 @@ export async function juniorRoutes(app: FastifyInstance) {
       .single();
     if (aErr) return fail(reply, 400, aErr.message);
 
+    await notifyOwners(db, actor, {
+      type: "approval.requested",
+      title: "New candidate registered",
+      body: `${String(body.full_name)} (${String(body.email)}) was registered by ${actor.email}.`,
+      subjectType: "junior",
+      subjectId: data.id,
+    });
     await audit(db, actor, "junior.registered", "junior", data.id, { email: body.email });
     return reply.code(201).send({ data, approval });
   });
@@ -65,5 +73,43 @@ export async function juniorRoutes(app: FastifyInstance) {
     if (error) return fail(reply, 400, error.message);
     await audit(db, actor, "junior.deleted", "junior", id);
     return { ok: true };
+  });
+
+  // Resubmit after rejection (or a draft that never went through).
+  app.post("/juniors/:id/submit", { preHandler: staffOnly }, async (req, reply) => {
+    const { actor, db } = mustAuth(req);
+    const { id } = req.params as { id: string };
+
+    const { data: existing } = await db
+      .from("approvals")
+      .select("*")
+      .eq("subject_type", "junior")
+      .eq("subject_id", id)
+      .eq("decision", "pending")
+      .maybeSingle();
+    if (existing) return { data: existing, alreadyPending: true };
+
+    const { data: junior, error: fetchErr } = await db.from("juniors").select("*").eq("id", id).maybeSingle();
+    if (fetchErr || !junior) return fail(reply, 404, "Junior not found");
+
+    const { error: upErr } = await db.from("juniors").update({ status: "pending" }).eq("id", id);
+    if (upErr) return fail(reply, 400, upErr.message);
+
+    const { data: approval, error } = await db
+      .from("approvals")
+      .insert({ subject_type: "junior", subject_id: id, submitted_by: actor.id })
+      .select("*")
+      .single();
+    if (error) return fail(reply, 400, error.message);
+
+    await notifyOwners(db, actor, {
+      type: "approval.requested",
+      title: "Candidate resubmitted",
+      body: `${String(junior.full_name)} was resubmitted by ${actor.email}.`,
+      subjectType: "junior",
+      subjectId: id,
+    });
+    await audit(db, actor, "junior.resubmitted", "junior", id, { approvalId: approval.id });
+    return reply.code(201).send({ data: approval });
   });
 }

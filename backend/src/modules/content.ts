@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { authenticate, requireRole, mustAuth, staffOnly } from "../middleware/auth.js";
 import { audit } from "../services/audit.js";
+import { notifyOwners } from "../services/notify.js";
 import { fail, pick, slugify, CONTENT_STATUSES } from "../utils/http.js";
 
 interface ContentCfg {
@@ -122,6 +123,15 @@ export function registerContent(app: FastifyInstance, cfg: ContentCfg) {
       .select("*")
       .single();
     if (error) return fail(reply, 400, error.message);
+    const { data: subj } = await db.from(cfg.table).select(cfg.titleField).eq("id", id).maybeSingle();
+    const subjectTitle = (subj as Record<string, unknown> | null)?.[cfg.titleField] as string | undefined;
+    await notifyOwners(db, actor, {
+      type: "approval.requested",
+      title: "New approval requested",
+      body: `${subjectTitle || cfg.subjectType} was submitted by ${actor.email}.`,
+      subjectType: cfg.subjectType,
+      subjectId: id,
+    });
     await audit(db, actor, `${cfg.subjectType}.submitted`, cfg.subjectType, id, { approvalId: approval.id });
     return reply.code(201).send({ data: approval });
   });

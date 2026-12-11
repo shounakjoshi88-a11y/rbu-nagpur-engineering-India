@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { authenticate, requireRole, mustAuth, staffOnly, ownerOnly } from "../middleware/auth.js";
 import { audit, notifyPublish } from "../services/audit.js";
+import { notify } from "../services/notify.js";
 import { fail } from "../utils/http.js";
 
 const TABLE_BY_SUBJECT: Record<string, string> = {
@@ -80,6 +81,10 @@ export async function approvalRoutes(app: FastifyInstance) {
     const table = TABLE_BY_SUBJECT[approval.subject_type as string];
     if (!table) return fail(reply, 422, `Unknown subject_type: ${approval.subject_type}`);
 
+    const titleField = TITLE_FIELD[approval.subject_type as string] || "title";
+    const { data: subjBefore } = await db.from(table).select(titleField).eq("id", approval.subject_id).maybeSingle();
+    const subjectTitle = (subjBefore as Record<string, unknown> | null)?.[titleField] as string | undefined;
+
     const { data: decided, error: updErr } = await db
       .from("approvals")
       .update({
@@ -122,6 +127,15 @@ export async function approvalRoutes(app: FastifyInstance) {
       approvalId: id,
       decision,
     });
+    if (approval.submitted_by && approval.submitted_by !== actor.id) {
+      await notify(db, approval.submitted_by, {
+        type: "approval.decided",
+        title: decision === "approved" ? "Approved" : "Rejected",
+        body: `${subjectTitle || approval.subject_type} was ${decision}.`,
+        subjectType: approval.subject_type,
+        subjectId: approval.subject_id,
+      });
+    }
     if (decision === "approved") {
       void notifyPublish(approval.subject_type, approval.subject_id);
     }

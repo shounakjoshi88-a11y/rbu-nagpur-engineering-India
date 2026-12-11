@@ -17,7 +17,9 @@ interface Profile {
 
 let session: Session | null = null;
 let profile: Profile | null = null;
-let tab: "submit" | "mine" | "approvals" | "users" | "audit" = "submit";
+let tab: "submit" | "mine" | "notifications" | "approvals" | "users" | "audit" = "submit";
+let notifTimer: number | undefined;
+let inviteFlow = false;
 let flash: { kind: "ok" | "err"; text: string } | null = null;
 
 const app = document.getElementById("app")!;
@@ -62,18 +64,45 @@ function chip(status: string): string {
   return `<span class="chip chip--${esc(status)}">${esc(status)}</span>`;
 }
 
+async function refreshNotifBadge() {
+  const el = document.getElementById("notif-count");
+  if (!el || !session) return;
+  try {
+    const r = await api<{ count: number }>("/notifications/unread-count");
+    el.textContent = r.body.count > 0 ? `(${r.body.count})` : "";
+  } catch {
+    /* badge is best-effort */
+  }
+}
+
+function startNotifPolling() {
+  if (notifTimer) window.clearInterval(notifTimer);
+  void refreshNotifBadge();
+  notifTimer = window.setInterval(() => {
+    if (session) void refreshNotifBadge();
+  }, 30000);
+}
+
 function renderTop() {
   if (!session || !profile) {
+    if (notifTimer) { window.clearInterval(notifTimer); notifTimer = undefined; }
     topActions.innerHTML = "";
     return;
   }
   topActions.innerHTML = `
     <span class="muted">${esc(profile.email)}</span>
     <span class="rolebadge">${esc(profile.role)}</span>
+    <button class="btn btn--ghost btn--sm" id="notif-btn" type="button">Notifications <span id="notif-count"></span></button>
     <button class="btn btn--ghost btn--sm" id="logout-btn" type="button">Log out</button>`;
   document.getElementById("logout-btn")?.addEventListener("click", async () => {
     await supabase.auth.signOut();
   });
+  document.getElementById("notif-btn")?.addEventListener("click", () => {
+    tab = "notifications";
+    flash = null;
+    void renderMain();
+  });
+  startNotifPolling();
 }
 
 /* ---------------- login ---------------- */
@@ -217,14 +246,71 @@ async function renderMine() {
     api<{ data: SubItem[] }>("/team-members?mine=1"),
     api<{ data: SubItem[] }>("/juniors?mine=1"),
   ]);
-  const section = (title: string, rows: SubItem[] | undefined, label: (r: SubItem) => string) => `
+  const section = (title: string, rows: SubItem[] | undefined, label: (r: SubItem) => string, kind: string) => `
     <h2>${title}</h2><div class="card">
-    ${rows && rows.length ? rows.map((r) => `<div class="rowitem"><b>${esc(label(r))}</b>${chip(r.status)}</div>`).join("") : '<p class="muted">Nothing here yet.</p>'}
+    ${rows && rows.length ? rows.map((r) => {
+      const canSubmit = r.status === "draft" || r.status === "rejected";
+      return `<div class="rowitem"><b>${esc(label(r))}</b>${chip(r.status)}
+        ${canSubmit ? ` <button class="btn btn--ghost btn--sm" type="button" data-resubmit="${kind}/${esc(r.id)}">Submit for approval</button>` : ""}</div>`;
+    }).join("") : '<p class="muted">Nothing here yet.</p>'}
     </div>`;
   viewEl().innerHTML = `<h1>My submissions</h1>${flashHtml()}
-    ${section("Events", events.body.data, (r) => String(r.title || "Untitled event"))}
-    ${section("Team profiles", team.body.data, (r) => String(r.name || "Unnamed"))}
-    ${section("Candidates", juniors.body.data, (r) => `${String(r.full_name || "")} — ${String(r.email || "")}`)}`;
+    ${section("Events", events.body.data, (r) => String(r.title || "Untitled event"), "events")}
+    ${section("Team profiles", team.body.data, (r) => String(r.name || "Unnamed"), "team-members")}
+    ${section("Candidates", juniors.body.data, (r) => `${String(r.full_name || "")} — ${String(r.email || "")}`, "juniors")}`;
+  viewEl().querySelectorAll("[data-resubmit]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const path = btn.getAttribute("data-resubmit")!;
+      const r = await api<{ error?: string }>(`/${path}/submit`, "POST", {});
+      if (r.status === 201 || r.status === 200) {
+        setFlash("ok", "Sent to the owner for approval.");
+      } else {
+        setFlash("err", r.body.error || "Could not submit");
+      }
+      renderMain();
+    });
+  });
+}
+
+/* ---------------- notifications ---------------- */
+
+interface NotifRow {
+  id: string;
+  type: string;
+  title: string;
+  body: string | null;
+  subject_type: string | null;
+  is_read: boolean;
+  created_at: string;
+}
+
+async function renderNotifications() {
+  viewEl().innerHTML = `<h1>Notifications</h1>${flashHtml()}<p class="muted">Loading…</p>`;
+  const r = await api<{ data: NotifRow[] }>("/notifications");
+  const rows = r.body.data || [];
+  viewEl().innerHTML = `<h1>Notifications</h1>${flashHtml()}
+    ${rows.length ? `<div class="btnrow" style="margin-bottom:16px"><button class="btn btn--ghost btn--sm" id="read-all-btn" type="button">Mark all read</button></div>` : ""}
+    <div class="card">
+    ${rows.length ? rows.map((n) => `
+      <div class="rowitem">
+        <b>${n.is_read ? "" : "● "}${esc(n.title)}</b>
+        ${n.body ? `<div>${esc(n.body)}</div>` : ""}
+        <div class="muted">${esc(new Date(n.created_at).toLocaleString("en-IN"))}</div>
+        ${n.is_read ? "" : `<button class="btn btn--ghost btn--sm" type="button" data-read="${esc(n.id)}">Mark read</button>`}
+      </div>`).join("") : '<p class="muted">No notifications yet.</p>'}
+    </div>`;
+  document.getElementById("read-all-btn")?.addEventListener("click", async () => {
+    await api("/notifications/read-all", "POST", {});
+    void refreshNotifBadge();
+    renderMain();
+  });
+  viewEl().querySelectorAll("[data-read]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      await api(`/notifications/${btn.getAttribute("data-read")}/read`, "POST", {});
+      void refreshNotifBadge();
+      renderMain();
+    });
+  });
 }
 
 /* ---------------- owner tabs ---------------- */
@@ -272,11 +358,45 @@ async function renderApprovals() {
   });
 }
 
+interface InviteRow {
+  id: string;
+  email: string;
+  full_name: string | null;
+  role: string;
+  expires_at: string;
+  accepted_at: string | null;
+}
+
 async function renderUsers() {
   viewEl().innerHTML = `<h1>Accounts</h1>${flashHtml()}<p class="muted">Loading…</p>`;
-  const r = await api<{ data: Profile[] }>("/users");
+  const [r, inv] = await Promise.all([
+    api<{ data: Profile[] }>("/users"),
+    api<{ data: InviteRow[] }>("/users/invites"),
+  ]);
   const rows = r.body.data || [];
+  const invites = inv.body.data || [];
+  const pending = invites.filter((i) => !i.accepted_at);
   viewEl().innerHTML = `<h1>Accounts</h1>${flashHtml()}
+    <form class="card" id="invite-form">
+      <h3>Invite a new admin</h3>
+      <p class="muted">Create an invite link, share it with the person (WhatsApp is fine), and they sign up from the link to join with the chosen role. Links expire in 7 days.</p>
+      <div class="field"><label for="inv-email">Email *</label><input id="inv-email" name="email" type="email" inputmode="email" autocapitalize="none" spellcheck="false" required></div>
+      <div class="field"><label for="inv-name">Full name</label><input id="inv-name" name="full_name"></div>
+      <div class="field"><label for="inv-role">Role</label>
+        <select id="inv-role" name="role"><option value="admin">admin</option><option value="owner">owner</option></select></div>
+      <button class="btn" type="submit">Create invite link</button>
+      <div id="invite-result"></div>
+    </form>
+    <div class="card">
+      <h3>Pending invites</h3>
+      ${pending.length ? pending.map((i) => `
+        <div class="rowitem" data-invite="${esc(i.id)}">
+          <b>${esc(i.email)}</b> <span class="rolebadge">${esc(i.role)}</span>
+          <div class="muted">Expires ${esc(new Date(i.expires_at).toLocaleDateString("en-IN"))}</div>
+          <div class="btnrow"><button class="btn btn--ghost btn--sm" type="button" data-revoke>Revoke</button></div>
+        </div>`).join("") : '<p class="muted">No pending invites.</p>'}
+    </div>
+    <h2>Existing accounts</h2>
     <div class="card" style="overflow-x:auto"><table>
       <thead><tr><th>Name</th><th>Email</th><th>Role</th><th></th></tr></thead>
       <tbody>${rows.map((u) => `
@@ -298,6 +418,32 @@ async function renderUsers() {
       else setFlash("err", res.body.error || "Update failed");
       renderMain();
     });
+  });
+  viewEl().querySelectorAll("[data-invite]").forEach((el) => {
+    el.querySelector("[data-revoke]")?.addEventListener("click", async () => {
+      const id = el.getAttribute("data-invite")!;
+      const res = await api<{ error?: string }>(`/users/invites/${id}`, "DELETE");
+      if (res.status === 200) setFlash("ok", "Invite revoked.");
+      else setFlash("err", res.body.error || "Revoke failed");
+      renderMain();
+    });
+  });
+  document.getElementById("invite-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target as HTMLFormElement);
+    const res = await api<{ data?: InviteRow; acceptUrl?: string; error?: string }>("/users/invite", "POST", {
+      email: String(fd.get("email") || ""),
+      full_name: String(fd.get("full_name") || "") || null,
+      role: String(fd.get("role") || "admin"),
+    });
+    const out = document.getElementById("invite-result");
+    if (res.status === 201 && res.body.acceptUrl && out) {
+      out.innerHTML = `<div class="field" style="margin-top:16px"><label>Invite link — copy and share it</label>
+        <input readonly value="${esc(res.body.acceptUrl)}" onclick="this.select()"></div>
+        <p class="muted">This link is shown once. It expires on ${esc(res.body.data ? new Date(res.body.data.expires_at).toLocaleDateString("en-IN") : "")}.</p>`;
+    } else if (out) {
+      out.innerHTML = `<p class="msg msg--error" role="status">${esc(res.body.error || "Could not create invite")}</p>`;
+    }
   });
 }
 
@@ -338,6 +484,7 @@ async function renderMain() {
   const tabs: Array<{ id: typeof tab; label: string }> = [
     { id: "submit", label: "Submit new" },
     { id: "mine", label: "My submissions" },
+    { id: "notifications", label: "Notifications" },
     ...(isOwner ? [
       { id: "approvals" as const, label: "Approvals" },
       { id: "users" as const, label: "Accounts" },
@@ -364,20 +511,100 @@ async function renderMain() {
 async function renderTab() {
   if (tab === "submit") renderSubmit();
   else if (tab === "mine") await renderMine();
+  else if (tab === "notifications") await renderNotifications();
   else if (tab === "approvals") await renderApprovals();
   else if (tab === "users") await renderUsers();
   else if (tab === "audit") await renderAudit();
 }
 
+/* ---------------- invite acceptance ---------------- */
+
+async function acceptInviteWithToken(token: string): Promise<boolean> {
+  const res = await api<{ error?: string }>("/auth/accept-invite", "POST", { token });
+  if (res.status === 200) {
+    setFlash("ok", "Invite accepted. Welcome aboard!");
+    profile = null;
+    history.replaceState(null, "", location.pathname);
+    await renderMain();
+    return true;
+  }
+  setFlash("err", res.body.error || "Could not accept this invite");
+  return false;
+}
+
+async function renderAcceptInvite(token: string) {
+  renderTop();
+  if (session) {
+    viewEl().innerHTML = `
+      <div class="login">
+        <h1>Accept your invite</h1>${flashHtml()}
+        <p class="muted">You are signed in as ${esc(session.user.email || "")}. Accepting will set your role from the invite.</p>
+        <button class="btn" id="accept-btn" type="button" style="width:100%">Accept invite</button>
+      </div>`;
+    document.getElementById("accept-btn")?.addEventListener("click", async () => {
+      inviteFlow = true;
+      const ok = await acceptInviteWithToken(token);
+      inviteFlow = false;
+      if (!ok) await renderAcceptInvite(token);
+    });
+    return;
+  }
+  viewEl().innerHTML = `
+    <div class="login">
+      <h1>Create your admin account</h1>${flashHtml()}
+      <p class="muted">You were invited by the owner. Create your account with the invited email, then your access is granted instantly.</p>
+      <form id="accept-form">
+        <div class="field"><label for="ac-name">Full name</label><input id="ac-name" name="full_name" autocomplete="name" autocapitalize="words"></div>
+        <div class="field"><label for="ac-email">Email address *</label><input id="ac-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" required></div>
+        <div class="field"><label for="ac-pass">Password *</label><input id="ac-pass" name="password" type="password" autocomplete="new-password" required></div>
+        <button class="btn" type="submit" style="width:100%">Create account &amp; accept invite</button>
+      </form>
+      <p class="muted" style="margin-top:16px">Already have an account? <a href="${esc(location.pathname)}">Sign in</a>, then open the invite link again.</p>
+    </div>`;
+  document.getElementById("accept-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target as HTMLFormElement);
+    inviteFlow = true;
+    const { data, error } = await supabase.auth.signUp({
+      email: String(fd.get("email") || ""),
+      password: String(fd.get("password") || ""),
+      options: { data: { full_name: String(fd.get("full_name") || "") } },
+    });
+    if (error) {
+      inviteFlow = false;
+      setFlash("err", error.message);
+      await renderAcceptInvite(token);
+      return;
+    }
+    session = data.session;
+    if (!data.session) {
+      inviteFlow = false;
+      setFlash("err", "Account created. Confirm your email, sign in, then open the invite link again.");
+      await renderAcceptInvite(token);
+      return;
+    }
+    const ok = await acceptInviteWithToken(token);
+    inviteFlow = false;
+    if (!ok) await renderAcceptInvite(token);
+  });
+}
+
 async function init() {
   const { data } = await supabase.auth.getSession();
   session = data.session;
+  const inviteToken = (location.hash.match(/accept-invite=([a-fA-F0-9]+)/) || [])[1];
+  if (inviteToken) inviteFlow = true; // keep the auth listener from overwriting the invite screen
   supabase.auth.onAuthStateChange((_event, s) => {
     session = s;
+    if (inviteFlow) return;
     profile = null;
     flash = null;
     void renderMain();
   });
+  if (inviteToken) {
+    await renderAcceptInvite(inviteToken);
+    return;
+  }
   await renderMain();
 }
 

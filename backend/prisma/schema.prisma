@@ -48,6 +48,9 @@ model Profile {
   approvalsReviewed  Approval[] @relation("ApprovalReviewer")
   auditLogs         AuditLog[]
   teamMembersCreated TeamMember[] @relation("TeamMemberCreator")
+  notifications      Notification[]
+  invitesCreated     Invite[]       @relation("InviteCreator")
+  invitesAccepted    Invite[]       @relation("InviteAcceptor")
 
   @@map("profiles")
 }
@@ -164,4 +167,37 @@ model TeamMember {
 
   @@index([status, sortOrder])
   @@map("team_members")
+}
+
+model Notification {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  user        Profile  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type        String
+  title       String
+  body        String?
+  subjectType String?  @map("subject_type")
+  subjectId   String?  @map("subject_id") @db.Uuid
+  isRead      Boolean  @default(false) @map("is_read")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([userId, isRead, createdAt(sort: Desc)])
+  @@map("notifications")
+}
+
+model Invite {
+  id          String    @id @default(uuid()) @db.Uuid
+  email       String
+  fullName    String?   @map("full_name")
+  role        UserRole
+  tokenHash   String    @unique @map("token_hash")
+  createdBy   String?   @map("created_by") @db.Uuid
+  creator     Profile?  @relation("InviteCreator", fields: [createdBy], references: [id], onDelete: SetNull)
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(6)
+  acceptedAt  DateTime? @map("accepted_at") @db.Timestamptz(6)
+  acceptedBy  String?   @map("accepted_by") @db.Uuid
+  acceptor    Profile?  @relation("InviteAcceptor", fields: [acceptedBy], references: [id], onDelete: SetNull)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("invites")
 }
