@@ -1,1 +1,54 @@
-// Fastify app assembly: plugins, middleware and module routes.
+import Fastify from "fastify";
+import cors from "@fastify/cors";
+import { env } from "./config/env.js";
+import { publicRoutes } from "./modules/public.js";
+import { registerContent } from "./modules/content.js";
+import { juniorRoutes } from "./modules/juniors.js";
+import { approvalRoutes } from "./modules/approvals.js";
+import { userRoutes } from "./modules/users.js";
+import { auditRoutes } from "./modules/audit.js";
+
+export async function buildApp() {
+  const app = Fastify({ logger: true });
+
+  await app.register(cors, { origin: env.adminOrigin });
+
+  app.get("/health", async () => ({ ok: true, service: "rbu-nagpur-engineering-india-api" }));
+
+  await publicRoutes(app);
+
+  registerContent(app, {
+    path: "events",
+    table: "events",
+    subjectType: "event",
+    titleField: "title",
+    fields: ["title", "slug", "description", "venue", "starts_at", "ends_at", "image_url"],
+    orderBy: "starts_at",
+    orderAsc: false,
+  });
+  registerContent(app, {
+    path: "posts",
+    table: "posts",
+    subjectType: "post",
+    titleField: "title",
+    fields: ["title", "slug", "excerpt", "body", "image_url"],
+    orderBy: "created_at",
+    orderAsc: false,
+  });
+  registerContent(app, {
+    path: "team-members",
+    table: "team_members",
+    subjectType: "team_member",
+    titleField: "name",
+    fields: ["name", "role_title", "year", "branch", "photo_url", "email", "linkedin_url", "instagram_url", "sort_order"],
+    orderBy: "sort_order",
+    orderAsc: true,
+  });
+
+  await juniorRoutes(app);
+  await approvalRoutes(app);
+  await userRoutes(app);
+  await auditRoutes(app);
+
+  return app;
+}

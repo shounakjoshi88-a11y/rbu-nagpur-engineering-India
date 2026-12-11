@@ -65,7 +65,7 @@ create table public.juniors (
 
 create table public.approvals (
   id uuid primary key default gen_random_uuid(),
-  subject_type text not null check (subject_type in ('event', 'post', 'junior')),
+  subject_type text not null check (subject_type in ('event', 'post', 'team_member', 'junior')),
   subject_id uuid not null,
   submitted_by uuid references public.profiles (id) on delete set null,
   reviewer_id uuid references public.profiles (id) on delete set null,
@@ -120,7 +120,7 @@ begin
   values (
     new.id,
     coalesce(new.email, ''),
-    coalesce(new.raw_user_metadata ->> 'full_name', split_part(coalesce(new.email, ''), '@', 1))
+    coalesce(new.raw_user_meta_data ->> 'full_name', split_part(coalesce(new.email, ''), '@', 1))
   )
   on conflict (id) do nothing;
   return new;

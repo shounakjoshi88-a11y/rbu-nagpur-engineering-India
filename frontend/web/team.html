@@ -79,7 +79,8 @@
       <p class="label" data-reveal>The coordinators</p>
       <h2 data-reveal>The people behind the work.</h2>
       <p class="prose prose--wide" data-reveal>A network of 350+ coordinators across eight engineering colleges. These are the people who run the RBU chapter — flip a card to see a role and year.</p>
-      <div class="people">
+      <div class="people" id="team-dynamic" hidden></div>
+      <div class="people" id="team-static">
         <article class="flip-card" data-reveal tabindex="0" aria-label="Saidhiraj Kadwajiwar, President. Press Enter to flip.">
           <div class="flip-card-inner">
             <div class="flip-card-front">
@@ -1152,5 +1153,7 @@
   requestAnimationFrame(function () { document.body.classList.add("is-ready"); });
 })();
 </script>
+<script src="/site-config.js"></script>
+<script src="/dynamic.js" defer></script>
 </body>
 </html>

@@ -1,0 +1,69 @@
+import type { FastifyInstance } from "fastify";
+import { authenticate, requireRole, mustAuth, staffOnly } from "../middleware/auth.js";
+import { audit } from "../services/audit.js";
+import { fail, pick } from "../utils/http.js";
+
+const FIELDS = ["full_name", "email", "phone", "college", "year", "branch", "interests"];
+
+/** Junior candidate registrations: created by admins, decided by the owner. */
+export async function juniorRoutes(app: FastifyInstance) {
+  app.post("/juniors", { preHandler: staffOnly }, async (req, reply) => {
+    const { actor, db } = mustAuth(req);
+    const body = (req.body || {}) as Record<string, unknown>;
+    if (typeof body.full_name !== "string" || !body.full_name.trim()) return fail(reply, 422, "full_name is required");
+    if (typeof body.email !== "string" || !body.email.trim()) return fail(reply, 422, "email is required");
+
+    const row = { ...pick(body, FIELDS), status: "pending", created_by: actor.id };
+    const { data, error } = await db.from("juniors").insert(row).select("*").single();
+    if (error) return fail(reply, 400, error.message);
+
+    const { data: approval, error: aErr } = await db
+      .from("approvals")
+      .insert({ subject_type: "junior", subject_id: data.id, submitted_by: actor.id })
+      .select("*")
+      .single();
+    if (aErr) return fail(reply, 400, aErr.message);
+
+    await audit(db, actor, "junior.registered", "junior", data.id, { email: body.email });
+    return reply.code(201).send({ data, approval });
+  });
+
+  app.get("/juniors", { preHandler: staffOnly }, async (req, reply) => {
+    const { db } = mustAuth(req);
+    const q = req.query as { status?: string; mine?: string };
+    let query = db.from("juniors").select("*").order("created_at", { ascending: false }).limit(200);
+    if (q.status) query = query.eq("status", q.status);
+    if (q.mine === "1") query = query.eq("created_by", req.actor!.id);
+    const { data, error } = await query;
+    if (error) return fail(reply, 400, error.message);
+    return { data };
+  });
+
+  app.get("/juniors/:id", { preHandler: staffOnly }, async (req, reply) => {
+    const { db } = mustAuth(req);
+    const { id } = req.params as { id: string };
+    const { data, error } = await db.from("juniors").select("*").eq("id", id).single();
+    if (error) return fail(reply, 404, "Not found");
+    return { data };
+  });
+
+  app.patch("/juniors/:id", { preHandler: staffOnly }, async (req, reply) => {
+    const { actor, db } = mustAuth(req);
+    const { id } = req.params as { id: string };
+    const updates = pick((req.body || {}) as Record<string, unknown>, FIELDS);
+    if (Object.keys(updates).length === 0) return fail(reply, 422, "No updatable fields provided");
+    const { data, error } = await db.from("juniors").update(updates).eq("id", id).select("*").single();
+    if (error) return fail(reply, 400, error.message);
+    await audit(db, actor, "junior.updated", "junior", id, { fields: Object.keys(updates) });
+    return { data };
+  });
+
+  app.delete("/juniors/:id", { preHandler: [authenticate, requireRole("owner")] }, async (req, reply) => {
+    const { actor, db } = mustAuth(req);
+    const { id } = req.params as { id: string };
+    const { error } = await db.from("juniors").delete().eq("id", id);
+    if (error) return fail(reply, 400, error.message);
+    await audit(db, actor, "junior.deleted", "junior", id);
+    return { ok: true };
+  });
+}

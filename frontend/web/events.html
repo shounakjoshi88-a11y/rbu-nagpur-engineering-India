@@ -80,7 +80,8 @@
     <div class="wrap">
       <p class="label" data-reveal>Events &amp; experiences</p>
       <h2 data-reveal>Every event, an experience.</h2>
-      <div>
+      <div id="events-dynamic" hidden></div>
+      <div id="events-static">
         <article class="event-row" data-reveal>
           <img width="1400" height="1050" src="/media/friendship-day.webp" alt="Friendship Day Celebration" loading="lazy" decoding="async">
           <div>
@@ -270,5 +271,7 @@
   requestAnimationFrame(function () { document.body.classList.add("is-ready"); });
 })();
 </script>
+<script src="/site-config.js"></script>
+<script src="/dynamic.js" defer></script>
 </body>
 </html>

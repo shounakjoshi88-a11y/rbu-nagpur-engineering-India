@@ -47,6 +47,7 @@ model Profile {
   approvalsSubmitted Approval[] @relation("ApprovalSubmitter")
   approvalsReviewed  Approval[] @relation("ApprovalReviewer")
   auditLogs         AuditLog[]
+  teamMembersCreated TeamMember[] @relation("TeamMemberCreator")
 
   @@map("profiles")
 }
@@ -141,4 +142,26 @@ model AuditLog {
   @@index([createdAt(sort: Desc)])
   @@index([actorId, createdAt(sort: Desc)])
   @@map("audit_logs")
+}
+
+model TeamMember {
+  id           String        @id @default(uuid()) @db.Uuid
+  name         String
+  roleTitle    String        @map("role_title")
+  year         String?
+  branch       String?
+  photoUrl     String?       @map("photo_url")
+  email        String?
+  linkedinUrl  String?       @map("linkedin_url")
+  instagramUrl String?       @map("instagram_url")
+  sortOrder    Int           @default(0) @map("sort_order")
+  status       ContentStatus @default(draft)
+  createdBy    String?       @map("created_by") @db.Uuid
+  creator      Profile?      @relation("TeamMemberCreator", fields: [createdBy], references: [id], onDelete: SetNull)
+  publishedAt  DateTime?     @map("published_at") @db.Timestamptz(6)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([status, sortOrder])
+  @@map("team_members")
 }

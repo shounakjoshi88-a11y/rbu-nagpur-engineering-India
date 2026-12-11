@@ -1,1 +1,3 @@
-// Vite configuration for the admin PWA (include PWA plugin when added).
+import { defineConfig } from "vite";
+
+export default defineConfig({});
