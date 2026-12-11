@@ -1,0 +1,1 @@
+(function(){if(location.search.indexOf("embed")<0)return;var b=document.querySelector(".bar");if(b)b.style.display="none";var i=document.getElementById("t");if(i){i.value="EI";i.dispatchEvent(new Event("input",{bubbles:true}))}})()

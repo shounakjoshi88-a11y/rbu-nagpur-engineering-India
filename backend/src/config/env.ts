@@ -17,4 +17,5 @@ export const env = {
     .map((s) => s.trim())
     .filter(Boolean),
   vercelDeployHook: process.env.VERCEL_DEPLOY_HOOK_URL || "",
+  trustProxy: process.env.TRUST_PROXY === "true",
 };

@@ -14,6 +14,8 @@ import { notificationRoutes } from "./modules/notifications.js";
 export async function buildApp() {
   const app = Fastify({
     logger: { redact: ["req.headers.authorization"] },
+    bodyLimit: 256 * 1024,
+    trustProxy: env.trustProxy,
   });
 
   await app.register(helmet);

@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { mustAuth, ownerOnly } from "../middleware/auth.js";
-import { fail } from "../utils/http.js";
+import {fail, dbMsg } from "../utils/http.js";
 
 export async function auditRoutes(app: FastifyInstance) {
   app.get("/audit-logs", { preHandler: ownerOnly }, async (req, reply) => {
@@ -12,7 +12,7 @@ export async function auditRoutes(app: FastifyInstance) {
       .select("*")
       .order("created_at", { ascending: false })
       .limit(limit);
-    if (error) return fail(reply, 400, error.message);
+    if (error) return fail(reply, 400, dbMsg(error));
     return { data };
   });
 }

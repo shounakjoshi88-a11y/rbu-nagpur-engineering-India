@@ -4,7 +4,7 @@ import { authenticate, mustAuth, ownerOnly } from "../middleware/auth.js";
 import { audit } from "../services/audit.js";
 import { notify, notifyOwners } from "../services/notify.js";
 import { env } from "../config/env.js";
-import { fail, ROLES } from "../utils/http.js";
+import { fail, ROLES, dbMsg, isUuid, isEmail } from "../utils/http.js";
 
 export async function userRoutes(app: FastifyInstance) {
   app.get("/me", { preHandler: [authenticate] }, async (req, reply) => {
@@ -26,7 +26,7 @@ export async function userRoutes(app: FastifyInstance) {
       .eq("id", actor.id)
       .select("*")
       .single();
-    if (error) return fail(reply, 400, error.message);
+    if (error) return fail(reply, 400, dbMsg(error));
     await audit(db, actor, "profile.updated", "profile", actor.id);
     return { data };
   });
@@ -35,20 +35,32 @@ export async function userRoutes(app: FastifyInstance) {
   app.get("/users", { preHandler: ownerOnly }, async (req, reply) => {
     const { db } = mustAuth(req);
     const { data, error } = await db.from("profiles").select("*").order("created_at", { ascending: false }).limit(200);
-    if (error) return fail(reply, 400, error.message);
+    if (error) return fail(reply, 400, dbMsg(error));
     return { data };
   });
 
   app.patch("/users/:id/role", { preHandler: ownerOnly }, async (req, reply) => {
     const { actor, db } = mustAuth(req);
-    const { id } = req.params as { id: string };
+    const rawId = (req.params as { id: string }).id;
+    if (!isUuid(rawId)) return fail(reply, 422, "Invalid id");
+    const id = rawId.toLowerCase();
     const body = (req.body || {}) as { role?: string };
     if (!body.role || !ROLES.includes(body.role)) return fail(reply, 422, "role must be owner, admin or user");
     if (id === actor.id && body.role !== "owner") {
       return fail(reply, 422, "The owner cannot demote their own account");
     }
+    if (body.role !== "owner") {
+      const { count } = await db
+        .from("profiles")
+        .select("id", { count: "exact", head: true })
+        .eq("role", "owner");
+      const { data: target } = await db.from("profiles").select("role").eq("id", id).maybeSingle();
+      if (target?.role === "owner" && (count ?? 0) <= 1) {
+        return fail(reply, 422, "Cannot demote the last owner account");
+      }
+    }
     const { data, error } = await db.from("profiles").update({ role: body.role }).eq("id", id).select("*").single();
-    if (error) return fail(reply, 400, error.message);
+    if (error) return fail(reply, 400, dbMsg(error));
     await audit(db, actor, "user.role.changed", "profile", id, { role: body.role });
     await notify(db, id, {
       type: "role.updated",
@@ -65,18 +77,28 @@ export async function userRoutes(app: FastifyInstance) {
   app.post("/users/invite", { preHandler: ownerOnly, config: { rateLimit: { max: 20, timeWindow: "1 minute" } } }, async (req, reply) => {
     const { actor, db } = mustAuth(req);
     const body = (req.body || {}) as { email?: string; full_name?: string; role?: string };
-    const email = (body.email || "").trim().toLowerCase();
-    if (!email.includes("@")) return fail(reply, 422, "A valid email is required");
+    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    if (!isEmail(email)) return fail(reply, 422, "A valid email is required");
     if (body.role !== "admin" && body.role !== "owner") return fail(reply, 422, "role must be admin or owner");
+    const fullName = typeof body.full_name === "string" ? body.full_name.trim().slice(0, 120) : "";
+
+    // Clear expired pending invites for this email so re-inviting works.
+    await db
+      .from("invites")
+      .delete()
+      .eq("email", email)
+      .is("accepted_at", null)
+      .lt("expires_at", new Date().toISOString());
 
     const token = randomBytes(32).toString("hex");
     const tokenHash = createHash("sha256").update(token).digest("hex");
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+    const days = body.role === "owner" ? 2 : 7;
+    const expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
     const { data, error } = await db
       .from("invites")
       .insert({
         email,
-        full_name: body.full_name?.trim() || null,
+        full_name: fullName || null,
         role: body.role,
         token_hash: tokenHash,
         created_by: actor.id,
@@ -86,9 +108,9 @@ export async function userRoutes(app: FastifyInstance) {
       .single();
     if (error) {
       if (error.code === "23505") return fail(reply, 409, "This email already has a pending invite");
-      return fail(reply, 400, error.message);
+      return fail(reply, 400, dbMsg(error));
     }
-    await audit(db, actor, "user.invited", "invite", data.id, { email, role: body.role });
+    await audit(db, actor, "user.invited", "invite", data.id, { role: body.role });
     const base = (env.adminOrigin[0] || "").replace(/\/$/, "");
     return reply.code(201).send({
       data,
@@ -104,7 +126,7 @@ export async function userRoutes(app: FastifyInstance) {
       .select("id, email, full_name, role, expires_at, accepted_at, accepted_by, created_at")
       .order("created_at", { ascending: false })
       .limit(100);
-    if (error) return fail(reply, 400, error.message);
+    if (error) return fail(reply, 400, dbMsg(error));
     return { data };
   });
 
@@ -115,7 +137,7 @@ export async function userRoutes(app: FastifyInstance) {
     if (!existing) return fail(reply, 404, "Invite not found");
     if (existing.accepted_at) return fail(reply, 409, "Invite was already accepted");
     const { error } = await db.from("invites").delete().eq("id", id);
-    if (error) return fail(reply, 400, error.message);
+    if (error) return fail(reply, 400, dbMsg(error));
     await audit(db, actor, "user.invite.revoked", "invite", id);
     return { ok: true };
   });
@@ -123,11 +145,13 @@ export async function userRoutes(app: FastifyInstance) {
   // Any signed-in user holding a valid invite token claims its role.
   app.post("/auth/accept-invite", { preHandler: [authenticate], config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (req, reply) => {
     const { actor, db } = mustAuth(req);
-    const body = (req.body || {}) as { token?: string };
-    if (!body.token) return fail(reply, 422, "token is required");
+    const body = (req.body || {}) as { token?: unknown };
+    if (typeof body.token !== "string" || !/^[a-fA-F0-9]{64}$/.test(body.token)) {
+      return fail(reply, 422, "Invalid invite token");
+    }
     const tokenHash = createHash("sha256").update(body.token).digest("hex");
     const { data, error } = await db.rpc("accept_invite", { p_token_hash: tokenHash });
-    if (error) return fail(reply, 422, error.message);
+    if (error) return fail(reply, 422, dbMsg(error));
     const invite = (Array.isArray(data) ? data[0] : data) as { id?: string; role?: string } | null;
     await audit(db, actor, "user.invite.accepted", "profile", actor.id, { role: invite?.role });
     await notifyOwners(db, actor, {

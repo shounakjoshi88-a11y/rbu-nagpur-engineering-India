@@ -26,19 +26,28 @@ export async function notify(
   if (error) console.error("[notify] insert failed:", error.message, n.type, recipientId);
 }
 
-/** Alert every owner (except the actor) about an event. */
+/** Alert every owner (except the actor) about an event, one batched insert. */
 export async function notifyOwners(
   db: DbClient,
   actor: Actor,
   n: NotificationInput
 ): Promise<void> {
-  const { data, error } = await db.from("profiles").select("id").eq("role", "owner");
+  const { data, error } = await db.from("profiles").select("id").eq("role", "owner").limit(50);
   if (error) {
     console.error("[notify] owner lookup failed:", error.message);
     return;
   }
-  for (const owner of data || []) {
-    if (owner.id === actor.id) continue;
-    await notify(db, owner.id, n);
-  }
+  const rows = (data || [])
+    .filter((o) => o.id !== actor.id)
+    .map((o) => ({
+      user_id: o.id,
+      type: n.type,
+      title: n.title,
+      body: n.body || null,
+      subject_type: n.subjectType || null,
+      subject_id: n.subjectId || null,
+    }));
+  if (!rows.length) return;
+  const { error: insErr } = await db.from("notifications").insert(rows);
+  if (insErr) console.error("[notify] batched insert failed:", insErr.message, n.type);
 }

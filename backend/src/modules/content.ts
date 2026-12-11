@@ -2,16 +2,39 @@ import type { FastifyInstance } from "fastify";
 import { authenticate, requireRole, mustAuth, staffOnly } from "../middleware/auth.js";
 import { audit } from "../services/audit.js";
 import { notifyOwners } from "../services/notify.js";
-import { fail, pick, slugify, CONTENT_STATUSES } from "../utils/http.js";
+import { fail, pick, slugify, isUuid, dbMsg, CONTENT_STATUSES } from "../utils/http.js";
 
 interface ContentCfg {
-  path: string; // route segment, e.g. "events"
-  table: string; // postgres table
-  subjectType: string; // approvals.subject_type
+  path: string;
+  table: string;
+  subjectType: string;
   titleField: "title" | "name";
-  fields: string[]; // client-writable columns
+  fields: string[];
   orderBy: string;
   orderAsc: boolean;
+}
+
+function validateRow(row: Record<string, unknown>, titleField: string, isCreate: boolean): string | null {
+  for (const [k, v] of Object.entries(row)) {
+    if (typeof v === "string") {
+      const cap = k === "body" || k === "description" ? 20000 : 2000;
+      if (v.length > cap) return `${k} is too long`;
+    } else if (v !== null && v !== undefined) {
+      if (k === "sort_order") {
+        if (typeof v !== "number" || !Number.isInteger(v) || v < 0 || v > 100000) return "sort_order must be an integer 0-100000";
+      } else if (k === "starts_at" || k === "ends_at") {
+        if (typeof v !== "string" || Number.isNaN(Date.parse(v))) return `${k} must be a valid date-time`;
+      } else if (typeof v !== "string") {
+        return `${k} must be a string`;
+      }
+    }
+  }
+  if (isCreate || row[titleField] !== undefined) {
+    const t = row[titleField];
+    if (typeof t !== "string" || !t.trim()) return `${titleField} is required`;
+    if (t.trim().length > 200) return `${titleField} is too long`;
+  }
+  return null;
 }
 
 /** Generic draft -> pending -> (owner decides) -> published flow for content tables. */
@@ -21,31 +44,27 @@ export function registerContent(app: FastifyInstance, cfg: ContentCfg) {
   app.post(`/${cfg.path}`, { preHandler: staffOnly }, async (req, reply) => {
     const { actor, db } = mustAuth(req);
     const body = (req.body || {}) as Record<string, unknown>;
-    const title = body[cfg.titleField];
-    if (typeof title !== "string" || !title.trim()) {
-      return fail(reply, 422, `${cfg.titleField} is required`);
-    }
     const row = pick(body, cfg.fields);
+    const invalid = validateRow(row, cfg.titleField, true);
+    if (invalid) return fail(reply, 422, invalid);
+    const title = row[cfg.titleField] as string;
     if (hasSlug) row.slug = slugify(typeof body.slug === "string" && body.slug ? body.slug : title);
     row.created_by = actor.id;
 
-    let attempt = 0;
     let data: unknown = null;
     let error: { message: string; code?: string } | null = null;
-    while (attempt < 5) {
+    for (let attempt = 0; attempt < 5; attempt++) {
       const res = await db.from(cfg.table).insert(row).select("*").single();
       data = res.data;
       error = res.error;
       if (!error) break;
       if (error.code === "23505" && hasSlug) {
-        // unique slug collision: suffix and retry
-        row.slug = `${row.slug as string}-${attempt + 2}`;
-        attempt++;
+        row.slug = `${slugify(title)}-${Math.floor(Math.random() * 9000 + 1000)}`;
         continue;
       }
       break;
     }
-    if (error) return fail(reply, 400, error.message);
+    if (error) return fail(reply, 400, dbMsg(error));
     await audit(db, actor, `${cfg.subjectType}.created`, cfg.subjectType, (data as { id: string }).id, {
       [cfg.titleField]: title,
     });
@@ -55,17 +74,19 @@ export function registerContent(app: FastifyInstance, cfg: ContentCfg) {
   app.get(`/${cfg.path}`, { preHandler: staffOnly }, async (req, reply) => {
     const { db } = mustAuth(req);
     const q = req.query as { status?: string; mine?: string };
+    if (q.status && !CONTENT_STATUSES.includes(q.status)) return fail(reply, 422, "Invalid status filter");
     let query = db.from(cfg.table).select("*").order(cfg.orderBy, { ascending: cfg.orderAsc, nullsFirst: false }).limit(200);
     if (q.status) query = query.eq("status", q.status);
     if (q.mine === "1") query = query.eq("created_by", req.actor!.id);
     const { data, error } = await query;
-    if (error) return fail(reply, 400, error.message);
+    if (error) return fail(reply, 400, dbMsg(error));
     return { data };
   });
 
   app.get(`/${cfg.path}/:id`, { preHandler: staffOnly }, async (req, reply) => {
     const { db } = mustAuth(req);
     const { id } = req.params as { id: string };
+    if (!isUuid(id)) return fail(reply, 422, "Invalid id");
     const { data, error } = await db.from(cfg.table).select("*").eq("id", id).single();
     if (error) return fail(reply, 404, "Not found");
     return { data };
@@ -74,9 +95,21 @@ export function registerContent(app: FastifyInstance, cfg: ContentCfg) {
   app.patch(`/${cfg.path}/:id`, { preHandler: staffOnly }, async (req, reply) => {
     const { actor, db } = mustAuth(req);
     const { id } = req.params as { id: string };
+    if (!isUuid(id)) return fail(reply, 422, "Invalid id");
     const body = (req.body || {}) as Record<string, unknown>;
+
+    const { data: current } = await db.from(cfg.table).select("status").eq("id", id).maybeSingle();
+    if (!current) return fail(reply, 404, "Not found");
+    const curStatus = current.status as string;
+
     const updates = pick(body, cfg.fields);
-    // Only the owner may move status directly; everyone else goes via approvals.
+    if (hasSlug && updates.slug !== undefined) {
+      if (typeof updates.slug !== "string") return fail(reply, 422, "slug must be a string");
+      updates.slug = slugify(updates.slug);
+    }
+    const invalid = validateRow(updates, cfg.titleField, false);
+    if (invalid) return fail(reply, 422, invalid);
+
     if (body.status !== undefined) {
       if (actor.role !== "owner") {
         return fail(reply, 403, "Only the owner can change status directly; submit for approval instead");
@@ -85,9 +118,24 @@ export function registerContent(app: FastifyInstance, cfg: ContentCfg) {
       updates.status = body.status;
       if (body.status === "published") updates.published_at = new Date().toISOString();
     }
+
+    // Non-owners may only edit draft/rejected rows; pending freezes (withdraw to draft first).
+    if (actor.role !== "owner") {
+      if (curStatus === "published" || curStatus === "approved") {
+        return fail(reply, 403, "Published content can only be edited by the owner");
+      }
+      if (curStatus === "pending" && body.status !== "draft") {
+        return fail(reply, 403, "Pending content is frozen; revert to draft to edit");
+      }
+    }
     if (Object.keys(updates).length === 0) return fail(reply, 422, "No updatable fields provided");
+
     const { data, error } = await db.from(cfg.table).update(updates).eq("id", id).select("*").single();
-    if (error) return fail(reply, 400, error.message);
+    if (error) return fail(reply, 400, dbMsg(error));
+
+    if (curStatus === "pending" && updates.status === "draft") {
+      await db.rpc("cancel_pending_approval", { p_subject_type: cfg.subjectType, p_subject_id: id });
+    }
     await audit(db, actor, `${cfg.subjectType}.updated`, cfg.subjectType, id, { fields: Object.keys(updates) });
     return { data };
   });
@@ -95,8 +143,10 @@ export function registerContent(app: FastifyInstance, cfg: ContentCfg) {
   app.delete(`/${cfg.path}/:id`, { preHandler: [authenticate, requireRole("owner")] }, async (req, reply) => {
     const { actor, db } = mustAuth(req);
     const { id } = req.params as { id: string };
-    const { error } = await db.from(cfg.table).delete().eq("id", id);
-    if (error) return fail(reply, 400, error.message);
+    if (!isUuid(id)) return fail(reply, 422, "Invalid id");
+    const { data, error } = await db.from(cfg.table).delete().eq("id", id).select("id");
+    if (error) return fail(reply, 400, dbMsg(error));
+    if (!data || data.length === 0) return fail(reply, 404, "Not found");
     await audit(db, actor, `${cfg.subjectType}.deleted`, cfg.subjectType, id);
     return { ok: true };
   });
@@ -104,6 +154,14 @@ export function registerContent(app: FastifyInstance, cfg: ContentCfg) {
   app.post(`/${cfg.path}/:id/submit`, { preHandler: staffOnly }, async (req, reply) => {
     const { actor, db } = mustAuth(req);
     const { id } = req.params as { id: string };
+    if (!isUuid(id)) return fail(reply, 422, "Invalid id");
+
+    const { data: subject } = await db
+      .from(cfg.table)
+      .select(`${cfg.titleField}, status`)
+      .eq("id", id)
+      .maybeSingle();
+    if (!subject) return fail(reply, 404, "Not found");
 
     const { data: existing } = await db
       .from("approvals")
@@ -114,17 +172,24 @@ export function registerContent(app: FastifyInstance, cfg: ContentCfg) {
       .maybeSingle();
     if (existing) return { data: existing, alreadyPending: true };
 
+    if (subject.status !== "draft" && subject.status !== "rejected") {
+      return fail(reply, 409, `Cannot submit content in status '${subject.status}'`);
+    }
+
     const { error: upErr } = await db.from(cfg.table).update({ status: "pending" }).eq("id", id);
-    if (upErr) return fail(reply, 400, upErr.message);
+    if (upErr) return fail(reply, 400, dbMsg(upErr));
 
     const { data: approval, error } = await db
       .from("approvals")
       .insert({ subject_type: cfg.subjectType, subject_id: id, submitted_by: actor.id })
       .select("*")
       .single();
-    if (error) return fail(reply, 400, error.message);
-    const { data: subj } = await db.from(cfg.table).select(cfg.titleField).eq("id", id).maybeSingle();
-    const subjectTitle = (subj as Record<string, unknown> | null)?.[cfg.titleField] as string | undefined;
+    if (error) {
+      // Compensate: revert to draft so the row is not stranded in pending.
+      await db.from(cfg.table).update({ status: "draft" }).eq("id", id);
+      return fail(reply, 400, dbMsg(error));
+    }
+    const subjectTitle = (subject as Record<string, unknown>)[cfg.titleField] as string | undefined;
     await notifyOwners(db, actor, {
       type: "approval.requested",
       title: "New approval requested",

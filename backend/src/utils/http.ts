@@ -25,3 +25,28 @@ export function pick(body: Record<string, unknown>, fields: string[]): Record<st
 
 export const CONTENT_STATUSES = ["draft", "pending", "approved", "rejected", "published"];
 export const ROLES = ["owner", "admin", "user"];
+
+export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function isUuid(v: unknown): v is string {
+  return typeof v === "string" && UUID_RE.test(v);
+}
+
+export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export function isEmail(v: unknown): v is string {
+  return typeof v === "string" && v.length <= 254 && EMAIL_RE.test(v);
+}
+
+export interface DbErrorLike {
+  code?: string;
+  message?: string;
+}
+
+/** Map PostgREST errors to safe client messages (full error stays server-side). */
+export function dbMsg(e: DbErrorLike | null | undefined): string {
+  if (!e) return "Database error";
+  if (e.code === "23505") return "Conflict: duplicate value";
+  if (e.code === "42501") return "Forbidden by database policy";
+  if (e.code === "P0001" || e.code === "425P01") return e.message || "Operation rejected";
+  if (e.code === "22P02") return "Invalid value format";
+  return "Database error";
+}

@@ -224,6 +224,12 @@ function wireImage(
   fileEl.addEventListener("change", async () => {
     const file = fileEl.files?.[0];
     if (!file) return;
+    if (file.size > 20 * 1024 * 1024) {
+      const sizeEl0 = document.getElementById(sizeId);
+      if (sizeEl0) sizeEl0.textContent = `File too large (${fmtBytes(file.size)}). Max 20 MB before compression.`;
+      fileEl.value = "";
+      return;
+    }
     const urlEl = document.getElementById(urlId) as HTMLInputElement | null;
     const thumbEl = document.getElementById(thumbId) as HTMLInputElement | null;
     const preview = document.getElementById(previewId) as HTMLImageElement | null;
@@ -269,7 +275,7 @@ function renderSubmit() {
       <input id="ev-file" type="file" accept="image/*">
       <img id="ev-preview" alt="Event photo preview" style="display:none;width:100%;height:140px;object-fit:cover;border-radius:6px">
       <span class="muted" id="ev-size"></span></div>
-    <div class="field"><label for="ev-image">Image URL</label><input id="ev-image" name="image_url" type="url" placeholder="Filled after upload, or paste a URL">
+    <div class="field"><label for="ev-image">Image URL</label><input id="ev-image" name="image_url" type="url" placeholder="Filled after upload (our storage only)">
       <input type="hidden" name="image_thumb_url" id="ev-thumb"></div>
     <div class="field"><label for="ev-desc">Description</label><textarea id="ev-desc" name="description"></textarea></div>
     <button class="btn" type="submit">Create &amp; submit for approval</button>
@@ -285,7 +291,7 @@ function renderSubmit() {
       <input id="tm-file" type="file" accept="image/*">
       <img id="tm-preview" alt="Team photo preview" style="display:none;width:112px;height:112px;object-fit:cover;border-radius:50%">
       <span class="muted" id="tm-size"></span></div>
-    <div class="field"><label for="tm-photo">Photo URL</label><input id="tm-photo" name="photo_url" type="url" placeholder="Filled after upload, or paste a URL">
+    <div class="field"><label for="tm-photo">Photo URL</label><input id="tm-photo" name="photo_url" type="url" placeholder="Filled after upload (our storage only)">
       <input type="hidden" name="photo_thumb_url" id="tm-thumb"></div>
     <div class="field"><label for="tm-email">Email</label><input id="tm-email" name="email" type="email" inputmode="email" autocapitalize="none" spellcheck="false"></div>
     <button class="btn" type="submit">Create &amp; submit for approval</button>
@@ -443,6 +449,9 @@ interface ApprovalRow {
   subject_type: string;
   subject_id: string;
   subject_title: string | null;
+  subject_image_url: string | null;
+  subject_image_thumb_url: string | null;
+  subject_description: string | null;
   comment: string | null;
   submitter?: { email?: string; full_name?: string | null } | null;
 }
@@ -456,6 +465,8 @@ async function renderApprovals() {
       <div class="rowitem" data-appr="${esc(a.id)}">
         <b>${esc(a.subject_title || a.subject_id)}</b>
         <span class="muted">${esc(a.subject_type)} · submitted by ${esc(a.submitter?.email || "unknown")}</span>
+        ${a.subject_image_url ? `<img src="${esc(a.subject_image_thumb_url || a.subject_image_url)}" alt="" style="display:block;width:100%;height:140px;object-fit:cover;border-radius:6px;margin:10px 0">` : ""}
+        ${a.subject_description ? `<p class="muted">${esc(a.subject_description)}</p>` : ""}
         <div class="field" style="margin-top:12px"><label>Comment (optional)</label>
           <input name="comment" placeholder="Note for the submitter"></div>
         <div class="btnrow">
@@ -562,8 +573,9 @@ async function renderUsers() {
     const out = document.getElementById("invite-result");
     if (res.status === 201 && res.body.acceptUrl && out) {
       out.innerHTML = `<div class="field" style="margin-top:16px"><label>Invite link — copy and share it</label>
-        <input readonly value="${esc(res.body.acceptUrl)}" onclick="this.select()"></div>
+        <input readonly value="${esc(res.body.acceptUrl)}"></div>
         <p class="muted">This link is shown once. It expires on ${esc(res.body.data ? new Date(res.body.data.expires_at).toLocaleDateString("en-IN") : "")}.</p>`;
+      out.querySelector("input")?.addEventListener("click", (ev) => (ev.target as HTMLInputElement).select());
     } else if (out) {
       out.innerHTML = `<p class="msg msg--error" role="status">${esc(res.body.error || "Could not create invite")}</p>`;
     }

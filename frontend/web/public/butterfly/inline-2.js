@@ -1,0 +1,1 @@
+if(self!==top){var b=document.querySelector(".site-back");b&&b.remove()}

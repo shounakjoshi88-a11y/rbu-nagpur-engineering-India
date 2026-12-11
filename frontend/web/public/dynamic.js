@@ -32,7 +32,7 @@
   /* ---- events ---- */
   var evBox = document.getElementById("events-dynamic");
   if (evBox) {
-    get("events?select=*&status=eq.published&order=starts_at.desc.nullslast&limit=100")
+    get("events?select=id,title,slug,description,venue,starts_at,ends_at,image_url,image_thumb_url,published_at,created_at&status=eq.published&order=starts_at.desc.nullslast&limit=100")
       .then(function (rows) {
         if (!rows || !rows.length) return;
         var html = rows.map(function (e) {
@@ -89,6 +89,22 @@
       "</div></div></div></article>"
     );
   }
+  /* Broken-image fallback: hide dead event images; team cards fall back
+     to initials. Capture phase catches load errors before they bubble. */
+  document.addEventListener("error", function (e) {
+    var t = e.target;
+    if (!t || t.tagName !== "IMG") return;
+    var wrap = t.closest ? t.closest(".flip-card-photo-wrap") : null;
+    if (wrap) {
+      var card = t.closest(".flip-card");
+      var nameEl = card ? card.querySelector("h3") : null;
+      wrap.textContent = nameEl ? initials(nameEl.textContent || "") : "";
+      wrap.classList.add("flip-card-photo-wrap--empty");
+      return;
+    }
+    t.style.display = "none";
+  }, true);
+
   function bindFlips(box) {
     box.querySelectorAll(".flip-card").forEach(function (card) {
       function flip() { card.classList.toggle("is-flipped"); }
@@ -101,7 +117,7 @@
 
   var teamBox = document.getElementById("team-dynamic");
   if (teamBox) {
-    get("team_members?select=*&status=eq.published&order=sort_order.asc,created_at.asc&limit=200")
+    get("team_members?select=id,name,role_title,year,branch,photo_url,photo_thumb_url,sort_order,published_at&status=eq.published&order=sort_order.asc,created_at.asc&limit=200")
       .then(function (rows) {
         if (!rows || !rows.length) return;
         teamBox.innerHTML = rows.map(teamCard).join("");
@@ -153,6 +169,12 @@
         try {
           if (probe.naturalWidth >= targetW) return; // already crisp enough
           var targetH = Math.max(1, Math.round((probe.naturalHeight * targetW) / probe.naturalWidth));
+          // Pixel/aspect budget: never allocate a giant canvas for a
+          // hostile tall/wide source image.
+          var aspect = probe.naturalHeight / Math.max(1, probe.naturalWidth);
+          if (targetH > 1600 || targetW * targetH > 2500000) return;
+          if (aspect < 0.1 || aspect > 10) return;
+          if (probe.naturalWidth * probe.naturalHeight > 20000000) return;
           var c = document.createElement("canvas");
           c.width = targetW;
           c.height = targetH;

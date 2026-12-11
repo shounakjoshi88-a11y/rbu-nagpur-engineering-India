@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { authenticate, mustAuth } from "../middleware/auth.js";
-import { fail } from "../utils/http.js";
+import {fail, dbMsg } from "../utils/http.js";
 
 /** Per-user in-app notifications (bell in the admin panel). */
 export async function notificationRoutes(app: FastifyInstance) {
@@ -15,7 +15,7 @@ export async function notificationRoutes(app: FastifyInstance) {
       .limit(100);
     if (q.unread === "1") query = query.eq("is_read", false);
     const { data, error } = await query;
-    if (error) return fail(reply, 400, error.message);
+    if (error) return fail(reply, 400, dbMsg(error));
     return { data };
   });
 
@@ -26,7 +26,7 @@ export async function notificationRoutes(app: FastifyInstance) {
       .select("id", { count: "exact", head: true })
       .eq("user_id", actor.id)
       .eq("is_read", false);
-    if (error) return fail(reply, 400, error.message);
+    if (error) return fail(reply, 400, dbMsg(error));
     return { count: count ?? 0 };
   });
 
@@ -51,7 +51,7 @@ export async function notificationRoutes(app: FastifyInstance) {
       .update({ is_read: true })
       .eq("user_id", actor.id)
       .eq("is_read", false);
-    if (error) return fail(reply, 400, error.message);
+    if (error) return fail(reply, 400, dbMsg(error));
     return { ok: true };
   });
 }
