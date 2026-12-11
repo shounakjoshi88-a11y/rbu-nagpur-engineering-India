@@ -20,4 +20,4 @@ docs/        design notes and decisions
 .github/     CI and deploy workflows
 ~~~
 
-`frontend/web/` now contains the public site imported from `shounakjoshi88-a11y/web-demo-site` (white Tree theme at `/`, classic theme at `/classic.html`). `frontend/admin/` and `backend/` are still placeholders; their code comes in later steps.
+`frontend/web/` is the public site (Tree theme; Events and Team pages also render live published content from Supabase when present, falling back to built-in content). `backend/` is a Fastify API on Supabase Postgres/Auth (JWT forwarding + RLS, RBAC Owner/Admin/User, approval queue, audit log). `frontend/admin/` is the admin panel PWA: admins submit events, team profiles and candidate (junior) registrations; the Owner approves/rejects; approved content publishes to the website. Database migrations live in `supabase/migrations/`.
