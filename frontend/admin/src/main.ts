@@ -65,14 +65,24 @@ function chip(status: string): string {
 }
 
 async function refreshNotifBadge() {
-  const el = document.getElementById("notif-count");
+  const el = document.getElementById("notif-badge");
   if (!el || !session) return;
   try {
     const r = await api<{ count: number }>("/notifications/unread-count");
-    el.textContent = r.body.count > 0 ? `(${r.body.count})` : "";
+    el.textContent = String(r.body.count);
+    el.style.display = r.body.count > 0 ? "block" : "none";
   } catch {
     /* badge is best-effort */
   }
+}
+
+const BELL_SVG = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>`;
+
+function initialsFor(p: Profile): string {
+  const name = p.full_name || p.email.split("@")[0] || "";
+  const parts = name.split(/[\s._-]+/).filter(Boolean);
+  const ini = parts.slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
+  return ini || "EI";
 }
 
 function startNotifPolling() {
@@ -90,15 +100,15 @@ function renderTop() {
     return;
   }
   topActions.innerHTML = `
-    <span class="muted">${esc(profile.email)}</span>
-    <span class="rolebadge">${esc(profile.role)}</span>
-    <button class="btn btn--ghost btn--sm" id="notif-btn" type="button">Notifications <span id="notif-count"></span></button>
-    <button class="btn btn--ghost btn--sm" id="logout-btn" type="button">Log out</button>`;
-  document.getElementById("logout-btn")?.addEventListener("click", async () => {
-    await supabase.auth.signOut();
-  });
+    <button class="iconbtn" id="notif-btn" type="button" aria-label="Notifications">${BELL_SVG}<span class="iconbtn__badge" id="notif-badge" style="display:none">0</span></button>
+    <button class="avatar" id="avatar-btn" type="button" aria-label="Account">${esc(initialsFor(profile))}</button>`;
   document.getElementById("notif-btn")?.addEventListener("click", () => {
     tab = "notifications";
+    flash = null;
+    void renderMain();
+  });
+  document.getElementById("avatar-btn")?.addEventListener("click", () => {
+    tab = "account";
     flash = null;
     void renderMain();
   });
@@ -664,6 +674,7 @@ function renderAccount() {
           <input id="pw-confirm" name="confirm" type="password" autocomplete="new-password" minlength="8" required></div>
         <button class="btn" type="submit">Update password</button>
       </form>
+      <div class="btnrow" style="margin-top:24px"><button class="btn btn--ghost" id="account-logout" type="button">Log out</button></div>
     </div>`;
   document.getElementById("pw-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -684,6 +695,9 @@ function renderAccount() {
     if (error) setFlash("err", error.message);
     else setFlash("ok", "Password updated.");
     renderMain();
+  });
+  document.getElementById("account-logout")?.addEventListener("click", async () => {
+    await supabase.auth.signOut();
   });
 }
 
