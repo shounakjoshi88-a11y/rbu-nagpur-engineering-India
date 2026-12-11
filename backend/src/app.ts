@@ -1,5 +1,7 @@
 import Fastify from "fastify";
 import cors from "@fastify/cors";
+import helmet from "@fastify/helmet";
+import rateLimit from "@fastify/rate-limit";
 import { env } from "./config/env.js";
 import { publicRoutes } from "./modules/public.js";
 import { registerContent } from "./modules/content.js";
@@ -10,9 +12,21 @@ import { auditRoutes } from "./modules/audit.js";
 import { notificationRoutes } from "./modules/notifications.js";
 
 export async function buildApp() {
-  const app = Fastify({ logger: true });
+  const app = Fastify({
+    logger: { redact: ["req.headers.authorization"] },
+  });
 
+  await app.register(helmet);
+  await app.register(rateLimit, { global: true, max: 300, timeWindow: "1 minute" });
   await app.register(cors, { origin: env.adminOrigin });
+
+  app.setErrorHandler((err, req, reply) => {
+    const e = err as Error & { statusCode?: number };
+    req.log.error(e);
+    const status = e.statusCode || 500;
+    if (status < 500) return reply.code(status).send({ error: e.message });
+    return reply.code(500).send({ error: "Internal server error" });
+  });
 
   app.get("/health", async () => ({ ok: true, service: "rbu-nagpur-engineering-india-api" }));
 

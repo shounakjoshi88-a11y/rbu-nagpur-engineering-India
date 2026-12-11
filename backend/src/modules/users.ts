@@ -62,7 +62,7 @@ export async function userRoutes(app: FastifyInstance) {
 
   // Invite-based account creation (owner only). The plaintext token is
   // returned once; only its SHA-256 hash is stored.
-  app.post("/users/invite", { preHandler: ownerOnly }, async (req, reply) => {
+  app.post("/users/invite", { preHandler: ownerOnly, config: { rateLimit: { max: 20, timeWindow: "1 minute" } } }, async (req, reply) => {
     const { actor, db } = mustAuth(req);
     const body = (req.body || {}) as { email?: string; full_name?: string; role?: string };
     const email = (body.email || "").trim().toLowerCase();
@@ -121,7 +121,7 @@ export async function userRoutes(app: FastifyInstance) {
   });
 
   // Any signed-in user holding a valid invite token claims its role.
-  app.post("/auth/accept-invite", { preHandler: [authenticate] }, async (req, reply) => {
+  app.post("/auth/accept-invite", { preHandler: [authenticate], config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (req, reply) => {
     const { actor, db } = mustAuth(req);
     const body = (req.body || {}) as { token?: string };
     if (!body.token) return fail(reply, 422, "token is required");
