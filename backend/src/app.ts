@@ -30,6 +30,11 @@ export async function buildApp() {
     return reply.code(500).send({ error: "Internal server error" });
   });
 
+  app.get("/", async () => ({
+    ok: true,
+    service: "rbu-nagpur-engineering-india-api",
+    endpoints: ["/health", "/public/events", "/public/posts", "/public/team"],
+  }));
   app.get("/health", async () => ({ ok: true, service: "rbu-nagpur-engineering-india-api" }));
 
   await publicRoutes(app);
