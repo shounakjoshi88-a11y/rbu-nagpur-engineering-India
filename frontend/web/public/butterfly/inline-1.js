@@ -4,18 +4,16 @@ const cv=document.getElementById('c'),ctx=cv.getContext('2d'),inp=document.getEl
 let W,H,D,paper,items=[],t0=0,imgs=[],mode='form',last=0,cx,cy,A;
 const R=(a,b)=>a+Math.random()*(b-a),cl=(v,a,b)=>Math.max(a,Math.min(b,v));
 function mkPaper(){paper=document.createElement('canvas');paper.width=W*D|0;paper.height=H*D|0;const p=paper.getContext('2d');
-p.fillStyle='#efe3c2';p.fillRect(0,0,paper.width,paper.height);
-const g=p.createRadialGradient(paper.width/2,paper.height/2,paper.height*.3,paper.width/2,paper.height/2,paper.height*.95);
-g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(120,85,30,.22)');p.fillStyle=g;p.fillRect(0,0,paper.width,paper.height);
+p.fillStyle='#faf9f5';p.fillRect(0,0,paper.width,paper.height);
 const n=p.getImageData(0,0,paper.width,paper.height),d=n.data;
 for(let i=0;i<d.length;i+=4){const v=(Math.random()-.5)*12;d[i]+=v;d[i+1]+=v;d[i+2]+=v*.8}
 p.putImageData(n,0,0)}
 function mk(s,L){const k=L/Math.max(s.w,s.h);return{img:s.img,w:s.w*k,h:s.h*k,r:Math.max(s.w,s.h)*k/2,ph:R(0,6.28),fq:R(2.4,3.8),phase:R(0,6.28),rot:R(-.25,.25)}}
 function layoutForm(){
 const m=document.createElement('canvas');m.width=W;m.height=H;const x=m.getContext('2d');
-const txt=(inp.value||'5').slice(0,4);let fs=H;x.font='900 '+fs+'px Fraunces,Georgia,serif';
+const txt=(inp.value||'5').slice(0,4);let fs=H;x.font='900 '+fs+'px Newsreader,Georgia,serif';
 let mt=x.measureText(txt);let hh=mt.actualBoundingBoxAscent+mt.actualBoundingBoxDescent;
-fs*=Math.min(W*.82/mt.width,H*.8/hh);x.font='900 '+fs+'px Fraunces,Georgia,serif';mt=x.measureText(txt);
+fs*=Math.min(W*.82/mt.width,H*.8/hh);x.font='900 '+fs+'px Newsreader,Georgia,serif';mt=x.measureText(txt);
 hh=mt.actualBoundingBoxAscent+mt.actualBoundingBoxDescent;x.textAlign='center';
 x.fillText(txt,W/2,H/2+(mt.actualBoundingBoxAscent-mt.actualBoundingBoxDescent)/2);
 const md=x.getImageData(0,0,W,H).data;
@@ -37,7 +35,33 @@ const all=imgs.slice().sort(()=>Math.random()-.5),N=120;
 for(let i=0;i<N;i++){const s=all[i%all.length],o=mk(s,s.b?H*R(.1,.15):H*R(.05,.085));
 Object.assign(o,{s0:i/N*6.283,om:R(.4,.5),ox:R(-1,1)*H*.03,oy:R(-1,1)*H*.03,sx:-R(80,400),sy:cy+R(-H*.3,H*.3),delay:i*.05,dur:R(3,4.5)});items.push(o)}
 items.sort((a,b)=>b.r-a.r)}
-function layout(){mode==='form'?layoutForm():layoutInf();t0=performance.now();last=t0}
+const preference = matchMedia('(prefers-reduced-motion: reduce)');
+const playback = document.getElementById('playback');
+let paused = preference.matches, animationRequest, position = 0;
+function layout(){
+ if(!imgs.length)return;
+ mode==='form'?layoutForm():layoutInf();
+ last=performance.now();
+ position=paused?12000:0;
+ t0=last-position;
+ cancelAnimationFrame(animationRequest);
+ frame(last);
+}
+function setPaused(value){
+ if(paused===value)return;
+ paused=value;
+ playback.textContent=paused?'Play':'Pause';
+ if(paused){
+   position=last-t0;
+   cancelAnimationFrame(animationRequest);
+ }else if(imgs.length){
+   last=performance.now();
+   t0=last-position;
+   animationRequest=requestAnimationFrame(frame);
+ }
+}
+playback.addEventListener('click',()=>setPaused(!paused));
+preference.addEventListener('change',()=>setPaused(preference.matches));
 function pos(o,t){const u=cl((t-o.delay)/o.dur,0,1);
 if(mode==='form'){const e=1-(1-u)*(1-u),fa=1-e;
 let x=o.sx+(o.x-o.sx)*e+Math.sin(t*1.3+o.ph)*18*fa,y=o.sy+(o.y-o.sy)*e+(Math.sin(t*2.1+o.ph)*34+Math.sin(t*4.7+o.ph*1.7)*12)*Math.pow(fa,.7);
@@ -54,12 +78,14 @@ const flap=1-amp*.7*Math.pow(.5+.5*Math.sin(o.phase),1.3);
 const lean=(.3*cl(vx/450,-1,1)+.2*Math.atan2(vy,Math.max(Math.abs(vx),60)))*(inf?1:1-e);
 const rot=(inf?0:o.rot*e)+lean,sc=inf?1:.75+.25*e;
 ctx.setTransform(D,0,0,D,0,0);ctx.translate(p[0],p[1]);ctx.rotate(rot);ctx.scale(sc*flap,sc);ctx.drawImage(o.img,-o.w/2,-o.h/2,o.w,o.h)}
-requestAnimationFrame(frame)}
+if(!paused)animationRequest=requestAnimationFrame(frame)}
 function resize(){W=innerWidth;H=innerHeight;D=Math.min(2,devicePixelRatio||1);cv.width=W*D|0;cv.height=H*D|0;mkPaper();layout()}
 function setMode(m){mode=m;document.getElementById('m1').setAttribute('aria-pressed',m==='form');document.getElementById('m2').setAttribute('aria-pressed',m==='inf');inp.style.visibility=m==='form'?'visible':'hidden';layout()}
 let deb;inp.addEventListener('input',()=>{clearTimeout(deb);deb=setTimeout(layout,300)});
 document.getElementById('r').onclick=layout;document.getElementById('m1').onclick=()=>setMode('form');document.getElementById('m2').onclick=()=>setMode('inf');
 addEventListener('resize',()=>{clearTimeout(deb);deb=setTimeout(resize,200)});
-(async()=>{try{await document.fonts.load('900 100px Fraunces')}catch(e){}
+(async()=>{try{await document.fonts.load('900 100px Newsreader')}catch(e){}
 imgs=await Promise.all(SP.map(s=>new Promise(r=>{const i=new Image();i.onload=()=>r({img:i,w:s.w,h:s.h,b:s.b});i.src=s.s})));
-resize();requestAnimationFrame(frame)})();
+playback.hidden=location.search.includes('embed');
+playback.textContent=paused?'Play':'Pause';
+resize()})();

@@ -18,17 +18,11 @@ export function createWind(hero) {
     [-0.44, 0.28, 0.08],
     [-0.44, -0.4, 0.14],
   ];
-  const motes = Array.from({ length: 64 }, () => ({
-    x: Math.random(),
-    y: Math.random(),
-    speed: 0.25 + Math.random() * 0.55,
-    size: Math.random() * 1.8,
-  }));
-  const leaves = Array.from({ length: 14 }, (_, i) => ({
-    x: 0.49 + Math.random() * 0.55,
+  const leaves = Array.from({ length: 9 }, (_, i) => ({
+    x: 0.12 + Math.random() * 0.76,
     z: Math.random() * 4 - 2,
-    offset: i / 14,
-    speed: 0.036 + Math.random() * 0.036,
+    offset: i / 9,
+    speed: 0.068 + Math.random() * 0.042,
   }));
   const reduceLoad = matchMedia("(max-width: 740px)");
   let width,
@@ -43,7 +37,7 @@ export function createWind(hero) {
   function resize() {
     width = canvas.clientWidth;
     height = canvas.clientHeight;
-    const dpr = Math.min(devicePixelRatio, 1.35, Math.sqrt(1900000 / (width * height)));
+    const dpr = Math.min(devicePixelRatio, 1.55, Math.sqrt(1900000 / (width * height)));
     canvas.width = Math.ceil(width * dpr);
     canvas.height = Math.ceil(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -74,27 +68,18 @@ export function createWind(hero) {
     dx += (tx - dx) * 0.058;
     dy += (ty - dy) * 0.058;
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = "#ffdc8c";
-    for (const m of motes) {
-      const x = m.x * width + 22 * Math.sin(t * m.speed + 5 * m.y) + dx * 42;
-      const y = height * ((m.y + 1 - ((t * m.speed * 0.022) % 1)) % 1) + dy * 29;
-      ctx.globalAlpha = (0.48 + 0.46 * Math.sin(8 * m.x + t * 2.4)) * (m.x < 0.42 ? 0.38 : 1);
-      ctx.beginPath();
-      ctx.arc(x, y, m.size + 0.3, 0, Math.PI * 2);
-      ctx.fill();
-    }
     for (const l of leaves) {
       const u = (l.offset + t * l.speed) % 1;
-      const X = reduceLoad.matches ? (l.x - 0.49) * 1.85 : l.x;
+      const X = l.x;
       const a = t * 1.2 + l.z;
       const z = l.z + Math.cos(a) * 0.4;
       const half = (8 - z) * Math.tan(Math.PI / 8);
       const x = half * camera.aspect * (X * 2 - 1) + Math.sin(a) * 0.32 + dx * 0.24 * z;
-      const y = half * (1 - u * 2) + 0.13 * Math.cos(a) + dy * 0.2 * z;
+      const y = half * (0.37 - u * 1.38) + 0.13 * Math.cos(a) + dy * 0.2 * z;
       orientation.set(Math.sin(a) * 1.5, a * 1.8, Math.cos(a + u) * 1.2);
       ctx.beginPath();
       for (const point of leaf) {
-        vertex.fromArray(point).multiplyScalar(0.078).applyEuler(orientation);
+        vertex.fromArray(point).multiplyScalar(0.092).applyEuler(orientation);
         vertex.x += x;
         vertex.y += y;
         vertex.z += z;
@@ -102,7 +87,7 @@ export function createWind(hero) {
         ctx.lineTo(((vertex.x + 1) * width) / 2, ((1 - vertex.y) * height) / 2);
       }
       ctx.closePath();
-      ctx.fillStyle = z > 0 ? "#ffb656" : "#db8d37";
+      ctx.fillStyle = z > 0 ? "#bd5c3b" : "#484336";
       ctx.globalAlpha = Math.sin(u * Math.PI) * 0.9;
       ctx.fill();
     }

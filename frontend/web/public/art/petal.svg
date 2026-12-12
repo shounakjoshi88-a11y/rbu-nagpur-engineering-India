@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="-60 -60 120 120">
  <defs>
-  <g id="pair" stroke="#ffbb5d" stroke-width="2.4">
-   <path d="M0 -54Q18 -39 0 -17Q-18 -39 0 -54" fill="#ef852e"/>
+  <g id="pair" stroke="#b15539" stroke-width="2.4">
+   <path d="M0 -54Q18 -39 0 -17Q-18 -39 0 -54" fill="#d97757"/>
    <path d="M0 -22V-44M9 -20Q27 -35 26 -44M25 -43Q10 -34 9 -20" fill="none"/>
   </g>
  </defs>
  <g id="half"><use href="#pair"/><use href="#pair" transform="rotate(60)"/><use href="#pair" transform="rotate(120)"/></g>
  <use href="#half" transform="rotate(180)"/>
- <circle r="13" fill="#ffbd58"/><circle r="6" fill="#fcf0c6"/>
+ <circle r="13" fill="#d97757"/><circle r="6" fill="#faf9f5"/>
 </svg>

@@ -1,27 +1,27 @@
 @font-face {
-  font-family: Fraunces;
+  font-family: Newsreader;
   src: url("/fonts/display.woff2");
   font-weight: 100 900;
   font-display: swap;
 }
 @font-face {
-  font-family: DM Sans;
+  font-family: Geist;
   src: url("/fonts/sans.woff2");
   font-weight: 100 900;
   font-display: swap;
 }
 :root {
-  --ink: #103f35;
-  --paper: #fcf9f0;
+  --ink: #141413;
+  --paper: #faf9f5;
   --line: #c8c9b7;
-  --accent: #bc4218;
+  --accent: #92432e;
 }
 body {
   margin: 0;
-  background: #efe3c2;
+  background: #faf9f5;
   color: var(--ink);
   font:
-    600 1rem "DM Sans",
+    600 1rem "Geist",
     sans-serif;
 }
 canvas {
@@ -37,7 +37,7 @@ canvas {
   align-items: center;
   gap: 8px;
   background: var(--paper);
-  border-radius: 14px;
+  border-radius: 2px;
   border: 1px solid var(--line);
 }
 .bar {
@@ -53,7 +53,7 @@ button,
   font: inherit;
   color: inherit;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: 3px;
   padding: 0 14px;
   background: var(--paper);
   box-sizing: border-box;
@@ -96,4 +96,10 @@ button:active,
     font-size: 0.875rem;
     padding: 0 8px;
   }
+}
+
+.playback {
+  position: fixed;
+  top: calc(16px + env(safe-area-inset-top));
+  right: 16px;
 }

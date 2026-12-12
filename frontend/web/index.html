@@ -9,7 +9,7 @@
       content="Students at Ramdeobaba University, Nagpur bring engineering and community service together through workshops, outreach and Abhyudaya."
     />
 
-    <meta name="theme-color" content="#fffdf7" />
+    <meta name="theme-color" content="#faf9f5" />
     <meta name="color-scheme" content="light" />
     <meta name="format-detection" content="telephone=no" />
     <link rel="icon" href="/favicon.png" />
@@ -21,101 +21,66 @@
     <link rel="preload" as="font" type="font/woff2" crossorigin="" href="/fonts/italic.woff2" />
   </head>
   <body>
-    <a class="skip" href="#main">Skip to content</a>
-    <header class="top">
-      <div class="wrap bar">
-        <a class="brand" href="index.html" aria-label="Engineering India RBU, home">
-          <img class="ei" width="122" height="65" src="/media/chapter.webp" alt="Engineering India" />
-          <span aria-hidden="true"></span>
-          <img
-            class="rbu"
-            width="153"
-            height="54"
-            src="/media/university.webp"
-            alt="Ramdeobaba University, Nagpur"
-          />
-        </a>
-        <nav class="desktop" aria-label="Primary">
-          <a href="index.html" aria-current="page">Home</a>
-          <a href="about.html">About</a>
-          <a href="events.html">Events</a>
-          <a href="team.html">Team</a>
-          <a href="contact.html">Contact</a>
-        </nav>
-        <a class="btn nav-join" href="join.html">
-          Join us
-          <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
-        </a>
-        <details class="menu">
-          <summary aria-label="Navigation menu">
-            <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#menu"></use></svg
-            ><svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#x"></use></svg>
-          </summary>
-          <nav aria-label="Mobile">
-            <a href="index.html" aria-current="page">Home</a>
-            <a href="about.html">About</a>
-            <a href="events.html">Events</a>
-            <a href="team.html">Team</a>
-            <a href="contact.html">Contact</a>
-            <a href="join.html">Join us</a>
-          </nav>
-        </details>
-      </div>
-    </header>
+    <!-- chapter-header -->
     <main id="main">
       <section class="hero" id="hero">
-        <picture class="forest">
-          <source media="(max-width: 740px)" srcset="/art/banyan-small.webp" />
-          <img
-            src="/art/banyan-mid.webp"
-            srcset="/art/banyan-mid.webp 1512w, /art/banyan.webp 2200w"
-            sizes="100vw"
-            fetchpriority="high"
-            width="1600"
-            height="820"
-            alt="A banyan tree at dusk, its aerial roots hanging over Nagpur’s skyline"
-          />
-        </picture>
-        <canvas aria-hidden="true" id="wind"></canvas>
-        <div class="wrap">
-          <div class="hero-copy">
-            <p class="folio">
-              <span class="rosette" aria-hidden="true"></span>
-              RBU Nagpur chapter
-            </p>
-            <h1>
-              <span>Engineering</span>
-              <em>India</em>
-            </h1>
-            <p class="motto">Think nationally. Act locally.</p>
-            <p class="lead">
-              We’re students at Ramdeobaba University bringing engineering into classrooms, neighbourhoods and
-              communities across Nagpur.
-            </p>
-            <div class="actions">
-              <a href="#banyan" class="btn">
-                Follow the roots
-                <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-down"></use></svg>
-              </a>
-              <a href="events.html" class="btn outline">
-                Explore events
-                <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
-              </a>
-            </div>
+        <figure class="plate">
+          <picture class="forest">
+            <img
+              src="/art/banyan-mid.webp"
+              srcset="/art/banyan-small.webp 844w, /art/banyan-mid.webp 1270w, /art/banyan.webp 1840w"
+              sizes="(max-width: 740px) 96vw, (max-width: 1590px) 53vw, 840px"
+              fetchpriority="high"
+              width="1160"
+              height="850"
+              alt="A banyan shelters two students and a bicycle, with Nagpur’s Deekshabhoomi on the horizon"
+            />
+          </picture>
+          <canvas aria-hidden="true" id="wind"></canvas>
+          <figcaption>
+            <span lang="mr">वटवृक्ष</span>
+            <i>Ficus benghalensis</i>
+          </figcaption>
+          <button class="motion-toggle" type="button" hidden="" aria-label="Pause animation"></button>
+        </figure>
+        <div class="hero-copy">
+          <p class="folio">
+            <span class="rosette" aria-hidden="true"></span>
+            RBU Nagpur Chapter
+          </p>
+          <h1>
+            <span>Engineering</span>
+            <em>India<span class="stop" aria-hidden="true">.</span></em>
+          </h1>
+          <p class="motto">Think nationally. Act locally.</p>
+          <p class="lead">
+            We’re students at Ramdeobaba University, taking engineering beyond campus and into Nagpur’s
+            schools and neighbourhoods.
+          </p>
+          <div class="actions">
+            <a href="#banyan" class="btn">
+              Follow the roots
+              <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-down"></use></svg>
+            </a>
+            <a href="events.html" class="text-link">
+              Explore events
+              <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
+            </a>
           </div>
         </div>
-        <button class="motion-toggle" type="button" hidden="" aria-label="Pause animation"></button>
       </section>
       <section class="history" id="banyan">
         <div class="wrap history-title">
-          <p class="label">The RBU story</p>
-          <h2>
-            Under the
-            <em>banyan</em>
-          </h2>
+          <div>
+            <p class="label">Chapter journal &nbsp; / &nbsp; 2025–26</p>
+            <h2>
+              Under the
+              <em>banyan</em>
+            </h2>
+          </div>
           <p class="lead">
-            A banyan sends roots down from its branches. Each can become a new trunk. At RBU, one student’s
-            idea can become a project that the next group takes further.
+            A banyan’s hanging roots grow into trunks of their own. Follow six moments from our year in
+            Nagpur, from a morning in the park to a classroom full of chatbot builders.
           </p>
         </div>
         <div class="canopy" aria-hidden="true"></div>
@@ -138,7 +103,7 @@
                 painted handprints. Youth For Sewa joined us for the Friendship Day celebration.
               </p>
               <a href="events.html#friendship-day" class="text-link">
-                Read the event
+                Read the story
                 <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
               </a>
             </div>
@@ -162,7 +127,7 @@
                 get them there?
               </p>
               <a href="events.html#engineers-day" class="text-link">
-                Read the event
+                Read the story
                 <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
               </a>
             </div>
@@ -185,7 +150,7 @@
                 Bollywood songs. Between rounds of a quiz, the residents shared advice with the students.
               </p>
               <a href="events.html#seva-sankalp2" class="text-link">
-                Read the event
+                Read the story
                 <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
               </a>
             </div>
@@ -209,7 +174,7 @@
                 of view.
               </p>
               <a href="events.html#abhyudaya-25" class="text-link">
-                Read the event
+                Read the story
                 <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
               </a>
             </div>
@@ -232,7 +197,7 @@
                 NeuroSync around three rounds of rapid-fire logic, case discussion and video analysis.
               </p>
               <a href="events.html#neurosync" class="text-link">
-                Read the event
+                Read the story
                 <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
               </a>
             </div>
@@ -255,7 +220,7 @@
                 to tools with Make. Prabodh Mahajan joined from London to answer questions.
               </p>
               <a href="events.html#chatbot" class="text-link">
-                Read the event
+                Read the story
                 <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
               </a>
             </div>
@@ -308,61 +273,7 @@
         </div>
       </section>
     </main>
-    <footer class="foot">
-      <div class="wrap">
-        <div class="foot-grid">
-          <div>
-            <img class="ei" width="122" height="65" src="/media/chapter.webp" alt="Engineering India" />
-            <p>
-              Ramdeobaba University
-              <br />
-              Nagpur, Maharashtra
-            </p>
-            <a class="chapter-source" href="https://engineering-india-website.rbu-2026.workers.dev/">
-              Chapter archive ↗
-            </a>
-          </div>
-          <div>
-            <h2>Explore</h2>
-            <nav aria-label="Footer">
-              <a href="index.html">Home</a>
-              <a href="about.html">About</a>
-              <a href="events.html">Events</a>
-              <a href="team.html">Team</a>
-              <a href="contact.html">Contact</a>
-              <a href="join.html">Join us</a>
-            </nav>
-          </div>
-          <div>
-            <h2>Connect</h2>
-            <a class="social" href="https://www.instagram.com/engineeringindia_rbu/">
-              Instagram
-              <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
-            </a>
-            <a class="social" href="https://www.linkedin.com/company/engineeringindia-2047/">
-              LinkedIn
-              <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
-            </a>
-            <a class="social" href="https://www.youtube.com/@EngineeringIndia_RBU">
-              YouTube
-              <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
-            </a>
-          </div>
-          <div>
-            <h2>Get in touch</h2>
-            <a href="mailto:engineeringindia@rbu.ac.in">engineeringindia@rbu.ac.in</a>
-            <a class="social" href="contact.html">
-              Campus details
-              <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-right"></use></svg>
-            </a>
-          </div>
-        </div>
-        <div class="base">
-          <span>© 2026 Engineering India RBU</span>
-          <a href="#main">Back to top ↑</a>
-        </div>
-      </div>
-    </footer>
+    <!-- chapter-footer -->
 
     <script type="module" src="/src/motion.js"></script>
   </body>

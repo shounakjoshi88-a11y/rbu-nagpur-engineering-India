@@ -6,6 +6,7 @@ Run `npm ci` and `npm run dev` from this directory. `npm run build` produces sta
 
 Home follows six moments from the RBU chapter’s year. Each links to a specific event ID in the full chronological archive. Keep those anchors in sync when changing the featured events. About covers the wider network and local partnerships. Events, Team, Contact and Join let visitors explore the work, find a coordinator or start an email. The original standalone butterfly experiment is available at `/butterfly/`.
 
+- The Vite transform in `vite.config.ts` renders the shared navigation, logo lockup and footer from `src/components/layout/shell.ts` into every page. Use the dev server or built output to see these components.
 - `public/site.css` defines type, layout, forms and shared components. `public/story.css` adds the illustrated openings, timeline, gallery controls and motion. `public/js/site.js` handles mobile navigation.
 - `public/dynamic.js` enhances the archive and roster with search, filters and detail dialogs. A successful, nonempty response from the existing Supabase feed replaces that directory. Published events have no category field, so their filter is text-only. Static event IDs remain available to direct links. With JavaScript disabled the static stories are expanded.
 - `src/motion.js` observes nearby articles and updates the root illustration and date selector. Filters and layout changes rebuild the selector. Try the keyboard controls, previous/next buttons and gallery switch with a filtered list.
@@ -14,9 +15,9 @@ Home follows six moments from the RBU chapter’s year. Each links to a specific
 
 ## Artwork and credits
 
-Run `npm run art` in this directory to regenerate the seeded banyan illustrations and the admin sign-in background from `scripts/illustrate.mjs`. The WebP exports are committed so serving the site requires no canvas library. The braided root, rosette, floral wheel, Warli-inspired dancers and Deekshabhoomi line drawing are hand-coded SVGs in `public/art/`.
+Run `npm run art` in this directory to regenerate the seeded banyan illustrations and the admin sign-in background from `scripts/illustrate.mjs`. The plate is drawn in charcoal on ivory, with a terracotta sun. It includes two students, a road bicycle and Deekshabhoomi. The WebP exports are committed so serving the site requires no canvas library. The braided root, rosette, floral wheel, Warli-inspired dancers and Deekshabhoomi line drawing are hand-coded SVGs in `public/art/`.
 
-The chapter photography and Vidarbha Vaibhav logo come from the project. The header uses optimized copies of the [Engineering India mark](https://engineering-india-website.rbu-2026.workers.dev/homepage/Engineering%20India%20logo.png) and [Ramdeobaba University logo](https://rbunagpur.in/wp-content/uploads/2025/03/finallogo.png). The favicon is from the chapter site. The self-hosted DM Sans and Fraunces fonts and Lucide icons have licenses in `public/fonts/` and `public/assets/`.
+The chapter photography and Vidarbha Vaibhav logo come from the project. The header uses optimized copies of the [Engineering India mark](https://engineering-india-website.rbu-2026.workers.dev/homepage/Engineering%20India%20logo.png) and [Ramdeobaba University logo](https://rbunagpur.in/wp-content/uploads/2025/03/finallogo.png). The favicon is from the chapter site. The self-hosted [Newsreader](https://github.com/google/fonts/tree/main/ofl/newsreader), [Geist](https://github.com/google/fonts/tree/main/ofl/geist) and [Noto Serif Devanagari](https://github.com/google/fonts/tree/main/ofl/notoserifdevanagari) fonts are subset for the site. The Devanagari subset covers the banyan caption and festival motto. Extend it when adding new Devanagari copy. Font and Lucide icon licenses live in `public/fonts/` and `public/assets/`.
 
 ## Editorial sources
 
