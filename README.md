@@ -412,16 +412,13 @@ Capacitor as **EI Admin** (`in.rbu.eiadmin`):
 
 ## Deployment notes
 
-> **Known deploy quirk:** Vercel's GitHub auto-builds currently fail with
-> `ENOENT: "vite build" exited with 127` because the projects' Root Directory
-> settings don't match the monorepo layout. Until those are set to
-> `frontend/web`, `frontend/admin`, `backend` in the Vercel dashboards, deploy
-> manually from each subfolder:
->
-> ```powershell
-> cd frontend/web   # or frontend/admin, backend
-> npx --yes vercel --prod --yes
-> ```
+All three Vercel projects are connected to this repo with their Root Directory
+set to their monorepo subfolder (`frontend/web`, `frontend/admin`, `backend`),
+so pushes auto-deploy. Each project also has an Ignored Build Step command
+that skips its build when the pushed commits didn't touch its subfolder
+(so a README-only push shows green "ignored" statuses instead of pointlessly
+rebuilding all three apps). Manual deploy from a subfolder still works:
+`npx --yes vercel --prod --yes`.
 
 ## History
 
@@ -442,7 +439,6 @@ Capacitor as **EI Admin** (`in.rbu.eiadmin`):
 
 - Admin mobile-app UX polish pass + backend hardening/optimization pass.
 - Supabase dashboard: rotate Owner temp password, leaked-password protection, MFA.
-- Fix Vercel Root Directory settings so GitHub auto-deploys work again.
 - Break-glass second owner, uptime monitoring, and backups.
 
 No open-source license file yet. Chapter project, all rights reserved by the
