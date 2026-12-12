@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-page="join">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -9,24 +9,29 @@
       content="Bring your ideas, skills and perspective to a community that believes meaningful change begins with action."
     />
 
-    <meta name="theme-color" content="#fcf9f0" />
+    <meta name="theme-color" content="#fffdf7" />
     <meta name="color-scheme" content="light" />
     <meta name="format-detection" content="telephone=no" />
-    <link rel="icon" href="/mark.svg" />
-    <link rel="preload" as="font" href="/fonts/display.woff2" type="font/woff2" crossorigin />
+    <link rel="icon" href="/favicon.png" />
+    <link rel="preload" as="font" href="/fonts/display.woff2" type="font/woff2" crossorigin="" />
     <link rel="stylesheet" href="/site.css" />
-    <script defer src="/js/site.js"></script>
+    <script defer="" src="/js/site.js"></script>
+    <link rel="stylesheet" href="/story.css" />
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
     <header class="top">
       <div class="wrap bar">
-        <a class="brand" href="index.html">
-          <img src="/mark.svg" alt="" width="52" height="52" />
-          <span>
-            Engineering India
-            <small>RBU Nagpur</small>
-          </span>
+        <a class="brand" href="index.html" aria-label="Engineering India RBU, home">
+          <img class="ei" width="122" height="65" src="/media/chapter.webp" alt="Engineering India" />
+          <span aria-hidden="true"></span>
+          <img
+            class="rbu"
+            width="153"
+            height="54"
+            src="/media/university.webp"
+            alt="Ramdeobaba University, Nagpur"
+          />
         </a>
         <nav class="desktop" aria-label="Primary">
           <a href="index.html">Home</a>
@@ -56,35 +61,42 @@
       </div>
     </header>
     <main id="main">
-      <section class="wrap split intro">
-        <div>
-          <p class="label">Get involved</p>
-          <h1>
-            Join the
-            <em>chapter.</em>
-          </h1>
-          <p class="lead">
-            Interested in volunteering? We’re finalising this year’s recruitment details. In the meantime,
-            introduce yourself by email and tell us what you’d like to try.
-          </p>
-          <a
-            class="btn"
-            href="mailto:engineeringindia@rbu.ac.in?subject=Joining%20Engineering%20India%20RBU&amp;body=Name%3A%20%0ACollege%3A%20%0AYear%3A%20%0AInterests%3A%20"
-          >
-            Write to the team
-            <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
-          </a>
-        </div>
-        <img
-          src="/media/neurosync.webp"
-          srcset="/media/small/neurosync.webp 640w, /media/neurosync.webp 1280w"
-          sizes="(min-width: 900px) 46vw, 100vw"
-          width="800"
-          height="560"
-          alt="The NeuroSync student team"
-          fetchpriority="high"
-        />
-      </section>
+      <div class="opening photo-opening">
+        <section class="wrap split intro">
+          <div>
+            <p class="folio">
+              <span class="rosette" aria-hidden="true"></span>
+              The next branch
+            </p>
+            <h1>
+              Make this story
+              <em>yours.</em>
+            </h1>
+            <p class="lead">
+              You might start behind a camera, at a registration desk or in front of a classroom. While we
+              finalise this year’s recruitment dates, tell us what you’d like to try.
+            </p>
+            <a
+              class="btn"
+              href="mailto:engineeringindia@rbu.ac.in?subject=Joining%20Engineering%20India%20RBU&amp;body=Name%3A%20%0ACollege%3A%20%0AYear%3A%20%0AInterests%3A%20"
+            >
+              Write to the team
+              <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
+            </a>
+          </div>
+          <div class="arch">
+            <img
+              src="/media/neurosync.webp"
+              srcset="/media/small/neurosync.webp 640w, /media/neurosync.webp 1280w"
+              sizes="(min-width: 900px) 46vw, 100vw"
+              width="800"
+              height="560"
+              alt="The NeuroSync student team"
+              fetchpriority="high"
+            />
+          </div>
+        </section>
+      </div>
       <section class="section alt">
         <div class="wrap">
           <p class="label">Joining us</p>
@@ -113,36 +125,81 @@
         <div class="wrap">
           <p class="label">Student roles</p>
           <h2>Where you can help</h2>
+          <p class="lead">
+            Choose an area and we’ll start an email to the team with your interest filled in.
+          </p>
           <div class="grid jobs">
             <div>
               <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#calendar-days"></use></svg>
               <h3>Events and logistics</h3>
               <p>Organise workshops, coordinate volunteers and find sponsors for the festival.</p>
+              <a
+                href="mailto:engineeringindia@rbu.ac.in?subject=Joining%20Engineering%20India%20RBU%20%E2%80%94%20Events%20and%20logistics&amp;body=Hello%20Engineering%20India%2C%0A%0AI%E2%80%99m%20interested%20in%20Events%20and%20logistics.%0A%0AName%3A%20%0ACollege%3A%20%0AYear%3A%20%0A"
+                class="text-link"
+              >
+                Ask about this role
+                <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
+              </a>
             </div>
             <div>
               <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#pencil-line"></use></svg>
               <h3>Content and documentation</h3>
               <p>Write posts, maintain records and document the outcomes of each event.</p>
+              <a
+                href="mailto:engineeringindia@rbu.ac.in?subject=Joining%20Engineering%20India%20RBU%20%E2%80%94%20Content%20and%20documentation&amp;body=Hello%20Engineering%20India%2C%0A%0AI%E2%80%99m%20interested%20in%20Content%20and%20documentation.%0A%0AName%3A%20%0ACollege%3A%20%0AYear%3A%20%0A"
+                class="text-link"
+              >
+                Ask about this role
+                <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
+              </a>
             </div>
             <div>
               <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#code-xml"></use></svg>
               <h3>Design and development</h3>
               <p>Design posters, create graphics and build the chapter website.</p>
+              <a
+                href="mailto:engineeringindia@rbu.ac.in?subject=Joining%20Engineering%20India%20RBU%20%E2%80%94%20Design%20and%20development&amp;body=Hello%20Engineering%20India%2C%0A%0AI%E2%80%99m%20interested%20in%20Design%20and%20development.%0A%0AName%3A%20%0ACollege%3A%20%0AYear%3A%20%0A"
+                class="text-link"
+              >
+                Ask about this role
+                <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
+              </a>
             </div>
             <div>
               <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#megaphone"></use></svg>
               <h3>Outreach</h3>
               <p>Work with local organisations, other colleges and new coordinators.</p>
+              <a
+                href="mailto:engineeringindia@rbu.ac.in?subject=Joining%20Engineering%20India%20RBU%20%E2%80%94%20Outreach&amp;body=Hello%20Engineering%20India%2C%0A%0AI%E2%80%99m%20interested%20in%20Outreach.%0A%0AName%3A%20%0ACollege%3A%20%0AYear%3A%20%0A"
+                class="text-link"
+              >
+                Ask about this role
+                <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
+              </a>
             </div>
             <div>
               <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#camera"></use></svg>
               <h3>Photography and video</h3>
               <p>Photograph events and edit short films for our social channels.</p>
+              <a
+                href="mailto:engineeringindia@rbu.ac.in?subject=Joining%20Engineering%20India%20RBU%20%E2%80%94%20Photography%20and%20video&amp;body=Hello%20Engineering%20India%2C%0A%0AI%E2%80%99m%20interested%20in%20Photography%20and%20video.%0A%0AName%3A%20%0ACollege%3A%20%0AYear%3A%20%0A"
+                class="text-link"
+              >
+                Ask about this role
+                <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
+              </a>
             </div>
             <div>
               <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#users-round"></use></svg>
               <h3>Coordinator development</h3>
               <p>Help new members find roles and plan activities that bring the team together.</p>
+              <a
+                href="mailto:engineeringindia@rbu.ac.in?subject=Joining%20Engineering%20India%20RBU%20%E2%80%94%20Coordinator%20development&amp;body=Hello%20Engineering%20India%2C%0A%0AI%E2%80%99m%20interested%20in%20Coordinator%20development.%0A%0AName%3A%20%0ACollege%3A%20%0AYear%3A%20%0A"
+                class="text-link"
+              >
+                Ask about this role
+                <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
+              </a>
             </div>
           </div>
         </div>
@@ -161,18 +218,15 @@
       <div class="wrap">
         <div class="foot-grid">
           <div>
-            <img
-              src="/media/ei-logo-small.webp"
-              alt="Engineering India, a Vidarbha Vaibhav initiative"
-              width="164"
-              height="80"
-              loading="lazy"
-            />
+            <img class="ei" width="122" height="65" src="/media/chapter.webp" alt="Engineering India" />
             <p>
               Ramdeobaba University
               <br />
               Nagpur, Maharashtra
             </p>
+            <a class="chapter-source" href="https://engineering-india-website.rbu-2026.workers.dev/">
+              Chapter archive ↗
+            </a>
           </div>
           <div>
             <h2>Explore</h2>
@@ -215,5 +269,7 @@
         </div>
       </div>
     </footer>
+
+    <script type="module" src="/src/motion.js"></script>
   </body>
 </html>

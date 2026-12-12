@@ -1,9 +1,25 @@
 # Engineering India RBU public site
 
-Run `npm ci` and `npm run dev` for development. `npm run build` produces a static `dist/` directory for hosting at the domain root. Use `npm run preview` to check that build.
+Run `npm ci` and `npm run dev` from this directory. `npm run build` produces static files under `dist/` for hosting at the domain root. Use `npm run preview` to check that build. The admin app builds separately in `../admin`.
 
-- The six HTML entries are Home, About, Events, Team, Contact and Join. The standalone butterfly experiment lives at `/butterfly/`.
-- `public/site.css` defines the palette, typography and responsive layouts. `public/js/site.js` handles mobile navigation. The homepage keeps the canvas banyan from `public/theme-flag.js`.
-- `public/dynamic.js` adds search, filters and detail dialogs to the event and team archives. Approved Supabase rows replace the corresponding archive only when the feed returns data. The static event IDs are also used for homepage links. Published events have no category field, so only text search is available for that feed.
-- Contact opens a draft in the visitor’s email app. Join provides a prefilled email while recruitment details are being finalised.
-- Chapter photography and the original logo are in `public/media/`. The illustrated Nagpur skyline was created for this redesign. The self-hosted DM Sans and Fraunces fonts and the Lucide icons have licenses in `public/fonts/` and `public/assets/`.
+## How the story works
+
+Home follows six moments from the RBU chapter’s year. Each links to a specific event ID in the full chronological archive. Keep those anchors in sync when changing the featured events. About covers the wider network and local partnerships. Events, Team, Contact and Join let visitors explore the work, find a coordinator or start an email. The original standalone butterfly experiment is available at `/butterfly/`.
+
+- `public/site.css` defines type, layout, forms and shared components. `public/story.css` adds the illustrated openings, timeline, gallery controls and motion. `public/js/site.js` handles mobile navigation.
+- `public/dynamic.js` enhances the archive and roster with search, filters and detail dialogs. A successful, nonempty response from the existing Supabase feed replaces that directory. Published events have no category field, so their filter is text-only. Static event IDs remain available to direct links. With JavaScript disabled the static stories are expanded.
+- `src/motion.js` observes nearby articles and updates the root illustration and date selector. Filters and layout changes rebuild the selector. Try the keyboard controls, previous/next buttons and gallery switch with a filtered list.
+- `src/wind.js` loads only when the hero is visible and animation is enabled. Three.js provides perspective projection and rotation for leaves drawn on a transparent 2D canvas. The pixel budget is capped and the loop stops when paused, offscreen or in a background tab. Reduced motion and browser data saver skip the effect.
+- Contact opens a draft in the visitor’s email app. Join also uses email until a recruitment form is available. These actions keep the repository’s existing chapter address.
+
+## Artwork and credits
+
+Run `npm run art` in this directory to regenerate the seeded banyan illustrations and the admin sign-in background from `scripts/illustrate.mjs`. The WebP exports are committed so serving the site requires no canvas library. The braided root, rosette, floral wheel, Warli-inspired dancers and Deekshabhoomi line drawing are hand-coded SVGs in `public/art/`.
+
+The chapter photography and Vidarbha Vaibhav logo come from the project. The header uses optimized copies of the [Engineering India mark](https://engineering-india-website.rbu-2026.workers.dev/homepage/Engineering%20India%20logo.png) and [Ramdeobaba University logo](https://rbunagpur.in/wp-content/uploads/2025/03/finallogo.png). The favicon is from the chapter site. The self-hosted DM Sans and Fraunces fonts and Lucide icons have licenses in `public/fonts/` and `public/assets/`.
+
+## Editorial sources
+
+- The [chapter history](https://engineering-india-website.rbu-2026.workers.dev/about) describes the network’s founding in 2010, eight colleges and 350+ coordinators. Those figures describe the wider organisation. The Team page lists RBU members.
+- The [chapter archive](https://engineering-india-website.rbu-2026.workers.dev/events) supplies the event dates, venues and activities. The [festival announcement](https://www.instagram.com/reel/DUIzqfJDOVm/) also dates Abhyudaya ’25 to 8 February 2026 at Smruti Mandir Parisar in Reshimbagh.
+- The [RBU chapter profile](https://www.instagram.com/engineeringindia_rbu/) supplies the motto. [Ramdeobaba University](https://rbunagpur.in/contact/) lists the campus address and reception number.

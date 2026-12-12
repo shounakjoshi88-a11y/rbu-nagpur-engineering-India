@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 320" fill="none" stroke="#ffc56a" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
+  <defs>
+    <g id="window"><path d="M0 0v-17q5-8 10 0V0M19 0v-17q5-8 10 0V0M38 0v-17q5-8 10 0V0"/></g>
+    <g id="bird"><path d="M0 0q8 -2 14 7 4-9 13-10" stroke-width="2.4"/></g>
+    <path id="reflection" d="M0 0h130m14 0h30m10 0h54m12 0h80m15 0h11"/>
+  </defs>
+  <g opacity=".7">
+    <circle cx="280" cy="160" r="129"/>
+    <circle cx="280" cy="160" r="119" stroke-dasharray="1 7" stroke-width="6"/>
+    <circle cx="280" cy="160" r="108"/>
+    <circle cx="280" cy="160" r="139" stroke-dasharray="1 12"/>
+    <path d="M18 161h80m-58 12h104m235-45h124m-40-13h67M69 122h84m-129-12h78m288 64h91"/>
+  </g>
+  <use href="#bird" x="98" y="76"/><use href="#bird" x="126" y="60"/><use href="#bird" x="413" y="87"/>
+  <g fill="#091d35">
+    <path d="M32 254v-32h25v-19h32v34h14v-43h8v-7h21v7h6v36h27v24m230 0v-43h16v-21h24v39h20v-26h34v38h16v-21h19v34"/>
+    <path d="M174 220a106 106 0 0 1 212 0Z"/>
+    <path d="M186 206a96 96 0 0 1 188 0M280 114V56m-38 48h76l-10 10h-56ZM251 91h58l-7 6h-44ZM258 79h44l-5 5h-34Z"/>
+    <path d="M155 254v-40h250v40ZM147 214v-9h266v9ZM238 254v-54h84v54ZM230 200v-12h100v12ZM248 188v-19h64v19M259 254v-40h42v40"/>
+    <circle cx="280" cy="161" r="15"/><circle cx="280" cy="161" r="10" stroke-dasharray="1 4"/>
+    <path d="M11 254h538v52H11" stroke="none"/>
+  </g>
+  <use href="#window" x="172" y="254"/><use href="#window" x="340" y="254"/>
+  <path d="M10 254h540m-478 8h415"/>
+  <use href="#reflection" x="93" y="273"/><use href="#reflection" transform="translate(417 284) scale(-.8 1)"/><use href="#reflection" transform="translate(188 295) scale(.53 1)"/>
+</svg>

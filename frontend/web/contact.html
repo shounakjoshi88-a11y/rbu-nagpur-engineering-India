@@ -1,30 +1,35 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-page="contact">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Contact — Engineering India RBU</title>
     <meta name="description" content="Reach the Engineering India RBU team in Nagpur." />
 
-    <meta name="theme-color" content="#fcf9f0" />
+    <meta name="theme-color" content="#fffdf7" />
     <meta name="color-scheme" content="light" />
     <meta name="format-detection" content="telephone=no" />
-    <link rel="icon" href="/mark.svg" />
-    <link rel="preload" as="font" href="/fonts/display.woff2" type="font/woff2" crossorigin />
+    <link rel="icon" href="/favicon.png" />
+    <link rel="preload" as="font" href="/fonts/display.woff2" type="font/woff2" crossorigin="" />
     <link rel="stylesheet" href="/site.css" />
-    <script defer src="/js/site.js"></script>
-    <script defer src="/js/contact.js"></script>
+    <script defer="" src="/js/site.js"></script>
+    <script defer="" src="/js/contact.js"></script>
+    <link rel="stylesheet" href="/story.css" />
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
     <header class="top">
       <div class="wrap bar">
-        <a class="brand" href="index.html">
-          <img src="/mark.svg" alt="" width="52" height="52" />
-          <span>
-            Engineering India
-            <small>RBU Nagpur</small>
-          </span>
+        <a class="brand" href="index.html" aria-label="Engineering India RBU, home">
+          <img class="ei" width="122" height="65" src="/media/chapter.webp" alt="Engineering India" />
+          <span aria-hidden="true"></span>
+          <img
+            class="rbu"
+            width="153"
+            height="54"
+            src="/media/university.webp"
+            alt="Ramdeobaba University, Nagpur"
+          />
         </a>
         <nav class="desktop" aria-label="Primary">
           <a href="index.html">Home</a>
@@ -54,26 +59,42 @@
       </div>
     </header>
     <main id="main">
+      <section class="opening opening-contact">
+        <div class="wrap">
+          <div>
+            <p class="folio">
+              <span class="rosette" aria-hidden="true"></span>
+              The conversation
+            </p>
+            <h1>
+              Get in
+              <em>touch.</em>
+            </h1>
+            <p class="lead">
+              Have a classroom that could use a workshop, a neighbourhood project in mind or a question for a
+              coordinator? Write to the RBU chapter.
+            </p>
+          </div>
+          <div aria-hidden="true" class="seal"></div>
+        </div>
+      </section>
       <section class="wrap section contact">
         <div>
-          <p class="label">Contact</p>
-          <h1>
-            Get in
-            <em>touch.</em>
-          </h1>
-          <p class="lead">Ask about joining, suggest a workshop or plan a visit with the RBU team.</p>
+          <p class="label">RBU Nagpur</p>
+          <h2>Find us on campus</h2>
+
           <div class="channels">
             <div>
               <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#mail"></use></svg>
               <div>
-                <h2>Email the chapter</h2>
+                <h3>Email the chapter</h3>
                 <a href="mailto:engineeringindia@rbu.ac.in">engineeringindia@rbu.ac.in</a>
               </div>
             </div>
             <div>
               <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#map-pin"></use></svg>
               <div>
-                <h2>Find us on campus</h2>
+                <h3>Campus address</h3>
                 <a href="https://www.google.com/maps/search/?api=1&amp;query=Ramdeobaba+University+Nagpur">
                   Ramdeobaba University, Ramdeo Tekdi,
                   <br />
@@ -84,7 +105,7 @@
             <div>
               <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#phone"></use></svg>
               <div>
-                <h2>University reception</h2>
+                <h3>University reception</h3>
                 <a href="tel:+917126580011">+91 712 2580011</a>
                 <a class="social" href="https://rbunagpur.in/contact">
                   RBU contact page
@@ -114,7 +135,14 @@
           <h2>Write to us</h2>
           <div class="field">
             <label for="c-name">Your name</label>
-            <input id="c-name" name="name" type="text" autocomplete="name" autocapitalize="words" required />
+            <input
+              id="c-name"
+              name="name"
+              type="text"
+              autocomplete="name"
+              autocapitalize="words"
+              required=""
+            />
           </div>
           <div class="field">
             <label for="c-email">Email address</label>
@@ -126,12 +154,12 @@
               autocomplete="email"
               autocapitalize="none"
               spellcheck="false"
-              required
+              required=""
             />
           </div>
           <div class="field">
             <label for="c-message">Message</label>
-            <textarea id="c-message" name="message" required></textarea>
+            <textarea id="c-message" name="message" required=""></textarea>
           </div>
           <button class="btn" type="submit">
             Open email app
@@ -140,23 +168,38 @@
           <p class="note" id="contact-note" role="status">Review and send your message in your email app.</p>
         </form>
       </section>
+      <div class="campus-band">
+        <div class="wrap spread">
+          <img
+            width="230"
+            height="81"
+            src="/media/university.webp"
+            loading="lazy"
+            alt="Ramdeobaba University, Nagpur"
+          />
+          <a
+            href="https://www.google.com/maps/search/?api=1&amp;query=Ramdeobaba+University+Nagpur"
+            class="btn outline"
+          >
+            Get directions
+            <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
+          </a>
+        </div>
+      </div>
     </main>
     <footer class="foot">
       <div class="wrap">
         <div class="foot-grid">
           <div>
-            <img
-              src="/media/ei-logo-small.webp"
-              alt="Engineering India, a Vidarbha Vaibhav initiative"
-              width="164"
-              height="80"
-              loading="lazy"
-            />
+            <img class="ei" width="122" height="65" src="/media/chapter.webp" alt="Engineering India" />
             <p>
               Ramdeobaba University
               <br />
               Nagpur, Maharashtra
             </p>
+            <a class="chapter-source" href="https://engineering-india-website.rbu-2026.workers.dev/">
+              Chapter archive ↗
+            </a>
           </div>
           <div>
             <h2>Explore</h2>
@@ -199,5 +242,7 @@
         </div>
       </div>
     </footer>
+
+    <script type="module" src="/src/motion.js"></script>
   </body>
 </html>

@@ -101,7 +101,6 @@
     const title = copy.querySelector("h2");
     title.replaceChildren(title.querySelector("button").textContent);
     title.id = "detail-name";
-    copy.querySelector(".story")?.removeAttribute("hidden");
     const media = card.firstElementChild.cloneNode(true);
     const img = media.matches("img") ? media : media.querySelector("img");
     if (img) {
@@ -145,13 +144,19 @@
       card.hidden =
         !terms.every((term) => text.includes(term)) ||
         (!!select.value && card.dataset.category !== select.value);
-      if (!card.hidden) count++;
+      if (!card.hidden) {
+        card.classList.toggle("reverse", count % 2 === 1);
+        count++;
+      }
     }
     status.textContent = count + (team ? " member" : " event") + (count === 1 ? "" : "s");
     empty.hidden = count !== 0;
+    root.classList.toggle("no-results", !count);
+    root.dispatchEvent(new Event("layoutchange", { bubbles: true }));
   }
 
   function activate(box) {
+    box.classList.add("interactive");
     cards = [...box.children];
     const groups = new Set();
     for (const card of cards) {
@@ -164,7 +169,6 @@
       button.append(icon("arrow-up-right"));
       button.addEventListener("click", () => inspect(card));
       heading.replaceChildren(button);
-      card.querySelector(".story")?.setAttribute("hidden", "");
       const img = card.querySelector("img");
       if (img) {
         const replace = () => card.firstElementChild.replaceWith(imageFallback(button.textContent));
@@ -189,6 +193,16 @@
     filter();
     search.focus();
   });
+  const views = root.querySelectorAll("[data-view]");
+  for (const button of views) {
+    button.addEventListener("click", () => {
+      for (const option of views) option.setAttribute("aria-pressed", String(option === button));
+      const timeline = button.dataset.view === "timeline";
+      for (const box of [live, fallback]) box.classList.toggle("timeline", timeline);
+      root.classList.toggle("gallery", !timeline);
+      root.dispatchEvent(new Event("layoutchange", { bubbles: true }));
+    });
+  }
   activate(fallback);
   // Homepage highlights point at specific archive entries, even when a newer
   // set of published events has replaced the visible list.
@@ -207,10 +221,12 @@
     if (!response.ok) return;
     const rows = await response.json();
     if (!Array.isArray(rows) || !rows.length) return;
+    // REST returns newest first. Read from the top of the root down in event order.
+    if (!team) rows.sort((a, b) => (a.starts_at || "z").localeCompare(b.starts_at || "z"));
     live.replaceChildren(...rows.map(publishedCard));
-    activate(live);
     fallback.hidden = true;
     live.hidden = false;
+    activate(live);
   }
   load().catch(() => {
     /* Offline visitors still have the static directory. */

@@ -14,14 +14,14 @@
   color-scheme: light;
   --paper: #fcf9f0;
   --surface: #fffefa;
-  --muted: #475c56;
-  --ink: #103f35;
-  --deep: #082f28;
+  --muted: #3e5064;
+  --ink: #102c50;
+  --deep: #081b33;
   --wash: #f3f1e8;
   --accent: #bc4218;
   --line: #d7dace;
   --border: #798880;
-  --tint: #e3eee6;
+  --tint: #e3edf8;
   --radius: 9px;
   --gutter: clamp(16px, 4vw, 48px);
   --error: #91231b;
@@ -132,7 +132,9 @@ select {
 button {
   border: none;
   background: transparent;
-  transition: background-color 0.15s, color 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
 }
 button:disabled {
   opacity: 0.6;
@@ -291,7 +293,7 @@ p:last-child {
   content: "";
   position: absolute;
   inset: 0 0 0 52%;
-  background: var(--sand) url("/nagpur.webp") 74% center/cover;
+  background: var(--sand) url("/banyan.webp") 59% center/cover;
 }
 .login h1 {
   font-size: clamp(2rem, 3.5vw, 2.75rem);
@@ -479,7 +481,7 @@ td select {
     font-size: clamp(1rem, 4.6vw, 1.3rem);
   }
   .brand img {
-    width: 34px;
+    width: 70px;
   }
   .brand small {
     font-size: 0.54rem;
@@ -539,7 +541,7 @@ td select {
     gap: 4px;
   }
   .brand img {
-    width: 26px;
+    width: 62px;
   }
 }
 @media (orientation: landscape) and (max-height: 500px) {
@@ -550,5 +552,38 @@ td select {
 @media (prefers-reduced-motion: reduce) {
   button {
     transition: none;
+  }
+}
+.brand img {
+  height: auto;
+  mix-blend-mode: multiply;
+}
+@keyframes place {
+  from {
+    opacity: 0;
+    transform: translateY(9px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .login,
+  #tab-body > h1,
+  #tab-body > .card,
+  .msg {
+    animation: place 0.36s cubic-bezier(0.18, 0.77, 0.15, 1);
+  }
+}
+@media (max-width: 420px) {
+  .brand {
+    font-size: 0.97rem;
+  }
+  .brand small {
+    font-size: 0.48rem;
+  }
+  .brand img {
+    width: 65px;
   }
 }

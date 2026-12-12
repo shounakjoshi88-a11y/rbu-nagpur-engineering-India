@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-page="about">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -9,24 +9,29 @@
       content="Engineering India RBU is a student-driven club across eight engineering colleges in Nagpur, building social change since 2010."
     />
 
-    <meta name="theme-color" content="#fcf9f0" />
+    <meta name="theme-color" content="#fffdf7" />
     <meta name="color-scheme" content="light" />
     <meta name="format-detection" content="telephone=no" />
-    <link rel="icon" href="/mark.svg" />
-    <link rel="preload" as="font" href="/fonts/display.woff2" type="font/woff2" crossorigin />
+    <link rel="icon" href="/favicon.png" />
+    <link rel="preload" as="font" href="/fonts/display.woff2" type="font/woff2" crossorigin="" />
     <link rel="stylesheet" href="/site.css" />
-    <script defer src="/js/site.js"></script>
+    <script defer="" src="/js/site.js"></script>
+    <link rel="stylesheet" href="/story.css" />
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
     <header class="top">
       <div class="wrap bar">
-        <a class="brand" href="index.html">
-          <img src="/mark.svg" alt="" width="52" height="52" />
-          <span>
-            Engineering India
-            <small>RBU Nagpur</small>
-          </span>
+        <a class="brand" href="index.html" aria-label="Engineering India RBU, home">
+          <img class="ei" width="122" height="65" src="/media/chapter.webp" alt="Engineering India" />
+          <span aria-hidden="true"></span>
+          <img
+            class="rbu"
+            width="153"
+            height="54"
+            src="/media/university.webp"
+            alt="Ramdeobaba University, Nagpur"
+          />
         </a>
         <nav class="desktop" aria-label="Primary">
           <a href="index.html">Home</a>
@@ -56,82 +61,92 @@
       </div>
     </header>
     <main id="main">
-      <section class="wrap split intro">
-        <div>
-          <p class="label">About us</p>
-          <h1>
-            More than a
-            <em>technical club.</em>
-          </h1>
-          <p class="lead">
-            Since 2010, students across eight engineering colleges in Nagpur have worked together on local
-            problems. At RBU, that work starts on campus and takes us into schools, neighbourhoods and
-            workplaces.
-          </p>
-          <a class="btn" href="team.html">
-            Meet the team
-            <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-right"></use></svg>
-          </a>
-        </div>
-        <img
-          src="/media/central-orientation.webp"
-          srcset="/media/small/central-orientation.webp 640w, /media/central-orientation.webp 1280w"
-          sizes="(min-width: 900px) 46vw, 100vw"
-          width="800"
-          height="560"
-          alt="Students outside the central orientation venue"
-          fetchpriority="high"
-        />
-      </section>
-      <div class="numbers">
-        <dl class="wrap">
+      <div class="opening photo-opening">
+        <section class="wrap split intro">
           <div>
-            <dt>
-              <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#sunrise"></use></svg>
-              Year founded
-            </dt>
-            <dd>2010</dd>
+            <p class="folio">
+              <span class="rosette" aria-hidden="true"></span>
+              The roots
+            </p>
+            <h1>
+              From Nagpur,
+              <em>with purpose.</em>
+            </h1>
+            <p class="lead">
+              In 2010, engineering students in Nagpur came together to tackle problems they saw around them.
+              Today, Engineering India connects eight colleges. At Ramdeobaba University, the work starts with
+              a question. Where can we help?
+            </p>
+            <a class="btn" href="team.html">
+              Meet the team
+              <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-right"></use></svg>
+            </a>
           </div>
-          <div>
-            <dt>
-              <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#landmark"></use></svg>
-              Engineering colleges
-            </dt>
-            <dd>8</dd>
+          <div class="arch">
+            <img
+              src="/media/central-orientation.webp"
+              srcset="/media/small/central-orientation.webp 640w, /media/central-orientation.webp 1280w"
+              sizes="(min-width: 900px) 46vw, 100vw"
+              width="800"
+              height="560"
+              alt="Students outside the central orientation venue"
+              fetchpriority="high"
+            />
           </div>
-          <div>
-            <dt>
-              <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#users-round"></use></svg>
-              Student coordinators
-            </dt>
-            <dd>350+</dd>
-          </div>
-          <div>
-            <dt>
-              <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#map-pin"></use></svg>
-              Maharashtra, India
-            </dt>
-            <dd>Nagpur</dd>
-          </div>
-        </dl>
+        </section>
       </div>
+      <section class="network">
+        <div class="wrap"><h2>The Engineering India network</h2></div>
+        <div class="numbers" aria-label="Engineering India network">
+          <dl class="wrap">
+            <div>
+              <dt>
+                <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#sunrise"></use></svg>
+                Year founded
+              </dt>
+              <dd>2010</dd>
+            </div>
+            <div>
+              <dt>
+                <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#landmark"></use></svg>
+                Engineering colleges
+              </dt>
+              <dd>8</dd>
+            </div>
+            <div>
+              <dt>
+                <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#users-round"></use></svg>
+                Student coordinators
+              </dt>
+              <dd>350+</dd>
+            </div>
+            <div>
+              <dt>
+                <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#map-pin"></use></svg>
+                Maharashtra, India
+              </dt>
+              <dd>Nagpur</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
       <section class="wrap split section">
         <img
-          src="/media/friendship-day.webp"
-          srcset="/media/small/friendship-day.webp 640w, /media/friendship-day.webp 1280w"
-          sizes="(min-width: 900px) 46vw, 100vw"
-          width="800"
-          height="560"
-          alt="Volunteers and children at Friendship Day"
           loading="lazy"
+          src="/media/engineers-day.webp"
+          width="800"
+          height="540"
+          alt="Career guidance at Nagpur Madhyamik Vidyalaya"
+          srcset="/media/small/engineers-day.webp 640w, /media/engineers-day.webp 1280w"
+          sizes="(min-width:800px) 40vw, 90vw"
         />
         <div>
           <p class="label">Our purpose</p>
           <h2>What we do together</h2>
           <p>
-            Our aim is to connect engineering students with people who could use their skills. That can mean
-            helping a school student choose a career, teaching a friend to build a chatbot or spending an
-            afternoon with residents at an old-age home.
+            On Engineers’ Day in 2025, our volunteers took a career flowchart to Nagpur Madhyamik Vidyalaya.
+            Pupils traced possible routes after class 10. Listening to their ambitions helped us see where a
+            diagram needed a conversation alongside it.
           </p>
           <p>
             Through
@@ -162,22 +177,34 @@
               <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
             </a>
           </div>
-          <img
-            src="/media/engineers-day.webp"
-            srcset="/media/small/engineers-day.webp 640w, /media/engineers-day.webp 1280w"
-            sizes="(min-width: 900px) 46vw, 100vw"
-            width="800"
-            height="560"
-            alt="Students at the career guidance session"
-            loading="lazy"
-          />
+          <div class="partner">
+            <img width="410" height="169" src="/media/vidarbha.webp" loading="lazy" alt="Vidarbha Vaibhav" />
+          </div>
+        </div>
+      </section>
+      <section class="wrap section notes">
+        <p class="label">Further reading</p>
+        <h2>Chapter records</h2>
+        <div class="actions">
+          <a href="https://engineering-india-website.rbu-2026.workers.dev/about" class="text-link">
+            Engineering India RBU
+            <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
+          </a>
+          <a href="https://www.instagram.com/reel/DUIzqfJDOVm/" class="text-link">
+            Festival announcement
+            <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
+          </a>
+          <a href="https://rbunagpur.in/" class="text-link">
+            Ramdeobaba University
+            <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
+          </a>
         </div>
       </section>
       <section class="wrap section quote">
-        <blockquote>“Manpower without unity is not a strength.”</blockquote>
+        <blockquote>“Think nationally. Act locally.”</blockquote>
         <p>
-          Engineering India ·
-          <a href="https://rbunagpur.in/">Ramdeobaba University</a>
+          Engineering India RBU ·
+          <a href="https://www.instagram.com/engineeringindia_rbu/">Our chapter on Instagram</a>
         </p>
       </section>
       <section class="closing">
@@ -194,18 +221,15 @@
       <div class="wrap">
         <div class="foot-grid">
           <div>
-            <img
-              src="/media/ei-logo-small.webp"
-              alt="Engineering India, a Vidarbha Vaibhav initiative"
-              width="164"
-              height="80"
-              loading="lazy"
-            />
+            <img class="ei" width="122" height="65" src="/media/chapter.webp" alt="Engineering India" />
             <p>
               Ramdeobaba University
               <br />
               Nagpur, Maharashtra
             </p>
+            <a class="chapter-source" href="https://engineering-india-website.rbu-2026.workers.dev/">
+              Chapter archive ↗
+            </a>
           </div>
           <div>
             <h2>Explore</h2>
@@ -248,5 +272,7 @@
         </div>
       </div>
     </footer>
+
+    <script type="module" src="/src/motion.js"></script>
   </body>
 </html>

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-page="index">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -9,26 +9,31 @@
       content="Students at Ramdeobaba University, Nagpur bring engineering and community service together through workshops, outreach and Abhyudaya."
     />
 
-    <meta name="theme-color" content="#fcf9f0" />
+    <meta name="theme-color" content="#fffdf7" />
     <meta name="color-scheme" content="light" />
     <meta name="format-detection" content="telephone=no" />
-    <link rel="icon" href="/mark.svg" />
-    <link rel="preload" as="font" href="/fonts/display.woff2" type="font/woff2" crossorigin />
+    <link rel="icon" href="/favicon.png" />
+    <link rel="preload" as="font" href="/fonts/display.woff2" type="font/woff2" crossorigin="" />
     <link rel="stylesheet" href="/site.css" />
-    <script defer src="/js/site.js"></script>
-    <script defer src="/theme-flag.js"></script>
-    <script defer src="/js/index.js"></script>
+    <script defer="" src="/js/site.js"></script>
+
+    <link rel="stylesheet" href="/story.css" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin="" href="/fonts/italic.woff2" />
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
     <header class="top">
       <div class="wrap bar">
-        <a class="brand" href="index.html">
-          <img src="/mark.svg" alt="" width="52" height="52" />
-          <span>
-            Engineering India
-            <small>RBU Nagpur</small>
-          </span>
+        <a class="brand" href="index.html" aria-label="Engineering India RBU, home">
+          <img class="ei" width="122" height="65" src="/media/chapter.webp" alt="Engineering India" />
+          <span aria-hidden="true"></span>
+          <img
+            class="rbu"
+            width="153"
+            height="54"
+            src="/media/university.webp"
+            alt="Ramdeobaba University, Nagpur"
+          />
         </a>
         <nav class="desktop" aria-label="Primary">
           <a href="index.html" aria-current="page">Home</a>
@@ -59,133 +64,208 @@
     </header>
     <main id="main">
       <section class="hero" id="hero">
+        <picture class="forest">
+          <source media="(max-width: 740px)" srcset="/art/banyan-small.webp" />
+          <img
+            src="/art/banyan-mid.webp"
+            srcset="/art/banyan-mid.webp 1512w, /art/banyan.webp 2200w"
+            sizes="100vw"
+            fetchpriority="high"
+            width="1600"
+            height="820"
+            alt="A banyan tree at dusk, its aerial roots hanging over Nagpur’s skyline"
+          />
+        </picture>
+        <canvas aria-hidden="true" id="wind"></canvas>
         <div class="wrap">
           <div class="hero-copy">
-            <p class="kicker">
-              <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#map-pin"></use></svg>
-              Ramdeobaba University, Nagpur
+            <p class="folio">
+              <span class="rosette" aria-hidden="true"></span>
+              RBU Nagpur chapter
             </p>
             <h1>
-              Think nationally.
-              <br />
-              <em>Act locally.</em>
+              <span>Engineering</span>
+              <em>India</em>
             </h1>
+            <p class="motto">Think nationally. Act locally.</p>
             <p class="lead">
-              At Engineering India RBU, students put their technical skills to work for communities across
-              Nagpur.
+              We’re students at Ramdeobaba University bringing engineering into classrooms, neighbourhoods and
+              communities across Nagpur.
             </p>
             <div class="actions">
-              <a class="btn" href="join.html">
-                Join the community
-                <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-right"></use></svg>
+              <a href="#banyan" class="btn">
+                Follow the roots
+                <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-down"></use></svg>
               </a>
-              <a class="btn outline" href="events.html">
-                <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#calendar-days"></use></svg>
+              <a href="events.html" class="btn outline">
                 Explore events
+                <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
               </a>
             </div>
           </div>
         </div>
-        <img
-          class="skyline"
-          fetchpriority="high"
-          src="/media/nagpur.webp"
-          srcset="/media/nagpur-small.webp 800w, /media/nagpur.webp 1536w"
-          sizes="(min-width: 800px) 66vw, 100vw"
-          width="1536"
-          height="1024"
-          alt="Illustration of students overlooking Nagpur, Deekshabhoomi and the metro at sunset"
-        />
+        <button class="motion-toggle" type="button" hidden="" aria-label="Pause animation"></button>
       </section>
-      <div class="numbers">
-        <dl class="wrap">
-          <div>
-            <dt>
-              <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#sunrise"></use></svg>
-              Year founded
-            </dt>
-            <dd>2010</dd>
-          </div>
-          <div>
-            <dt>
-              <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#landmark"></use></svg>
-              Engineering colleges
-            </dt>
-            <dd>8</dd>
-          </div>
-          <div>
-            <dt>
-              <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#users-round"></use></svg>
-              Student coordinators
-            </dt>
-            <dd>350+</dd>
-          </div>
-          <div>
-            <dt>
-              <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#map-pin"></use></svg>
-              Maharashtra, India
-            </dt>
-            <dd>Nagpur</dd>
-          </div>
-        </dl>
-      </div>
-      <section class="wrap section" id="events">
-        <p class="label">Chapter highlights</p>
-        <div class="spread">
-          <h2>Life at Engineering India</h2>
-          <a class="text-link" href="events.html">
+      <section class="history" id="banyan">
+        <div class="wrap history-title">
+          <p class="label">The RBU story</p>
+          <h2>
+            Under the
+            <em>banyan</em>
+          </h2>
+          <p class="lead">
+            A banyan sends roots down from its branches. Each can become a new trunk. At RBU, one student’s
+            idea can become a project that the next group takes further.
+          </p>
+        </div>
+        <div class="canopy" aria-hidden="true"></div>
+        <div class="wrap highlights timeline" id="events">
+          <article id="moment-friendship-day">
+            <img
+              loading="lazy"
+              src="/media/friendship-day.webp"
+              width="800"
+              height="540"
+              alt="Children and volunteers gather for a group photo at the park"
+              srcset="/media/small/friendship-day.webp 640w, /media/friendship-day.webp 1280w"
+              sizes="auto, (min-width:800px) 40vw, 90vw"
+            />
+            <div class="info">
+              <p class="meta"><time datetime="2025-08-04">4 August 2025</time></p>
+              <h3>A park full of handprints</h3>
+              <p>
+                At Kasturchand Park, children and RBU volunteers filled sheets of paper with drawings and
+                painted handprints. Youth For Sewa joined us for the Friendship Day celebration.
+              </p>
+              <a href="events.html#friendship-day" class="text-link">
+                Read the event
+                <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
+              </a>
+            </div>
+          </article>
+          <article id="moment-engineers-day">
+            <img
+              loading="lazy"
+              src="/media/engineers-day.webp"
+              width="800"
+              height="540"
+              alt="Students and volunteers pose for a classroom selfie"
+              srcset="/media/small/engineers-day.webp 640w, /media/engineers-day.webp 1280w"
+              sizes="auto, (min-width:800px) 40vw, 90vw"
+            />
+            <div class="info">
+              <p class="meta"><time datetime="2025-09-15">15 September 2025</time></p>
+              <h3>A map for life after school</h3>
+              <p>
+                On Engineers’ Day, students in classes 9 and 10 traced routes through science, commerce and
+                the arts. Then we turned the question around. What did they want to do, and which path would
+                get them there?
+              </p>
+              <a href="events.html#engineers-day" class="text-link">
+                Read the event
+                <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
+              </a>
+            </div>
+          </article>
+          <article id="moment-seva-sankalp2">
+            <img
+              loading="lazy"
+              src="/media/seva-sankalp2.webp"
+              width="800"
+              height="540"
+              alt="Students sit beside residents during a visit to an old-age home"
+              srcset="/media/small/seva-sankalp2.webp 640w, /media/seva-sankalp2.webp 1280w"
+              sizes="auto, (min-width:800px) 40vw, 90vw"
+            />
+            <div class="info">
+              <p class="meta"><time datetime="2025-10-14">14 October 2025</time></p>
+              <h3>When the listeners became teachers</h3>
+              <p>
+                At two homes for older adults, students from RBU, KDK, Cummins and Raisoni sang bhajans and
+                Bollywood songs. Between rounds of a quiz, the residents shared advice with the students.
+              </p>
+              <a href="events.html#seva-sankalp2" class="text-link">
+                Read the event
+                <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
+              </a>
+            </div>
+          </article>
+          <article id="moment-abhyudaya-25">
+            <img
+              loading="lazy"
+              src="/media/abhyudaya-25.webp"
+              width="800"
+              height="540"
+              alt="The festival team behind colourful letters spelling Abhyudaya"
+              srcset="/media/small/abhyudaya-25.webp 640w, /media/abhyudaya-25.webp 1280w"
+              sizes="auto, (min-width:800px) 40vw, 90vw"
+            />
+            <div class="info">
+              <p class="meta"><time datetime="2026-02-08">8 February 2026</time></p>
+              <h3>A city in conversation</h3>
+              <p>
+                Students from across Nagpur came to Abhyudaya for technical challenges, debates and
+                performances. Our RBU team ran the group discussion rounds, making space for different points
+                of view.
+              </p>
+              <a href="events.html#abhyudaya-25" class="text-link">
+                Read the event
+                <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
+              </a>
+            </div>
+          </article>
+          <article id="moment-neurosync">
+            <img
+              loading="lazy"
+              src="/media/neurosync.webp"
+              width="800"
+              height="540"
+              alt="The NeuroSync team with the university colours behind them"
+              srcset="/media/small/neurosync.webp 640w, /media/neurosync.webp 1280w"
+              sizes="auto, (min-width:800px) 40vw, 90vw"
+            />
+            <div class="info">
+              <p class="meta"><time datetime="2026-04-01">1 April 2026</time></p>
+              <h3>Thinking under pressure</h3>
+              <p>
+                What would you notice in a mental health case? Together with RBU’s Counselling Cell, we built
+                NeuroSync around three rounds of rapid-fire logic, case discussion and video analysis.
+              </p>
+              <a href="events.html#neurosync" class="text-link">
+                Read the event
+                <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
+              </a>
+            </div>
+          </article>
+          <article id="moment-chatbot">
+            <img
+              loading="lazy"
+              src="/media/chatbot.webp"
+              width="800"
+              height="540"
+              alt="Workshop participants compare notes at a desk at Dharampeth Polytechnic"
+              srcset="/media/small/chatbot.webp 640w, /media/chatbot.webp 1280w"
+              sizes="auto, (min-width:800px) 40vw, 90vw"
+            />
+            <div class="info">
+              <p class="meta"><time datetime="2026-05-28">28 May 2026</time></p>
+              <h3>From a question to a chatbot</h3>
+              <p>
+                At Dharampeth Polytechnic, coordinators sketched conversations in Voiceflow and connected them
+                to tools with Make. Prabodh Mahajan joined from London to answer questions.
+              </p>
+              <a href="events.html#chatbot" class="text-link">
+                Read the event
+                <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
+              </a>
+            </div>
+          </article>
+        </div>
+        <div class="final-stop">
+          <span class="rosette" aria-hidden="true"></span>
+          <a href="events.html" class="btn">
             All events
             <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-right"></use></svg>
-          </a>
-        </div>
-        <div class="grid highlights">
-          <a id="abhyudaya" href="events.html#abhyudaya-25">
-            <img
-              src="/media/abhyudaya-25.webp"
-              srcset="/media/small/abhyudaya-25.webp 640w, /media/abhyudaya-25.webp 1280w"
-              sizes="(min-width: 900px) 46vw, 100vw"
-              width="800"
-              height="560"
-              alt="Abhyudaya"
-              loading="lazy"
-            />
-            <span class="meta">Culture</span>
-            <h3>
-              Abhyudaya
-              <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
-            </h3>
-          </a>
-          <a href="events.html#chatbot">
-            <img
-              src="/media/chatbot.webp"
-              srcset="/media/small/chatbot.webp 640w, /media/chatbot.webp 1280w"
-              sizes="(min-width: 900px) 46vw, 100vw"
-              width="800"
-              height="560"
-              alt="Chatbot &amp; RAG Workshop"
-              loading="lazy"
-            />
-            <span class="meta">Technical</span>
-            <h3>
-              Chatbot &amp; RAG Workshop
-              <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
-            </h3>
-          </a>
-          <a href="events.html#seva-sankalp2">
-            <img
-              src="/media/seva-sankalp2.webp"
-              srcset="/media/small/seva-sankalp2.webp 640w, /media/seva-sankalp2.webp 1280w"
-              sizes="(min-width: 900px) 46vw, 100vw"
-              width="800"
-              height="560"
-              alt="Seva Sankalp 2.0"
-              loading="lazy"
-            />
-            <span class="meta">Outreach</span>
-            <h3>
-              Seva Sankalp 2.0
-              <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
-            </h3>
           </a>
         </div>
       </section>
@@ -193,14 +273,16 @@
         <div class="wrap section split">
           <div>
             <p class="label">Our chapter</p>
-            <h2>Beyond the classroom</h2>
+            <h2>
+              The people
+              <em>behind it all.</em>
+            </h2>
             <p>
-              On one weekend, we might help school students plan their next steps. On another, we might build
-              a chatbot or meet engineers at work. Students run each project, from the first idea to the last
-              photograph.
+              The student who plans a school visit may be the one learning from a resident at an old-age home
+              a month later. Get to know the RBU coordinators who make these exchanges possible.
             </p>
-            <a class="text-link" href="about.html">
-              Our story
+            <a href="team.html" class="btn">
+              Meet our team
               <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-right"></use></svg>
             </a>
           </div>
@@ -214,31 +296,6 @@
               loading="lazy"
             />
           </picture>
-        </div>
-      </section>
-      <section class="wrap split section" id="banyan">
-        <div id="banyan-tree" aria-hidden="true"></div>
-        <div>
-          <p class="label">Chapter history</p>
-          <h2>Growing together</h2>
-          <ol class="years">
-            <li>
-              <b>2010</b>
-              Students across Nagpur form Engineering India.
-            </li>
-            <li>
-              <b>2015</b>
-              Abhyudaya opens to colleges across the city.
-            </li>
-            <li>
-              <b>2023</b>
-              The festival brings technical competitions and cultural performances together.
-            </li>
-          </ol>
-          <a class="text-link" href="events.html#festival">
-            Discover Abhyudaya
-            <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-right"></use></svg>
-          </a>
         </div>
       </section>
       <section id="join" class="closing">
@@ -255,18 +312,15 @@
       <div class="wrap">
         <div class="foot-grid">
           <div>
-            <img
-              src="/media/ei-logo-small.webp"
-              alt="Engineering India, a Vidarbha Vaibhav initiative"
-              width="164"
-              height="80"
-              loading="lazy"
-            />
+            <img class="ei" width="122" height="65" src="/media/chapter.webp" alt="Engineering India" />
             <p>
               Ramdeobaba University
               <br />
               Nagpur, Maharashtra
             </p>
+            <a class="chapter-source" href="https://engineering-india-website.rbu-2026.workers.dev/">
+              Chapter archive ↗
+            </a>
           </div>
           <div>
             <h2>Explore</h2>
@@ -309,5 +363,7 @@
         </div>
       </div>
     </footer>
+
+    <script type="module" src="/src/motion.js"></script>
   </body>
 </html>
