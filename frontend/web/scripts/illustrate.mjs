@@ -357,13 +357,13 @@ print(art, "banyan", 1840, 83);
 print(art, "banyan-mid", 1270, 83);
 print(art, "banyan-small", 844, 82);
 copyFileSync("public/art/banyan-small.webp", "../admin/public/banyan.webp");
-const head = page(1200, 200, 1.5);
+const head = page(1200, 200, 4);
 wood([0, 7, 400, -32, 760, 69, 1200, 2], 23, 7);
 for (let i = 38; i < 1180; i += 41) roots(i, 16, r(58, 145), 3);
 roots(600, 12, 201, 10);
 for (let i = 24; i < 1196; i += 54) foliage(i, 10 + 18 * sin(i * 0.029), 64, 29, 0.16);
-print(head, "bough", 1440, 86);
-print(head, "bough-small", 800, 84);
+print(head, "bough", 3840, 90);
+print(head, "bough-small", 2130, 90);
 // A low-contrast tile of physical paper grain.
 const tile = page(145, 145, 1);
 for (let i = 0; i < 12000; i++) {
