@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-245 -245 490 490" fill="none" stroke="#f7b551" stroke-width="1.5">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-245 -245 490 490" fill="none" stroke="#b15539" stroke-width="1.5">
  <defs>
  <g id="petal">
   <path d="M0 -218Q44 -176 0 -125Q-44 -176 0 -218M0 -206Q28 -174 0 -144Q-28 -174 0 -206M0 -118Q22 -81 0 -39Q-22 -81 0 -118M0 -98V-25M0 -152V-195"/>
-  <circle cy="-232" r="3" fill="#f7b551"/>
+  <circle cy="-232" r="3" fill="#b15539"/>
   <path d="M0 -155Q-21 -174 0 -188Q21 -174 0 -155" transform="rotate(7.5)"/>
  </g>
  <g id="three"><use href="#petal"/><use href="#petal" transform="rotate(15)"/><use href="#petal" transform="rotate(30)"/></g>

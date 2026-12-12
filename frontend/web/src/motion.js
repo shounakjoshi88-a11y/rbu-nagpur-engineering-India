@@ -178,5 +178,5 @@ if (hero) {
   new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
     update();
-  }).observe(hero);
+  }).observe(hero.querySelector(".plate"));
 }

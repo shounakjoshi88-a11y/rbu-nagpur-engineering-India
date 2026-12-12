@@ -1,33 +1,33 @@
 @font-face {
-  font-family: DM Sans;
+  font-family: Geist;
   src: url("/fonts/sans.woff2") format("woff2");
-  font-weight: 100 1000;
+  font-weight: 100 900;
   font-display: swap;
 }
 @font-face {
-  font-family: Fraunces;
+  font-family: Newsreader;
   src: url("/fonts/display.woff2") format("woff2");
   font-weight: 100 900;
   font-display: swap;
 }
 :root {
   color-scheme: light;
-  --paper: #fcf9f0;
-  --surface: #fffefa;
-  --muted: #3e5064;
-  --ink: #102c50;
-  --deep: #081b33;
-  --wash: #f3f1e8;
-  --accent: #bc4218;
-  --line: #d7dace;
-  --border: #798880;
-  --tint: #e3edf8;
-  --radius: 9px;
+  --paper: #faf9f5;
+  --surface: #faf9f5;
+  --muted: #48473f;
+  --ink: #141413;
+  --deep: #883d29;
+  --wash: #f0eee6;
+  --accent: #92432e;
+  --line: #d7d4ca;
+  --border: #817c72;
+  --tint: #e3dacc;
+  --radius: 4px;
   --gutter: clamp(16px, 4vw, 48px);
   --error: #91231b;
   --danger: #fde8e6;
   --pending: #835009;
-  --sand: #faedd6;
+  --sand: #e3dacc;
 }
 * {
   box-sizing: border-box;
@@ -44,7 +44,7 @@ body {
   margin: 0;
   color: var(--ink);
   font:
-    400 1rem/1.5 "DM Sans",
+    400 1rem/1.5 "Geist",
     system-ui,
     sans-serif;
   overflow-wrap: anywhere;
@@ -80,7 +80,7 @@ body {
 }
 .brand {
   font:
-    650 1.38rem/1.1 Fraunces,
+    650 1.38rem/1.1 Newsreader,
     Georgia,
     serif;
   letter-spacing: -0.04em;
@@ -88,7 +88,7 @@ body {
 .brand small {
   display: block;
   font:
-    720 0.64rem/1.45 "DM Sans",
+    720 0.64rem/1.45 "Geist",
     sans-serif;
   letter-spacing: 0.155em;
   text-transform: uppercase;
@@ -249,7 +249,7 @@ h2,
 h3 {
   margin: 0 0 20px;
   font:
-    560 2.8rem/1.1 Fraunces,
+    560 2.8rem/1.1 Newsreader,
     Georgia,
     serif;
   letter-spacing: -0.04em;
@@ -260,7 +260,7 @@ h2 {
 }
 h3 {
   font:
-    680 1.25rem/1.25 "DM Sans",
+    680 1.25rem/1.25 "Geist",
     sans-serif;
   letter-spacing: -0.025em;
 }
@@ -276,7 +276,7 @@ p:last-child {
 }
 .card,
 .login {
-  border-radius: 16px;
+  border-radius: 2px;
   background: var(--surface);
   border: 1px solid var(--line);
   padding: clamp(18px, 3vw, 34px);
@@ -293,7 +293,7 @@ p:last-child {
   content: "";
   position: absolute;
   inset: 0 0 0 52%;
-  background: var(--sand) url("/banyan.webp") 59% center/cover;
+  background: var(--paper) url("/banyan.webp") left center/96% auto no-repeat;
 }
 .login h1 {
   font-size: clamp(2rem, 3.5vw, 2.75rem);

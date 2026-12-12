@@ -1,499 +1,373 @@
-// The canopy is painted once, not on a visitor's animation thread.
-// Coordinates are in design space. Seeded noise keeps every export aligned.
+// Botanical plate of the Nagpur banyan. All drawing uses the same 1160 x 850
+// space so the leaves in wind.js land on the engraved branches at every size.
 import { createCanvas, Path2D } from "@napi-rs/canvas";
 import { writeFileSync, copyFileSync } from "node:fs";
-const tau = Math.PI * 2,
-  { sin, cos, pow } = Math;
-let seed = 2047;
-function random() {
-  seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-  return seed / 4294967296;
-}
-const range = (a, b) => a + (b - a) * random(),
-  pick = (arr) => arr[Math.floor(random() * arr.length)];
+const { sin, cos, PI } = Math;
+const ink = "#23221f",
+  paper = "#faf9f5",
+  clay = "#d97757";
+let seed = 1957;
+const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+const r = (l, h) => l + rnd() * (h - l);
 let c;
-function surface(w, h, scale = 1.5) {
-  const canvas = createCanvas(Math.round(w * scale), Math.round(h * scale));
+function page(w, h, scale = 2) {
+  const canvas = createCanvas(w * scale, h * scale);
   c = canvas.getContext("2d");
   c.scale(scale, scale);
   c.lineCap = "round";
   c.lineJoin = "round";
+  c.fillStyle = paper;
+  c.fillRect(0, 0, w, h);
   return canvas;
 }
-function exportWebp(canvas, name, width, q = 87) {
-  const output = createCanvas(width, Math.round((width * canvas.height) / canvas.width));
-  const ctx = output.getContext("2d");
+function print(canvas, name, w, q = 88) {
+  const out = createCanvas(w, Math.round((w * canvas.height) / canvas.width));
+  const ctx = out.getContext("2d");
   ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(canvas, 0, 0, output.width, output.height);
-  writeFileSync("public/art/" + name + ".webp", output.toBuffer("image/webp", q));
+  ctx.drawImage(canvas, 0, 0, out.width, out.height);
+  writeFileSync("public/art/" + name + ".webp", out.toBuffer("image/webp", q));
 }
-function dot(x, y, r, color) {
-  c.fillStyle = color;
-  c.beginPath();
-  c.arc(x, y, r, 0, tau);
-  c.fill();
-}
-function path(p, color, w) {
-  const shape = typeof p === "string" ? new Path2D(p) : p;
+function path(d, col = ink, w = 0) {
+  const p = new Path2D(d);
   if (w) {
-    c.strokeStyle = color;
+    c.strokeStyle = col;
     c.lineWidth = w;
-    c.stroke(shape);
+    c.stroke(p);
   } else {
-    c.fillStyle = color;
-    c.fill(shape);
+    c.fillStyle = col;
+    c.fill(p);
   }
 }
-function line(x, y, X, Y, col, w) {
+function line(x, y, X, Y, w = 0.9, col = ink) {
+  c.strokeStyle = col;
+  c.lineWidth = w;
   c.beginPath();
   c.moveTo(x, y);
   c.lineTo(X, Y);
-  c.strokeStyle = col;
-  c.lineWidth = w;
   c.stroke();
 }
-function ramp(gradient, stops) {
-  stops.forEach(([at, color]) => gradient.addColorStop(at, color));
-  return gradient;
-}
-function leaf(x, y, a, r, col, vein) {
-  c.save();
-  c.translate(x, y);
-  c.rotate(a);
+function oval(x, y, a, b, angle = 0, col = ink, w = 0) {
   c.beginPath();
-  c.moveTo(0, 0);
-  c.bezierCurveTo(r * 0.12, -r * 0.31, r * 0.58, -r * 0.46, r, 0);
-  c.bezierCurveTo(r * 0.5, r * 0.33, r * 0.2, r * 0.32, 0, 0);
-  c.fillStyle = col;
-  c.fill();
-  if (vein) line(0, 0, r * 0.75, 0, vein, 0.6);
-  c.restore();
+  c.ellipse(x, y, a, b, angle, 0, PI * 2);
+  if (w) {
+    c.strokeStyle = col;
+    c.lineWidth = w;
+    c.stroke();
+  } else {
+    c.fillStyle = col;
+    c.fill();
+  }
 }
-function halo(x, y, r) {
-  const col = "#ffd483";
-  const glow = ramp(c.createRadialGradient(x, y, 0, x, y, r * 1.79), [
-    [0, "#ffd875"],
-    [0.5, "#f99738"],
-    [0.64, "#fc7e3166"],
-    [1, "#f0912000"],
-  ]);
-  c.fillStyle = glow;
-  c.fillRect(0, 0, 1600, 820);
-  dot(
-    x,
-    y,
-    r,
-    ramp(c.createLinearGradient(0, y - r, 0, y + r), [
-      [0, "#f48231"],
-      [0.52, "#ffb345"],
-      [1, "#ffe8a5"],
-    ]),
-  );
-  c.save();
-  c.translate(x, y);
-  for (let rad of [r - 13, r - 8, r + 9, r + 15, r + 53]) {
+// Cross sections of tapering limbs. Long cuts in the ink follow the grain.
+function wood([x, y, a, b, d, e, X, Y], width, end, twist = 0) {
+  const n = Math.ceil((Math.hypot(x - X, y - Y) + width) / 4) + 4,
+    sections = [];
+  let wobble = 0;
+  for (let i = 0; i <= n; i++) {
+    const t = i / n,
+      v = 1 - t;
+    const px = v * v * v * x + 3 * t * v * v * a + 3 * t * t * v * d + t * t * t * X;
+    const py = v * v * v * y + 3 * t * v * v * b + 3 * t * t * v * e + t * t * t * Y;
+    const theta = Math.atan2(
+      v * v * (b - y) + 2 * t * v * (e - b) + t * t * (Y - e),
+      v * v * (a - x) + 2 * t * v * (d - a) + t * t * (X - d),
+    );
+    wobble = 0.83 * wobble + r(-1.12, 1.12);
+    const thick = (v * width + t * end) * (0.94 + 0.05 * cos(23 * t) + r(-0.027, 0.027));
+    // Bury the ends of overlapping limbs in the neighbouring grain.
+    const base = width > 8 && y < 700 ? Math.min(1, 0.08 + t * 6) : 1;
+    sections.push([px, py, -sin(theta), cos(theta), thick * base, wobble * sin(t * PI)]);
+  }
+  const point = (i, k) => {
+    let [px, py, u, v, w, j] = sections[i];
+    return [px + u * (j + w * k), py + v * (j + w * k)];
+  };
+  c.beginPath();
+  for (let i = 0; i <= n; i++) c.lineTo(...point(i, -1));
+  for (let i = n; i >= 0; i--) c.lineTo(...point(i, 1));
+  c.fillStyle = ink;
+  c.fill();
+  if (width < 1.6) return;
+  for (let j = 0; j < width * 2.6; j++) {
+    let from = Math.floor(r(0, n * 0.94)),
+      to = Math.min(n, from + Math.ceil(r(4, n * 0.48)));
+    const k = r(-1, 1),
+      phase = r(0, 6);
     c.beginPath();
-    c.arc(0, 0, rad, 0, tau);
-    c.strokeStyle = "#ffd891ab";
-    c.lineWidth = 1;
+    for (let i = from; i <= to; i++)
+      c.lineTo(
+        ...point(i, k + twist * sin((i / n) * 12 + phase) + 0.04 * sin(0.36 * i + phase) + r(-0.018, 0.018)),
+      );
+    c.strokeStyle = k > 0 ? "#faf9f5c0" : "#faf9f572";
+    c.lineWidth = r(0.32, 1.7);
     c.stroke();
   }
-  for (let i = 0; i < 96; i++) {
-    c.rotate(tau / 96);
-    const a = r + 17,
-      b = i % 2 ? r + 52 : r + 43;
-    path("M-9 " + a + " Q-9 " + (a + 13) + " 0 " + b + " Q9 " + (a + 13) + " 9 " + a, "#ffda91a0", 1);
-    dot(0, r + 35, 1.8, col);
-    dot(0, r + 5, 1.5, col);
-    dot(0, r + 59, 1.2, col);
-    line(0, r + 64, 0, r + range(67, 108), "#fdb76b7a", 0.7);
+}
+function roots(x, y, length, number) {
+  for (let i = 0; i < number; i++) {
+    let X = x + r(-15, 15),
+      off = r(-10, 10);
+    const l = length * (i === 0 ? 1 : r(0.28, 1)),
+      w = r(0.6, 1.7);
+    c.beginPath();
+    c.moveTo(X, y);
+    for (let j = 0; j < l; j += 5) {
+      off = off * 0.94 + r(-0.58, 0.58);
+      c.lineTo(X + off + sin(j * 0.051 + i) * 2.1, y + j);
+    }
+    c.strokeStyle = ink;
+    c.lineWidth = w;
+    c.stroke();
   }
-  c.restore();
+}
+function fork(x, y, t, len, w, depth) {
+  const u = x + len * cos(t),
+    v = y + len * sin(t);
+  const a = t + r(-0.4, 0.4);
+  wood(
+    [x, y, x + len * 0.54 * cos(a), y + len * 0.54 * sin(a), (u + x) * 0.5, (v + y) * 0.5, u, v],
+    w,
+    w * 0.44,
+  );
+  if (depth > 0)
+    for (const angle of [-1, 1])
+      fork(u, v, t + angle * r(0.28, 0.93), len * r(0.52, 0.84), w * 0.64, depth - 1);
+}
+// Irregular tiers of leaves, printed in clusters. The upper surfaces catch
+// more light than the lower ones. Keep the small voids between branches.
+function foliage(x, y, rx, ry, light = 0) {
+  const clusters = [];
+  for (let i = 0; i < (rx * ry) / 104; i++) {
+    let a = r(0, 2 * PI),
+      k = Math.sqrt(rnd()),
+      v = sin(a) * k;
+    clusters.push([x + cos(a) * k * rx, y + v * ry, r(0.5, 1.8), v]);
+  }
+  clusters.sort((a, b) => b[1] - a[1]);
+  for (const [X, Y, m, v] of clusters) {
+    const shade = r(0.15, 0.94) - v * 0.27 + light;
+    for (let j = 0; j < 44; j++) {
+      const a = r(0, PI * 2),
+        k = Math.sqrt(rnd()),
+        z = k * sin(a);
+      const xx = X + 17 * m * k * cos(a),
+        yy = Y + 10 * m * z;
+      const tilt = r(-1.35, 1.35),
+        size = r(1.3, 5.4);
+      const color = rnd() < shade * 0.68 - z * 0.19 ? paper : ink;
+      if (j % 9 === 0) line(xx, yy, xx - 6 * cos(tilt), yy - 7 * sin(tilt), 0.85);
+      oval(xx, yy, size, size * r(0.24, 0.64), tilt, color, rnd() < 0.25 ? 0.85 : 0);
+    }
+  }
+}
+function tree() {
+  for (const [x, y, l, n] of [
+    [114, 310, 135, 4],
+    [174, 303, 227, 7],
+    [204, 335, 136, 4],
+    [392, 343, 275, 6],
+    [457, 344, 143, 3],
+    [529, 292, 285, 7],
+    [553, 315, 198, 4],
+    [599, 307, 148, 6],
+    [698, 284, 297, 6],
+    [723, 309, 178, 3],
+    [829, 269, 230, 7],
+    [891, 270, 139, 4],
+    [977, 284, 111, 3],
+  ])
+    roots(x, y, l, n);
+  for (const [x, y, dir] of [
+    [273, 431, -1],
+    [345, 377, 1],
+    [479, 320, 1],
+    [668, 297, 1],
+    [836, 274, 1],
+    [278, 333, -1],
+    [796, 303, -1],
+  ]) {
+    for (let i = 0; i < 6; i++) fork(x, y, dir > 0 ? r(-1.3, -0.03) : r(3.36, 4.2), r(54, 108), r(3, 8), 4);
+  }
+  for (const [p, w, e] of [
+    [[280, 494, 232, 304, 112, 362, 53, 271], 21, 1],
+    [[278, 493, 301, 345, 315, 256, 153, 172], 29, 4],
+    [[272, 487, 328, 219, 529, 257, 599, 99], 32, 3],
+    [[263, 537, 373, 228, 736, 403, 991, 170], 33, 1],
+    [[388, 375, 637, 219, 769, 347, 1056, 273], 17, 1],
+    [[360, 395, 512, 357, 659, 277, 706, 137], 17, 4],
+    [[280, 479, 247, 271, 396, 187, 478, 163], 12, 1],
+    [[480, 338, 655, 363, 740, 391, 870, 297], 9, 1],
+    [[260, 439, 215, 391, 213, 324, 235, 265], 8, 1],
+  ])
+    wood(p, w, e);
+  for (const [x, y, z, w] of [
+    [207, 328, 191, 8],
+    [371, 378, 355, 10],
+    [505, 327, 488, 5],
+    [664, 351, 681, 5],
+  ]) {
+    wood([x, y, x + 14, y + 57, z - 6, 602, z, 741], w, w * 0.47, 0.06);
+    for (let i = -1; i < 2; i++) wood([z, 702, z, 740, z + i * 17, 734, z + i * 39, 748], w * 0.47, 0.25);
+  }
+  wood([235, 733, 302, 627, 216, 574, 416, 254], 57, 20, 0.07);
+  wood([222, 741, 254, 573, 325, 470, 214, 295], 28, 13, 0.065);
+  for (let i = 0; i < 14; i++) {
+    const x = r(202, 303),
+      l = r(130, 290),
+      b = r(-147, 145);
+    wood(
+      [x + b, 747 + r(-5, 20), x - 51, 736, x + r(-44, 53), 632, 267 + (l - 180) * 0.22, 745 - l],
+      r(5, 9),
+      0.6,
+      0.09,
+    );
+  }
+  wood([242, 713, 283, 579, 228, 581, 304, 456], 21, 3, 0.11);
+  wood([311, 418, 237, 506, 371, 726, 171, 743], 14, 4, 0.07);
+  wood([326, 388, 274, 490, 211, 752, 401, 761], 16, 2, 0.075);
+  wood([282, 469, 358, 630, 112, 756, 94, 750], 9, 1, 0.085);
+  for (const a of [
+    [93, 287, 60, 32],
+    [215, 274, 135, 71],
+    [344, 223, 201, 60],
+    [497, 215, 140, 73],
+    [733, 198, 217, 69],
+    [920, 252, 165, 51],
+    [1024, 294, 78, 32],
+    [587, 276, 132, 46],
+    [238, 174, 116, 38],
+    [415, 129, 176, 61],
+    [637, 122, 183, 63],
+    [840, 152, 103, 51],
+    [714, 208, 122, 53],
+    [393, 190, 128, 42],
+    [552, 88, 112, 43],
+    [489, 277, 66, 39],
+    [164, 338, 82, 29],
+    [354, 315, 60, 23],
+    [815, 282, 70, 38],
+  ])
+    foliage(...a);
 }
 function landscape() {
-  const sky = ramp(c.createLinearGradient(0, 0, 0, 820), [
-    [0, "#06182a"],
-    [0.38, "#0d3050"],
-    [0.64, "#225074"],
-    [0.85, "#ec8458"],
-    [1, "#f4a24a"],
-  ]);
-  c.fillStyle = sky;
-  c.fillRect(0, 0, 1600, 820);
-  halo(1040, 461, 223);
-  for (let i = 0; i < 380; i++) {
-    const x = range(0, 1600),
-      y = range(0, 565);
-    dot(x, y, range(0.25, 1.25), pick(["#fff3cd66", "#faf3cf8a", "#ffffff42"]));
+  oval(849, 445, 117, 117, 0, clay);
+  for (let i = 0; i < 1500; i++) {
+    const x = r(730, 968),
+      y = r(328, 562);
+    if (Math.hypot(x - 849, y - 445) < 116) line(x, y, x + r(1, 3), y, 0.8, "#faf9f540");
   }
-  for (let i = 0; i < 160; i++) {
-    const y = range(470, 700),
-      x = range(0, 1700);
-    line(x, y, x + range(-180, 85), y, "#f4c59738", range(0.3, 1.4));
+  for (let i = 0; i < 170; i++) {
+    const x = r(575, 1060),
+      y = 642 + sin(x * 0.022) * 8 + r(-3, 16);
+    line(x, y, x + r(2, 60), y, 0.85, "#857b68");
   }
-  for (let z = 0; z < 4; z++) {
-    const color = ["#67465f66", "#493d5d88", "#213752cc", "#122943"][z];
-    let h = 0;
-    for (let x = 0; x < 1600; x += 2) {
-      h = h * 0.94 + range(-2, 2);
-      const y = 593 + 39 * z + 38 * sin(x * 0.009 + z * 3) + 14 * sin(x * 0.028 + z * 8) + h;
-      c.fillStyle = color;
-      c.fillRect(x, y, 2, 830 - y);
-    }
-  }
-  // Nagpur skyline and Deekshabhoomi.
-  for (let x = 0; x < 1600;) {
-    const w = range(7, 29),
-      h = range(23, 75),
-      y = 731 - h + 19 * sin(0.018 * x);
-    c.fillStyle = pick(["#10233c", "#17304b", "#142942"]);
-    c.fillRect(x, y, w, h + 80);
-    if (random() < 0.3) line(x + w * 0.3, y, x + w * 0.3, y - 14, "#18293c", 1);
-    for (let k = 3; k < w - 1; k += 5)
-      for (let j = 5; j < h; j += 7)
-        if (random() < 0.34) line(x + k, y + j, x + k + 1.4, y + j, "#ffbc6e99", 1.4);
-    x += w;
-  }
+  // Deekshabhoomi, across the city
   c.save();
-  c.translate(803, 683);
-  const indigo = "#112338";
-  dot(0, 0, 59, indigo);
-  c.fillStyle = indigo;
-  c.fillRect(-78, -6, 156, 43);
-  for (let i = 0; i < 4; i++) line(-18 + i * 3, -61 - i * 6, 18 - i * 3, -61 - i * 6, indigo, 4);
-  line(0, -58, 0, -94, indigo, 2);
-  for (let x = -66; x < 78; x += 12) line(x, 5, x, 15, "#de9564", 2);
+  c.translate(919, 647);
+  path("M-56 0 A56 56 0 0 1 56 0", paper);
+  for (let i = -56; i <= 56; i += 2) {
+    const h = Math.sqrt(56 * 56 - i * i);
+    line(i, -h, i + (i < 0 ? 1 : -1), -h + r(1, 4) + ((h * (56 - i)) / 112) * 0.81, 0.8, "#6b6254");
+  }
+  path(
+    "M-56 0 A56 56 0 0 1 56 0M-63 -4H63V13H-63ZM-16 -56H16M-13 -61H13M-10 -66H10M-6 -71H6M0 -54V-84",
+    "#554f46",
+    1.6,
+  );
+  for (let x = -60; x <= 60; x += 6) line(x, 0, x, 9, 3, "#655e50");
   c.restore();
-  // Soft ink wash behind the title.
-  c.fillStyle = ramp(c.createLinearGradient(160, 350, 952, 420), [
-    [0, "#071932f5"],
-    [0.5, "#071c35d9"],
-    [1, "#09254000"],
-  ]);
-  c.fillRect(0, 0, 1600, 820);
-  for (let i = 0; i < 160; i++) dot(range(0, 800), range(0, 705), range(0.4, 1.35), "#ffe7af68");
-}
-const bark = "#1c1822",
-  deep = "#0c1522";
-function hanging(x, y, len, w, col) {
-  const r = range(-11, 11);
-  const points =
-    "M" +
-    x +
-    " " +
-    y +
-    "q" +
-    r +
-    " " +
-    len * 0.3 +
-    " " +
-    r * 0.5 +
-    " " +
-    len * 0.51 +
-    "t" +
-    range(-6, 5) +
-    " " +
-    len * 0.49;
-  path(points, col, w);
-  if (w > 1.6) path(points, "#d5844355", 0.65);
-}
-function roots(x, y, n, size) {
-  for (let k = 0; k < n; k++) {
-    const X = x + range(-size, size);
-    const h = range(47, 236) * (1 - (0.57 * Math.abs(x - X)) / size);
-    hanging(X, y + range(-24, 10), h, range(0.6, 2.6), pick([bark, "#332229", "#533832"]));
-    if (random() < 0.4) {
-      const a = range(0, h);
-      for (let j = 0; j < 6; j++)
-        leaf(
-          X + range(-3, 3),
-          y + a + j * 4,
-          j % 2 ? 0.55 : 2.6,
-          range(5, 14),
-          pick(["#475335", "#27322c", "#263730", "#697336"]),
-        );
+  for (let i = 0; i < 190; i++) {
+    const x = r(572, 1080);
+    if (x < 852 || x > 988) {
+      let y = 654 + r(-12, 8) - 17 * sin(x * 0.045) ** 2;
+      line(x, y, x + 10, y, 0.85, "#655e50");
+      line(x, y, x, 660, 1, "#756f62");
     }
   }
-}
-// Each limb is a bundle of tapered overlapping cubic strokes with individual
-// strands of fine hatching. The outer strands twist down into buttress roots.
-function limb(points, r1, r2, strength = 1) {
-  const [x, y, a, b, d, e, u, v] = points;
-  function sample(t) {
-    const s = 1 - t;
-    const X = s * s * s * x + 3 * t * s * s * a + 3 * t * t * s * d + t * t * t * u;
-    const Y = s * s * s * y + 3 * t * s * s * b + 3 * t * t * s * e + t * t * t * v;
-    const dx = s * s * (a - x) + 2 * t * s * (d - a) + t * t * (u - d);
-    const dy = s * s * (b - y) + 2 * t * s * (e - b) + t * t * (v - e);
-    const n = Math.hypot(dx, dy) || 1;
-    return [X, Y, -dy / n, dx / n, r1 * s + r2 * t];
+  for (let i = 0; i < 340; i++) {
+    let x = r(55, 1090),
+      y = r(657, 757);
+    line(x, y, x + r(5, 63), y + r(-1, 1), 0.8, "#756f6260");
   }
-  const steps = 50,
-    pts = Array.from({ length: steps + 1 }, (_, i) => sample(i / steps));
-  function grain(off, phase, jitter, from = 0, to = steps) {
-    const p = new Path2D();
-    for (let i = from; i <= to; i++) {
-      const [X, Y, nx, ny, w] = pts[i];
-      const local = off + jitter * sin(phase + i * 0.21) + 0.02 * sin(phase + i * 0.41);
-      if (i === from) p.moveTo(X + nx * w * local, Y + ny * w * local);
-      else p.lineTo(X + nx * w * local, Y + ny * w * local);
-    }
-    return p;
-  }
-  for (let i = 1; i <= steps; i++)
-    line(...pts[i - 1].slice(0, 2), ...pts[i].slice(0, 2), bark, pts[i][4] * 2.1);
-  for (let i = 0; i < r1 * 1.6 + 5; i++) {
-    const off = range(-1, 1);
-    const light = off > 0.35 && strength > 0.6;
-    const col = light
-      ? pick(["#b36432", "#c58141", "#713922", "#8b4929", "#e8a951"])
-      : pick(["#48272a", "#31202a", "#251d27", "#57322b", "#0e1a23"]);
-    path(
-      grain(off, range(0, 6), 0.047, Math.floor(range(0, 12)), Math.floor(range(25, 51))),
-      col,
-      range(0.35, Math.max(0.75, r1 * 0.07)) * strength,
-    );
-  }
-}
-function banyan() {
-  // Crown scaffold and hanging curtains
-  for (const [x, y, h] of [
-    [753, 270, 158],
-    [851, 235, 226],
-    [960, 295, 130],
-    [1040, 327, 87],
-    [1420, 240, 154],
-    [1530, 260, 258],
-  ]) {
-    roots(x, y, 15, 38);
-    hanging(x, y, h, 3, bark);
-  }
-  for (const [x, y, w] of [
-    [893, 294, 11],
-    [917, 280, 5],
-    [1001, 292, 5],
-    [1046, 277, 3],
-    [1463, 300, 14],
-    [1488, 279, 8],
-    [1572, 231, 6],
-  ]) {
-    limb([x, y, x + 12, y + 110, x - 22, 612, x + 4, 732], w, w * 0.54, 0.76);
-    for (let n = 0; n < 8; n++) hanging(x + range(-20, 20), y, range(145, 413), range(0.5, 2), bark);
-  }
-  for (const [x, y, f] of [
-    [635, 239, 15],
-    [726, 160, 23],
-    [821, 205, 28],
-    [945, 160, 17],
-    [994, 86, 22],
-    [1052, 183, 26],
-    [1108, 67, 21],
-    [1390, 131, 21],
-    [1522, 89, 19],
-    [1660, 143, 28],
-    [1630, 238, 29],
-  ]) {
-    limb([1240, 434, 1240 + (x - 1240) * 0.32, 233, x, 393, x, y], f * 1.62, 3);
-  }
-  limb([1212, 411, 1046, 230, 911, 350, 650, 205], 36, 3);
-  limb([1260, 473, 1353, 260, 1444, 408, 1610, 168], 42, 5);
-  limb([1266, 444, 1362, 322, 1502, 352, 1636, 262], 23, 3);
-  for (let x of [850, 882, 935, 995, 1003, 1093, 1368, 1424, 1525, 1550]) roots(x, 292, 11, 22);
-  for (let j = 0; j < 14; j++) {
-    const x = range(1100, 1370);
-    limb(
-      [x, range(135, 250), x + range(-80, 90), 337, range(1145, 1360), 389, range(1180, 1290), 709],
-      range(10, 35),
-      range(8, 25),
-    );
-  }
-  for (let j = 0; j < 21; j++) {
-    const x = range(1160, 1320),
-      y = range(286, 488),
-      X = range(950, 1570);
-    limb(
-      [x, y, x + range(-115, 88), 596, 1220 + range(-90, 90), 697, X, range(692, 764)],
-      range(9, 30),
-      range(4, 19),
-    );
-  }
-  for (const [x, X] of [
-    [1120, 1140],
-    [1109, 1094],
-    [1330, 1344],
-    [1350, 1340],
-    [1162, 1044],
-    [1308, 1400],
-  ]) {
-    limb([x, 348, x + range(-32, 40), 507, x + range(-30, 30), 630, X, 712], range(3, 8), range(2, 8));
-  }
-}
-const canopy = ["#071827", "#0a2430", "#103533", "#14463d", "#286052", "#58915f", "#9caa55", "#f1b249"];
-function bough(x, y, w, depth, lit = false) {
-  for (let i = 0; i < 40; i++) {
-    const a = range(0, tau),
-      r = Math.sqrt(random()) * w;
-    const X = x + r * cos(a),
-      Y = y + 0.61 * r * sin(a);
-    const size = range(0.1, 0.38) * w;
-    const level = Math.max(0, Math.min(4, depth + Math.floor(range(-1.5, 1.5))));
-    dot(X, Y, size, canopy[level]);
-    for (let j = 0; j < 37; j++) {
-      const t = range(-3.14, 3.14),
-        rad = range(0.48, 1.2) * size;
-      const light = lit ? sin(t) : -sin(t);
-      const hue = Math.max(0, Math.min(7, level + Math.floor(range(-1, 1.8) + light * 2)));
-      leaf(X + rad * cos(t), Y + rad * sin(t), t + range(-1.2, 1.2), range(3, 12), canopy[hue]);
-    }
-  }
-}
-function crown() {
-  for (let j = 0; j < 60; j++) {
-    const x = range(690, 1690);
-    const y = range(97, 220) + 53 * sin(x * 0.015) - Math.max(0, 865 - x) * 0.17;
-    bough(x, y, range(53, 111), Math.floor(range(0, 3)), true);
-  }
-  for (let i = 0; i < 45; i++) {
-    const x = range(709, 1720);
-    bough(x, range(-42, 145) + 40 * sin(x * 0.018), range(64, 136), Math.floor(range(1, 4)));
-  }
-  // Fine individual sprigs along the edge, outlined in ochre.
-  for (let j = 0; j < 72; j++) {
-    const x = range(617, 1640),
-      y = range(68, 263) + 42 * sin(x * 0.015);
-    const angle = range(0.2, 3.12),
-      r = range(25, 66);
-    line(x, y, x + r * cos(angle), y + r * sin(angle), "#26342c", 1.5);
-    for (let k = 1; k < 10; k++) {
-      const t = (k * r) / 10;
-      leaf(
-        x + t * cos(angle),
-        y + t * sin(angle),
-        angle + (k % 2 ? -0.98 : 0.98),
-        range(11, 19),
-        pick(["#133431", "#295642", "#091d2b", "#384c34"]),
-        "#a28038",
-      );
-    }
-  }
-}
-function fringe() {
-  limb([810, 74, 670, 171, 534, 75, 370, 28], 18, 2);
-  for (let i = 0; i < 15; i++) {
-    const x = range(431, 733);
-    roots(x, 61, 5, 20);
-    bough(x, 42 + (x - 550) * 0.22, range(40, 96), Math.floor(range(1, 4)), true);
-  }
-  for (let i = 0; i < 22; i++) {
-    const x = range(328, 706);
-    bough(x, (x - 512) * 0.23 - 28, range(45, 110), Math.floor(range(0, 4)));
-  }
-}
-// Small groups of students gather along the ridge.
-function figures() {
-  for (const [x, y, h, skirt] of [
-    [741, 746, 76, 0],
-    [774, 741, 68, 1],
-    [800, 736, 74, 0],
-    [833, 729, 82, 0],
-    [865, 722, 74, 1],
+  for (const [x, y, k] of [
+    [1000, 457, 1],
+    [1052, 420, 0.71],
+    [986, 484, 0.5],
+    [924, 464, 0.63],
+    [1022, 484, 0.42],
   ]) {
     c.save();
     c.translate(x, y);
-    c.scale(h / 80, h / 80);
-    dot(0, -73, 6, deep);
-    path(
-      "M-3 -70L-4 -66Q-13 -66 -12 -58L-9 -33L-10 0L-5 0L1 -27L6 0L10 0L9 -36L12 -60Q11 -66 4 -66L3 -71Z",
-      deep,
-    );
-    if (skirt) {
-      path("M-10 -54L-16 -16Q-3 -10 14 -16L9 -53Z", deep);
-      dot(4, -70, 6, deep);
-      path("M5 -72Q13 -68 14 -47L9 -51Z", deep);
-    }
-    line(-10, -58, -15, -34, deep, 4);
-    line(10, -58, 14, -36, deep, 4);
-    path("M5 -76Q8 -73 5 -67L12 -62", "#f39d56", 1.2);
-    path("M-8 -53Q-9 -65 3 -60Q9 -59 9 -43L6 -39", "#865049", 1);
+    c.scale(k, k);
+    path("M-24 -6Q-10 -9 0 2Q9 -11 22 -10Q10 -7 2 6L-1 6Q-8 -4 -24 -6");
     c.restore();
   }
 }
-function ground() {
-  path("M0 736Q154 708 340 769T773 740Q934 682 1092 692T1600 653V820H0Z", deep);
-  for (let i = 0; i < 300; i++) {
-    const x = range(550, 1630),
-      y = range(715, 824) - 0.044 * (x - 721);
-    line(x, y, x + range(5, 110), y - 3, pick(["#111929", "#232330", "#77453366"]), range(0.7, 2.2));
+function floor() {
+  for (let j = 0; j < 1600; j++) {
+    const x = r(0, 1120),
+      y = 747 + sin(x * 0.03) * 4 + r(0, 1) * (28 + 19 * sin(x * 0.005));
+    line(x, y, x + r(1, 48), y + r(-2.1, 2.1), r(0.32, 1.7), rnd() < 0.4 ? "#a79d89" : ink);
   }
-  for (let j = 0; j < 20; j++) {
-    const x = range(1050, 1420),
-      X = x + range(-321, 298);
-    limb(
-      [range(1170, 1300), range(639, 686), x + range(-30, 40), 762, X, 698, X, range(730, 808)],
-      range(5, 15),
-      0.7,
-    );
-  }
-  for (let j = 0; j < 730; j++) {
-    const x = range(0, 1600),
-      y = 818 - 130 * pow(Math.abs(x / 800 - 1), 7) - 25 * sin(x * 0.014) + range(0, 54);
-    leaf(
-      x,
-      y,
-      range(-2.65, -0.45),
-      range(12, 82),
-      pick(["#091620", "#0b2330", "#0a2431", "#101d2a", "#163739"]),
-      "#67703c",
-    );
+  for (let i = 0; i < 56; i++) {
+    const x = r(18, 1100),
+      y = r(735, 765);
+    if (x > 378 && x < 930) continue;
+    for (let j = 0; j < 13; j++) {
+      let h = r(3, 42);
+      line(x + r(-17, 17), y, x + r(-31, 31), y - h, r(0.51, 1.6));
+    }
   }
 }
-function texture() {
-  const image = c.getImageData(0, 0, c.canvas.width, c.canvas.height);
-  const data = image.data;
-  for (let i = 0; i < data.length; i += 4) {
-    const noise = (random() - 0.5) * 12;
-    data[i] += noise;
-    data[i + 1] += noise;
-    data[i + 2] += noise;
+function students() {
+  c.save();
+  c.translate(557, 743);
+  // Two students with a road bicycle
+  for (const x of [-68, -8]) {
+    oval(x, -23, 22, 22, 0, ink, 2.4);
+    oval(x, -23, 3, 3);
+    for (let j = 0; j < 16; j++) line(x, -23, x + 21 * cos((j * PI) / 8), -23 + 21 * sin((j * PI) / 8), 0.58);
   }
-  c.putImageData(image, 0, 0);
+  path("M-68 -23L-46 -48H-16L-40 -23H-68M-49 -54L-40 -23M-8 -23L-19 -60H-9M-55 -55H-45", ink, 2.6);
+  oval(12, -105, 8, 10);
+  path(
+    "M9 -99L9 -94Q-2 -92 2 -70L2 -49L28 -47L24 -83Q23 -92 16 -93L16 -100M3 -52L7 -31L-1 -4L-6 -2L3 -1L15 -29L16 -45L26 -5L24 0H37L32 -5L26 -50",
+  );
+  path("M9 -88L-1 -71L-17 -61M21 -85L29 -67L32 -52", ink, 5);
+  path("M26 -87Q37 -94 36 -64L28 -62Z");
+  path("M6 -81L4 -58L22 -56M23 -81L27 -73", paper, 1.4);
+  oval(74, -99, 8, 10);
+  path(
+    "M72 -100Q87 -113 87 -73L80 -71L78 -84L74 -87Q61 -88 56 -40L56 -30L86 -28L80 -76L75 -93ZM59 -35L66 -6L60 -1H72L70 -30L84 -4L80 0H90L80 -33",
+  );
+  path("M64 -85Q71 -89 79 -84L85 -49L87 -30L54 -32Z", clay);
+  path("M67 -79L60 -59L46 -73M77 -82L83 -58", ink, 4);
+  path("M71 -88Q85 -80 94 -54M61 -85L52 -62", clay, 3);
+  path("M82 -82Q95 -84 95 -58L86 -55Z");
+  c.restore();
 }
-function sparks() {
-  for (let i = 0; i < 114; i++) {
-    const x = range(605, 1590),
-      y = range(134, 785),
-      r = range(0.55, 2.2);
-    dot(x, y, r * 5, "#ffb13d09");
-    dot(x, y, r * 2, "#ffb13d2a");
-    dot(x, y, r, "#ffcf6f");
-  }
-}
-const scene = surface(1600, 820);
+const art = page(1160, 850);
+c.translate(27, 10);
+c.scale(0.95, 0.97);
 landscape();
-banyan();
-crown();
-ground();
-sparks();
-fringe();
-figures();
-texture();
-exportWebp(scene, "banyan", 2200, 87);
-exportWebp(scene, "banyan-mid", 1512, 83);
-const small = surface(1010, 820, 1);
-c.drawImage(scene, -590, 0, 1600, 820);
-exportWebp(small, "banyan-small", 900, 84);
+tree();
+floor();
+students();
+print(art, "banyan", 1840, 83);
+print(art, "banyan-mid", 1270, 83);
+print(art, "banyan-small", 844, 82);
 copyFileSync("public/art/banyan-small.webp", "../admin/public/banyan.webp");
-
-// A transparent bough hangs across the head of the archive. Coordinates
-// leave a long, central aerial root for the animated HTML timeline to meet.
-const branch = surface(1200, 290);
-limb([-40, -32, 310, 119, 422, 61, 606, 143], 32, 11);
-limb([1240, -30, 874, 133, 714, 52, 597, 137], 30, 10);
-for (let x = 0; x < 1200; x += 34) roots(x, 66 + 42 * sin(x / 370), 8, 28);
-for (let x = 0; x < 1300; x += 24)
-  bough(x, 24 + 34 * sin(x / 394), range(43, 81), Math.floor(range(0, 3)), true);
-for (let x = 0; x < 1300; x += 52) bough(x, -14, range(40, 103), Math.floor(range(1, 4)));
-for (let i = -4; i <= 4; i++) hanging(604 + i * 2, 119, 254, 3, bark);
-exportWebp(branch, "bough", 1500, 83);
-
-exportWebp(branch, "bough-small", 820, 78);
+const head = page(1200, 200, 1.5);
+wood([0, 7, 400, -32, 760, 69, 1200, 2], 23, 7);
+for (let i = 38; i < 1180; i += 41) roots(i, 16, r(58, 145), 3);
+roots(600, 12, 201, 10);
+for (let i = 24; i < 1196; i += 54) foliage(i, 10 + 18 * sin(i * 0.029), 64, 29, 0.16);
+print(head, "bough", 1440, 86);
+print(head, "bough-small", 800, 84);
+// A low-contrast tile of physical paper grain.
+const tile = page(145, 145, 1);
+for (let i = 0; i < 12000; i++) {
+  c.fillStyle = rnd() > 0.48 ? "#141413" : "#fff";
+  c.fillRect(r(0, 145), r(0, 145), 0.95, 0.95);
+}
+print(tile, "paper", 145, 78);

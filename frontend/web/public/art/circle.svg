@@ -1,14 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-248 -248 496 496" fill="none" stroke="#ffc56a" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-248 -248 496 496" fill="none" stroke="#b15539" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6">
   <!-- Linked dancers, inspired by the triangular figures of Warli painting -->
   <defs>
     <g id="dancer">
-      <circle cy="-194" r="7" fill="#ffc56a"/>
+      <circle cy="-194" r="7" fill="#b15539"/>
       <path d="M0 -187v6m-8 0-11 13-10-14M8 -181l11 8 10-9M-6 -150l-3 9 9 7m7-16 3 7 12 3" stroke-width="3.5"/>
-      <path d="M-10 -182H10L-10 -150H10Z" fill="#ffc56a"/>
+      <path d="M-10 -182H10L-10 -150H10Z" fill="#b15539"/>
       <path d="M-17 -207Q0 -241 17 -207Q0 -199 -17 -207Zm17-14v15"/>
       <path d="M-13 -99Q-14 -83 0 -58Q14 -83 13 -99L0 -116Z"/>
       <path d="M0 -102Q-15 -82 0 -69Q15 -82 0 -102Z"/>
-      <circle cy="-122" r="2.8" fill="#ffc56a"/>
+      <circle cy="-122" r="2.8" fill="#b15539"/>
     </g>
     <g id="trio"><use href="#dancer"/><use href="#dancer" transform="rotate(18)"/><use href="#dancer" transform="rotate(36)"/></g>
     <g id="five"><use href="#trio"/><use href="#dancer" transform="rotate(54)"/><use href="#dancer" transform="rotate(72)"/></g>
