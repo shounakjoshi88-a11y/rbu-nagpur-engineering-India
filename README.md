@@ -196,8 +196,14 @@ roster with photos and flip cards lives on the [Team page](https://rbu-nagpur-en
 
 | | | |
 |---|---|---|
-| <img src="frontend/web/public/media/team/shounak-joshi.webp" width="72" alt="Shounak Joshi" /> | **Shounak Joshi** ([@shounakjoshi88-a11y](https://github.com/shounakjoshi88-a11y)) | Owner — architecture, backend, database, security hardening, deployments, Android app |
-| <img src="frontend/web/public/media/team/arpit-gupta.webp" width="72" alt="Arpit Gupta" /> | **Arpit Gupta** ([@guptajiengineer](https://github.com/guptajiengineer)) | Contributor — frontend redesigns (PRs #1–#2): banyan storytelling, illustrated hero, editorial typography system |
+| <img src="frontend/web/public/media/team/shounak-joshi.webp" width="72" alt="Shounak Joshi" /> | **Shounak Joshi** ([@shounakjoshi88-a11y](https://github.com/shounakjoshi88-a11y)) | Owner — architecture, backend, database, security hardening, deployments, Android app, and the frontend redesigns in PRs #1–#2 |
+| <img src="frontend/web/public/media/team/arpit-gupta.webp" width="72" alt="Arpit Gupta" /> | **Arpit Gupta** ([@guptajiengineer](https://github.com/guptajiengineer)) | Collaborator — shared his GitHub account and Codex (GPT-6.3 Astra) access, which made PRs #1–#2 possible |
+
+> **Note on PR authorship:** PRs #1 and #2 appear under `@guptajiengineer` on
+> GitHub because that is the account they were opened from — the code itself was
+> written by Shounak Joshi, working through Arpit's account using the Codex
+> access Arpit had provided. GitHub's contributor count therefore links those
+> commits to `@guptajiengineer`; the authorship is credited correctly here.
 
 ### Full roster
 
@@ -424,10 +430,12 @@ Capacitor as **EI Admin** (`in.rbu.eiadmin`):
 - **2026-12-11** — System built end-to-end: schema/RLS, API, admin PWA, image
   pipeline; six-agent security audit + remediation; deployed to Vercel; Android
   APK built and tested on a real Android 9 phone (submit → approve → publish).
-- **2026-12-12** — PR #1 (Arpit Gupta): banyan scroll-timeline redesign of the
-  public site + admin sidebar redesign. PR #2: ivory editorial recompose —
-  generated ink-banyan artwork, self-hosted Newsreader/Geist, shared Vite
-  shell nav/footer, deferred Three.js leaves. Then: roots upgraded from a
+- **2026-12-12** — PR #1: banyan scroll-timeline redesign of the public site +
+  admin sidebar redesign. PR #2: ivory editorial recompose — generated
+  ink-banyan artwork, self-hosted Newsreader/Geist, shared Vite shell
+  nav/footer, deferred Three.js leaves. Both PRs were authored by Shounak Joshi
+  through Arpit Gupta's GitHub account (`@guptajiengineer`), using Codex
+  (GPT-6.3 Astra) access provided by Arpit. Then: roots upgraded from a
   fade-reveal to a scroll-driven draw-on "growing" animation.
 
 ## Roadmap
