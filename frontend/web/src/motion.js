@@ -63,6 +63,45 @@ function buildIndex() {
   updateIndex();
 }
 
+const clamp01 = (value) => Math.min(1, Math.max(0, value));
+
+// Roots "generate" rather than fade in: the stem draws downwards with scroll
+// progress and each branch/leaves sprouts when the growth front passes it.
+function drawStrand(strand, progress) {
+  if (!strand?._rootPaths) return;
+  strand.style.setProperty("--progress", progress.toFixed(4));
+  for (const path of strand._rootPaths) {
+    const start = Number(path.dataset.start);
+    const span = Number(path.dataset.span);
+    const local = clamp01((progress - start) / span);
+    try {
+      path._len ??= path.getTotalLength();
+    } catch {
+      /* hidden strand: retry on a later frame */
+    }
+    const len = path._len || 520;
+    path.style.strokeDasharray = len.toFixed(1);
+    path.style.strokeDashoffset = (len * (1 - local)).toFixed(1);
+  }
+  for (const leaf of strand._rootLeaves)
+    leaf.classList.toggle("sprouted", progress >= Number(leaf.dataset.sprout));
+  const tip = strand._rootTip;
+  const stemLocal = clamp01(progress / 0.92);
+  if (!tip || stemLocal <= 0.01 || stemLocal >= 0.99 || !strand.getClientRects().length) {
+    if (tip) tip.style.opacity = "0";
+    return;
+  }
+  try {
+    strand._stemLength ??= strand._rootStem._len ?? strand._rootStem.getTotalLength();
+    const point = strand._rootStem.getPointAtLength(strand._stemLength * stemLocal);
+    tip.style.left = (point.x / 1.12).toFixed(2) + "%";
+    tip.style.top = (point.y / 4).toFixed(2) + "%";
+    tip.style.opacity = "1";
+  } catch {
+    tip.style.opacity = "0";
+  }
+}
+
 function drawRoots() {
   request = 0;
   let nearest = Infinity,
@@ -80,10 +119,10 @@ function drawRoots() {
       }
     }
     if (top < innerHeight * 0.93) row.classList.add("unfurled");
-    if (reduced.matches) continue;
-    const progress = Math.min(1, Math.max(0, (innerHeight * 0.68 - top) / height));
-    const strand = row.querySelector(".strand");
-    strand.style.setProperty("--progress", progress.toFixed(4));
+    const progress = reduced.matches
+      ? 1
+      : Math.min(1, Math.max(0, (innerHeight * 0.68 - top) / height));
+    drawStrand(row.querySelector(".strand"), progress);
     row.classList.toggle("reached", progress > 0.48);
   }
   if (selected !== -1) mark(selected);
@@ -104,13 +143,41 @@ const observer = new IntersectionObserver(
   { rootMargin: "25% 0px" },
 );
 
+// Root artwork as drawable strokes (same shapes as art/root.svg, split so
+// every strand/branch can sprout at its own point in the 0..1 growth range).
+const ROOT_SVG =
+  '<svg class="root-svg" viewBox="0 0 112 400" preserveAspectRatio="none" aria-hidden="true" focusable="false">' +
+  '<path class="root-main" data-start="0" data-span="0.92" d="M54 -3C40 44 78 96 56 166S41 237 57 289 48 342 54 404"/>' +
+  '<path class="root-accent" data-start="0.02" data-span="0.92" d="M56 -2C37 55 78 125 58 163S57 249 55 277 66 359 56 402"/>' +
+  '<path class="root-companion" data-start="0.05" data-span="0.9" d="M60 -3C80 72 35 86 54 171S71 263 59 299 69 357 60 404"/>' +
+  '<path class="root-thin" data-start="0.1" data-span="0.88" d="M48 -2C53 51 35 116 52 176S45 281 46 328L48 402"/>' +
+  '<path class="root-branch" data-start="0.16" data-span="0.84" d="M65 -2Q65 60 60 78T66 178Q74 216 65 242T65 402"/>' +
+  '<path class="root-branch" data-start="0.09" data-span="0.22" d="M51 43Q35 97 33 146"/>' +
+  '<path class="root-branch" data-start="0.14" data-span="0.2" d="M60 61Q79 80 74 123"/>' +
+  '<path class="root-branch" data-start="0.42" data-span="0.25" d="M54 190Q24 149 20 122"/>' +
+  '<path class="root-branch" data-start="0.45" data-span="0.3" d="M58 193Q87 145 89 71"/>' +
+  '<path class="root-branch" data-start="0.44" data-span="0.18" d="M54 193Q89 226 93 245"/>' +
+  '<path class="root-branch" data-start="0.46" data-span="0.2" d="M60 199Q22 210 30 253"/>' +
+  '<path class="root-branch" data-start="0.6" data-span="0.22" d="M58 254Q79 282 76 329"/>' +
+  '<path class="root-branch" data-start="0.76" data-span="0.2" d="M65 314Q34 322 29 365"/>' +
+  '<path class="root-leaf" data-sprout="0.3" d="M79 149Q70 123 101 115Q99 140 79 149"/>' +
+  '<path class="root-leaf" data-sprout="0.35" d="M35 159Q30 133 8 132Q9 154 35 159"/>' +
+  '<path class="root-leaf" data-sprout="0.68" d="M72 300Q92 291 85 269Q69 278 72 300"/>' +
+  '<path class="root-leaf" data-sprout="0.8" d="M38 334Q14 331 19 305Q36 311 38 334"/>' +
+  "</svg>";
+
 function grow(box) {
   for (const row of box.querySelectorAll("article")) {
     if (row.querySelector(".strand")) continue;
     const root = document.createElement("div");
     root.className = "strand";
     root.ariaHidden = "true";
-    root.innerHTML = '<div class="roots"></div><div class="living"></div><span class="bud"></span>';
+    root.innerHTML = ROOT_SVG + '<span class="root-tip"></span><span class="bud"></span>';
+    root._rootPaths = [...root.querySelectorAll("path[data-start]")];
+    root._rootStem = root._rootPaths[0];
+    root._rootLeaves = [...root.querySelectorAll(".root-leaf")];
+    root._rootTip = root.querySelector(".root-tip");
+    drawStrand(root, reduced.matches ? 1 : 0);
     row.append(root);
     observer.observe(row);
   }
