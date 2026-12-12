@@ -258,7 +258,7 @@ roster with photos and flip cards lives on the [Team page](https://rbu-nagpur-en
 | Tanya Adaliya | Coordinator | 2nd Year · CSE |
 | Kamakshi Palekar | Coordinator | 2nd Year · CSE |
 | Tanishq Kale | Coordinator | 2nd Year · CSE |
-| Abhay Coordinator | Coordinator | 2nd Year |
+| Abhay | Coordinator | 2nd Year |
 | Parth Gawande | Coordinator | 2nd Year |
 | Bhushan Madankar | Coordinator | 2026 Batch · CYBER |
 </details>
