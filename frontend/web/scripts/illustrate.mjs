@@ -346,16 +346,16 @@ function students() {
   path("M82 -82Q95 -84 95 -58L86 -55Z");
   c.restore();
 }
-const art = page(1160, 850);
+const art = page(1160, 850, 4);
 c.translate(27, 10);
 c.scale(0.95, 0.97);
 landscape();
 tree();
 floor();
 students();
-print(art, "banyan", 1840, 83);
-print(art, "banyan-mid", 1270, 83);
-print(art, "banyan-small", 844, 82);
+print(art, "banyan", 3680, 85);
+print(art, "banyan-mid", 2540, 85);
+print(art, "banyan-small", 1688, 85);
 copyFileSync("public/art/banyan-small.webp", "../admin/public/banyan.webp");
 const head = page(1200, 200, 4);
 wood([0, 7, 400, -32, 760, 69, 1200, 2], 23, 7);
