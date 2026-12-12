@@ -1,0 +1,15 @@
+<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+<path transform="rotate(-78 32 33)" d="M32 4V14" stroke="#df5b24" stroke-width="3.5"/>
+<path transform="rotate(-65 32 33)" d="M32 4V14" stroke="#df5b24" stroke-width="3.5"/>
+<path transform="rotate(-52 32 33)" d="M32 4V14" stroke="#df5b24" stroke-width="3.5"/>
+<path transform="rotate(-39 32 33)" d="M32 4V14" stroke="#df5b24" stroke-width="3.5"/>
+<path transform="rotate(-26 32 33)" d="M32 4V14" stroke="#df5b24" stroke-width="3.5"/>
+<path transform="rotate(-13 32 33)" d="M32 4V14" stroke="#df5b24" stroke-width="3.5"/>
+<path transform="rotate(0 32 33)" d="M32 4V14" stroke="#df5b24" stroke-width="3.5"/>
+<path transform="rotate(13 32 33)" d="M32 4V14" stroke="#df5b24" stroke-width="3.5"/>
+<path transform="rotate(26 32 33)" d="M32 4V14" stroke="#df5b24" stroke-width="3.5"/>
+<path transform="rotate(39 32 33)" d="M32 4V14" stroke="#df5b24" stroke-width="3.5"/>
+<path transform="rotate(52 32 33)" d="M32 4V14" stroke="#df5b24" stroke-width="3.5"/>
+<path transform="rotate(65 32 33)" d="M32 4V14" stroke="#df5b24" stroke-width="3.5"/>
+<path transform="rotate(78 32 33)" d="M32 4V14" stroke="#df5b24" stroke-width="3.5"/>
+<path d="M16 33a16 16 0 0 1 32 0q-8 0-16 6-8-6-16-6" fill="#df5b24"/><path d="M2 36q16-1 28 8v8Q18 44 2 44zm60 0Q46 35 34 44v8q12-8 28-8zM2 48q16 0 28 9v5Q18 54 2 54zm60 0Q46 48 34 57v5q12-8 28-8z" fill="#103f35"/></svg>

@@ -20,6 +20,7 @@ interface Profile {
 let session: Session | null = null;
 let profile: Profile | null = null;
 let tab: "submit" | "mine" | "notifications" | "account" | "approvals" | "users" | "audit" = "submit";
+let submissionType = "event";
 let notifTimer: number | undefined;
 let inviteFlow = false;
 let flash: { kind: "ok" | "err"; text: string } | null = null;
@@ -121,11 +122,11 @@ function renderTop() {
 
 function renderLogin() {
   renderTop();
-  viewEl().innerHTML = `
+  app.innerHTML = `
     <div class="login">
-      <h1>Admin sign in</h1>
+      <h1>Welcome back</h1>
       ${flashHtml()}
-      <p class="muted">Sign in with the account the owner created for you.</p>
+      <p class="muted">Sign in to manage your chapter’s events, team and submissions.</p>
       <form id="login-form">
         <div class="field"><label for="li-email">Email address</label>
           <input id="li-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" required></div>
@@ -331,7 +332,7 @@ function wireImage(
 
 function renderSubmit() {
   const staff = profile && profile.role !== "user";
-  let html = `<h1>Send something new</h1>${flashHtml()}`;
+  let html = `<h1>New submission</h1>${flashHtml()}`;
   if (!staff) {
     html += `<div class="card"><p>Your account does not have admin access yet.</p>
       <p class="muted">Ask the owner to grant you the admin role. Once granted, you can submit events,
@@ -340,6 +341,11 @@ function renderSubmit() {
     return;
   }
   html += `
+  <div class="types" role="group" aria-label="Submission type">
+    <button type="button" data-type="event" aria-controls="form-event">Event</button>
+    <button type="button" data-type="team" aria-controls="form-team">Team profile</button>
+    <button type="button" data-type="junior" aria-controls="form-junior">Candidate</button>
+  </div>
   <form class="card" id="form-event">
     <h3>New event</h3>
     <div class="field"><label for="ev-title">Event title *</label><input id="ev-title" name="title" required></div>
@@ -352,7 +358,7 @@ function renderSubmit() {
     <div class="field"><label for="ev-image">Image URL</label><input id="ev-image" name="image_url" type="url" placeholder="Filled after upload (our storage only)">
       <input type="hidden" name="image_thumb_url" id="ev-thumb"></div>
     <div class="field"><label for="ev-desc">Description</label><textarea id="ev-desc" name="description"></textarea></div>
-    <button class="btn" type="submit">Create &amp; submit for approval</button>
+    <button class="btn" type="submit">Submit for approval</button>
   </form>
 
   <form class="card" id="form-team">
@@ -368,7 +374,7 @@ function renderSubmit() {
     <div class="field"><label for="tm-photo">Photo URL</label><input id="tm-photo" name="photo_url" type="url" placeholder="Filled after upload (our storage only)">
       <input type="hidden" name="photo_thumb_url" id="tm-thumb"></div>
     <div class="field"><label for="tm-email">Email</label><input id="tm-email" name="email" type="email" inputmode="email" autocapitalize="none" spellcheck="false"></div>
-    <button class="btn" type="submit">Create &amp; submit for approval</button>
+    <button class="btn" type="submit">Submit for approval</button>
   </form>
 
   <form class="card" id="form-junior">
@@ -384,6 +390,21 @@ function renderSubmit() {
     <button class="btn" type="submit">Register candidate</button>
   </form>`;
   viewEl().innerHTML = html;
+
+  // Keep form nodes mounted so switching types preserves unfinished work.
+  const types = viewEl().querySelectorAll<HTMLButtonElement>("[data-type]");
+  function selectType(type: string) {
+    submissionType = type;
+    types.forEach((button) => {
+      const active = button.dataset.type === type;
+      button.setAttribute("aria-pressed", String(active));
+      document.getElementById(button.getAttribute("aria-controls")!)!.hidden = !active;
+    });
+  }
+  types.forEach((button) => {
+    button.addEventListener("click", () => selectType(button.dataset.type!));
+  });
+  selectType(submissionType);
 
   const bind = (id: string, fn: (fd: FormData) => Promise<void>) => {
     document.getElementById(id)?.addEventListener("submit", async (e) => {
@@ -541,8 +562,8 @@ async function renderApprovals() {
         <span class="muted">${esc(a.subject_type)} · submitted by ${esc(a.submitter?.email || "unknown")}</span>
         ${a.subject_image_url ? `<img src="${esc(a.subject_image_thumb_url || a.subject_image_url)}" alt="" style="display:block;width:100%;height:140px;object-fit:cover;border-radius:6px;margin:10px 0">` : ""}
         ${a.subject_description ? `<p class="muted">${esc(a.subject_description)}</p>` : ""}
-        <div class="field" style="margin-top:12px"><label>Comment (optional)</label>
-          <input name="comment" placeholder="Note for the submitter"></div>
+        <div class="field" style="margin-top:12px"><label for="comment-${esc(a.id)}">Comment (optional)</label>
+          <input id="comment-${esc(a.id)}" name="comment" placeholder="Note for the submitter"></div>
         <div class="btnrow">
           <button class="btn btn--sm" data-decide="approved" type="button">Approve &amp; publish</button>
           <button class="btn btn--ghost btn--sm" data-decide="rejected" type="button">Reject</button>
@@ -646,8 +667,8 @@ async function renderUsers() {
     });
     const out = document.getElementById("invite-result");
     if (res.status === 201 && res.body.acceptUrl && out) {
-      out.innerHTML = `<div class="field" style="margin-top:16px"><label>Invite link — copy and share it</label>
-        <input readonly value="${esc(res.body.acceptUrl)}"></div>
+      out.innerHTML = `<div class="field" style="margin-top:16px"><label for="invite-link">Invite link — copy and share it</label>
+        <input id="invite-link" readonly value="${esc(res.body.acceptUrl)}"></div>
         <p class="muted">This link is shown once. It expires on ${esc(res.body.data ? new Date(res.body.data.expires_at).toLocaleDateString("en-IN") : "")}.</p>`;
       out.querySelector("input")?.addEventListener("click", (ev) => (ev.target as HTMLInputElement).select());
     } else if (out) {
@@ -697,27 +718,39 @@ async function renderMain() {
     renderTop();
   }
   const isOwner = profile.role === "owner";
-  const tabs: Array<{ id: typeof tab; label: string }> = [
-    { id: "submit", label: "Submit new" },
-    { id: "mine", label: "My submissions" },
-    { id: "notifications", label: "Notifications" },
-    { id: "account", label: "Account" },
+  const tabs: Array<{ id: typeof tab; label: string; icon: string }> = [
+    { id: "submit", label: "Submit new", icon: "square-pen" },
+    { id: "mine", label: "My submissions", icon: "files" },
+    { id: "notifications", label: "Notifications", icon: "bell" },
+    { id: "account", label: "Account", icon: "circle-user-round" },
     ...(isOwner ? [
-      { id: "approvals" as const, label: "Approvals" },
-      { id: "users" as const, label: "Accounts" },
-      { id: "audit" as const, label: "Audit log" },
+      { id: "approvals" as const, label: "Approvals", icon: "clipboard-check" },
+      { id: "users" as const, label: "Accounts", icon: "users-round" },
+      { id: "audit" as const, label: "Audit log", icon: "history" },
     ] : []),
   ];
   if (!tabs.some((t) => t.id === tab)) tab = "submit";
 
-  const shell = `<div class="tabs" role="tablist">
-    ${tabs.map((t) => `<button class="tab" role="tab" data-tab="${t.id}" aria-selected="${tab === t.id}" type="button">${t.label}</button>`).join("")}
-    </div><div id="tab-body"></div>`;
+  const shell = `<nav class="tabs" aria-label="Admin">
+    ${tabs.map((t) => `<button class="tab" data-tab="${t.id}" ${tab === t.id ? 'aria-current="page"' : ""} type="button">
+      <svg aria-hidden="true" width="20" height="20"><use href="/icons.svg#${t.icon}"></use></svg>
+      ${t.label}</button>`).join("")}
+    </nav><div id="tab-body"></div>`;
 
   app.innerHTML = shell;
-  await renderTab();
+  const nav = app.querySelector<HTMLElement>(".tabs")!;
+  const selected = nav.querySelector<HTMLButtonElement>("[aria-current]");
+  if (selected) nav.scrollLeft = selected.offsetLeft - 16;
+  try {
+    await renderTab();
+  } catch {
+    viewEl().innerHTML = `<h1>Couldn’t load this page</h1><p>Check your connection and try again.</p>
+      <button class="btn" id="retry" type="button">Try again</button>`;
+    document.getElementById("retry")?.addEventListener("click", () => void renderMain());
+  }
   app.querySelectorAll("[data-tab]").forEach((el) => {
     el.addEventListener("click", () => {
+      if (tab === el.getAttribute("data-tab")) return;
       tab = el.getAttribute("data-tab") as typeof tab;
       flash = null;
       void renderMain();

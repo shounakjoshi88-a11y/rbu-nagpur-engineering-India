@@ -1,131 +1,203 @@
 <!doctype html>
-<html lang="en" class="no-js">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Contact — Engineering India RBU</title>
-<meta name="description" content="Reach the Engineering India RBU team in Nagpur.">
-<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
-<meta name="color-scheme" content="light">
-<meta name="format-detection" content="telephone=no">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%2316140f'/%3E%3Ctext x='32' y='44' font-family='Georgia,serif' font-size='30' fill='%23efe3c2' text-anchor='middle'%3EEI%3C/text%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,400&family=Archivo:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="/theme-tree.css">
-<link rel="stylesheet" href="/subpages.css">
-</head>
-<body>
-<script src="/js/no-js-toggle.js"></script>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Contact — Engineering India RBU</title>
+    <meta name="description" content="Reach the Engineering India RBU team in Nagpur." />
 
-<a class="skip" href="#main">Skip to main content</a>
-
-<header class="nav">
-  <div class="wrap nav__row">
-    <a class="brand" href="index.html" aria-label="Engineering India RBU, home">
-      <img class="brand__logo" src="/media/ei-logo.png" alt="Engineering India RBU logo" width="1736" height="848">
-    </a>
-    <nav class="nav__links" aria-label="Primary">
-      <a href="index.html">Home</a>
-      <a href="about.html">About</a>
-      <a href="events.html">Events</a>
-      <a href="team.html">Team</a>
-      <a href="contact.html" aria-current="page">Contact</a>
-      <a href="join.html">Join Us</a>
-    </nav>
-    <details class="nav__menu">
-      <summary>Menu</summary>
-      <nav aria-label="Mobile">
-        <a href="index.html">Home</a>
-        <a href="about.html">About</a>
-        <a href="events.html">Events</a>
-        <a href="team.html">Team</a>
-        <a href="contact.html" aria-current="page">Contact</a>
-        <a href="join.html">Join Us</a>
-      </nav>
-    </details>
-  </div>
-</header>
-<div class="tricolour" aria-hidden="true"><span></span><span></span><span></span></div>
-
-<main id="main">
-  <section class="page-hero">
-    <div class="wrap">
-      <p class="label" data-reveal>Contact</p>
-      <h1 data-reveal>Get in touch with the team.</h1>
-      <p class="lede" data-reveal>Write to us, find us on campus, or follow the work we do across Nagpur.</p>
-    </div>
-  </section>
-
-  <section class="page-sec">
-    <div class="wrap">
-      <p class="label" data-reveal>Get in touch</p>
-      <h2 data-reveal>Every conversation starts somewhere.</h2>
-      <div class="contact-grid">
-        <ul class="contact-list" data-reveal>
-          <li><span>Email</span><a href="mailto:engineeringindia@rbu.ac.in">engineeringindia@rbu.ac.in</a></li>
-          <li><span>Find us</span>Engineering India, Ramdeobaba University, Ramdeo Tekdi, Katol Road, Nagpur, Maharashtra 440 013, India</li>
-          <li><span>Campus</span><a href="https://rbunagpur.in/contact" target="_blank" rel="noopener">Ramdeobaba University contact page</a> · <a href="tel:+917126580011">+91 712 2580011</a></li>
-          <li><span>Follow</span><a href="https://www.instagram.com/engineeringindia_rbu/" target="_blank" rel="noopener">Instagram</a> · <a href="https://www.linkedin.com/company/engineeringindia-2047/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://www.youtube.com/@EngineeringIndia_RBU" target="_blank" rel="noopener">YouTube</a></li>
-        </ul>
-        <div class="contact-form">
-        <form id="contact-form" data-reveal>
-          <div class="field"><label for="c-name">Your name</label><input id="c-name" name="name" type="text" autocomplete="name" autocapitalize="words" required></div>
-          <div class="field"><label for="c-email">Email address</label><input id="c-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" required></div>
-          <div class="field"><label for="c-message">Message</label><textarea id="c-message" name="message" required></textarea></div>
-          <button class="btn" type="submit">Open email app</button>
-          <p class="note" id="contact-note" role="status">This opens your email app with the message filled in. Nothing is sent from this page.</p>
+    <meta name="theme-color" content="#fcf9f0" />
+    <meta name="color-scheme" content="light" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="icon" href="/mark.svg" />
+    <link rel="preload" as="font" href="/fonts/display.woff2" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/site.css" />
+    <script defer src="/js/site.js"></script>
+    <script defer src="/js/contact.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="top">
+      <div class="wrap bar">
+        <a class="brand" href="index.html">
+          <img src="/mark.svg" alt="" width="52" height="52" />
+          <span>
+            Engineering India
+            <small>RBU Nagpur</small>
+          </span>
+        </a>
+        <nav class="desktop" aria-label="Primary">
+          <a href="index.html">Home</a>
+          <a href="about.html">About</a>
+          <a href="events.html">Events</a>
+          <a href="team.html">Team</a>
+          <a href="contact.html" aria-current="page">Contact</a>
+        </nav>
+        <a class="btn nav-join" href="join.html">
+          Join us
+          <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
+        </a>
+        <details class="menu">
+          <summary aria-label="Navigation menu">
+            <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#menu"></use></svg
+            ><svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#x"></use></svg>
+          </summary>
+          <nav aria-label="Mobile">
+            <a href="index.html">Home</a>
+            <a href="about.html">About</a>
+            <a href="events.html">Events</a>
+            <a href="team.html">Team</a>
+            <a href="contact.html" aria-current="page">Contact</a>
+            <a href="join.html">Join us</a>
+          </nav>
+        </details>
+      </div>
+    </header>
+    <main id="main">
+      <section class="wrap section contact">
+        <div>
+          <p class="label">Contact</p>
+          <h1>
+            Get in
+            <em>touch.</em>
+          </h1>
+          <p class="lead">Ask about joining, suggest a workshop or plan a visit with the RBU team.</p>
+          <div class="channels">
+            <div>
+              <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#mail"></use></svg>
+              <div>
+                <h2>Email the chapter</h2>
+                <a href="mailto:engineeringindia@rbu.ac.in">engineeringindia@rbu.ac.in</a>
+              </div>
+            </div>
+            <div>
+              <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#map-pin"></use></svg>
+              <div>
+                <h2>Find us on campus</h2>
+                <a href="https://www.google.com/maps/search/?api=1&amp;query=Ramdeobaba+University+Nagpur">
+                  Ramdeobaba University, Ramdeo Tekdi,
+                  <br />
+                  Katol Road, Nagpur, Maharashtra 440013
+                </a>
+              </div>
+            </div>
+            <div>
+              <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#phone"></use></svg>
+              <div>
+                <h2>University reception</h2>
+                <a href="tel:+917126580011">+91 712 2580011</a>
+                <a class="social" href="https://rbunagpur.in/contact">
+                  RBU contact page
+                  <svg aria-hidden="true" class="icon">
+                    <use href="/assets/icons.svg#arrow-up-right"></use>
+                  </svg>
+                </a>
+              </div>
+            </div>
+          </div>
+          <div class="socials">
+            <a class="social" href="https://www.instagram.com/engineeringindia_rbu/">
+              Instagram
+              <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
+            </a>
+            <a class="social" href="https://www.linkedin.com/company/engineeringindia-2047/">
+              LinkedIn
+              <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
+            </a>
+            <a class="social" href="https://www.youtube.com/@EngineeringIndia_RBU">
+              YouTube
+              <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
+            </a>
+          </div>
+        </div>
+        <form id="contact-form">
+          <h2>Write to us</h2>
+          <div class="field">
+            <label for="c-name">Your name</label>
+            <input id="c-name" name="name" type="text" autocomplete="name" autocapitalize="words" required />
+          </div>
+          <div class="field">
+            <label for="c-email">Email address</label>
+            <input
+              id="c-email"
+              name="email"
+              type="email"
+              inputmode="email"
+              autocomplete="email"
+              autocapitalize="none"
+              spellcheck="false"
+              required
+            />
+          </div>
+          <div class="field">
+            <label for="c-message">Message</label>
+            <textarea id="c-message" name="message" required></textarea>
+          </div>
+          <button class="btn" type="submit">
+            Open email app
+            <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
+          </button>
+          <p class="note" id="contact-note" role="status">Review and send your message in your email app.</p>
         </form>
-        <p class="source-note" data-reveal>Campus address and phone from the <a href="https://rbunagpur.in/contact" target="_blank" rel="noopener">official RBU contact page</a>.</p>
+      </section>
+    </main>
+    <footer class="foot">
+      <div class="wrap">
+        <div class="foot-grid">
+          <div>
+            <img
+              src="/media/ei-logo-small.webp"
+              alt="Engineering India, a Vidarbha Vaibhav initiative"
+              width="164"
+              height="80"
+              loading="lazy"
+            />
+            <p>
+              Ramdeobaba University
+              <br />
+              Nagpur, Maharashtra
+            </p>
+          </div>
+          <div>
+            <h2>Explore</h2>
+            <nav aria-label="Footer">
+              <a href="index.html">Home</a>
+              <a href="about.html">About</a>
+              <a href="events.html">Events</a>
+              <a href="team.html">Team</a>
+              <a href="contact.html">Contact</a>
+              <a href="join.html">Join us</a>
+            </nav>
+          </div>
+          <div>
+            <h2>Connect</h2>
+            <a class="social" href="https://www.instagram.com/engineeringindia_rbu/">
+              Instagram
+              <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
+            </a>
+            <a class="social" href="https://www.linkedin.com/company/engineeringindia-2047/">
+              LinkedIn
+              <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
+            </a>
+            <a class="social" href="https://www.youtube.com/@EngineeringIndia_RBU">
+              YouTube
+              <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
+            </a>
+          </div>
+          <div>
+            <h2>Get in touch</h2>
+            <a href="mailto:engineeringindia@rbu.ac.in">engineeringindia@rbu.ac.in</a>
+            <a class="social" href="contact.html">
+              Campus details
+              <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-right"></use></svg>
+            </a>
+          </div>
+        </div>
+        <div class="base">
+          <span>© 2026 Engineering India RBU</span>
+          <a href="#main">Back to top ↑</a>
         </div>
       </div>
-    </div>
-  </section>
-</main>
-
-<footer class="foot">
-  <div class="wrap">
-    <div class="foot__grid">
-      <div>
-        <p class="foot__mark">Engineering India</p>
-        <p>A student-driven community creating meaningful experiences through ideas, collaboration, and action.</p>
-      </div>
-      <div>
-        <h3>Quick Links</h3>
-        <ul>
-          <li><a href="index.html">Home</a></li>
-          <li><a href="about.html">About</a></li>
-          <li><a href="events.html">Our Events</a></li>
-          <li><a href="team.html">Our Team</a></li>
-          <li><a href="contact.html">Contact</a></li>
-        </ul>
-      </div>
-      <div>
-        <h3>Explore</h3>
-        <ul>
-          <li><a href="events.html">Events &amp; Experiences</a></li>
-          <li><a href="team.html">Coordinators</a></li>
-          <li><a href="about.html">Vidarbha Vaibhav</a></li>
-          <li><a href="join.html">Join Us</a></li>
-        </ul>
-      </div>
-      <div>
-        <h3>Connect</h3>
-        <ul>
-          <li><a href="mailto:engineeringindia@rbu.ac.in">engineeringindia@rbu.ac.in</a></li>
-          <li><span>Engineering India, RBU, Nagpur, Maharashtra, India</span></li>
-          <li class="foot__social">
-            <a href="https://www.instagram.com/engineeringindia_rbu/" target="_blank" rel="noopener">Instagram</a>
-            <a href="https://www.linkedin.com/company/engineeringindia-2047/" target="_blank" rel="noopener">LinkedIn</a>
-            <a href="https://www.youtube.com/@EngineeringIndia_RBU" target="_blank" rel="noopener">YouTube</a>
-          </li>
-        </ul>
-      </div>
-    </div>
-    <p class="foot__base">&copy; 2026 Engineering India RBU. All rights reserved.</p>
-  </div>
-</footer>
-
-<script src="/js/contact.js" defer></script>
-</body>
+    </footer>
+  </body>
 </html>
