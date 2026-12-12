@@ -1,12 +1,54 @@
-# Engineering India — RBU Nagpur
+<p align="center">
+  <img src="frontend/web/public/media/chapter.webp" alt="Engineering India" height="72" />
+  &nbsp;&nbsp;&nbsp;
+  <img src="frontend/web/public/media/university.webp" alt="Ramdeobaba University, Nagpur" height="64" />
+</p>
 
-Monorepo for the **Engineering India RBU Nagpur chapter**: a public website, a
-mobile-first admin app (also shipped as an Android app), and the secure API +
-database that connect them.
+<h1 align="center">Engineering India — RBU Nagpur</h1>
+
+<p align="center">
+  <strong>Think nationally. Act locally.</strong><br/>
+  The official website, admin system and Android app of the Engineering India chapter at<br/>
+  Ramdeobaba University (RBU), Nagpur — students taking engineering beyond campus into<br/>
+  Nagpur's schools and neighbourhoods.
+</p>
+
+<p align="center">
+  <a href="https://rbu-nagpur-engineering-india.vercel.app"><img src="https://img.shields.io/badge/Website-Live-2ea44f?style=for-the-badge" alt="Website live" /></a>
+  <a href="https://rbu-nagpur-admin.vercel.app"><img src="https://img.shields.io/badge/Admin_App-Live-2563eb?style=for-the-badge" alt="Admin app live" /></a>
+  <a href="https://rbu-nagpur-api.vercel.app/health"><img src="https://img.shields.io/badge/API-Healthy-brightgreen?style=for-the-badge" alt="API health" /></a>
+  <img src="https://img.shields.io/badge/Cost-%240/month%20free%20tier-f59e0b?style=for-the-badge" alt="Runs on free tiers" />
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/github/contributors/shounakjoshi88-a11y/rbu-nagpur-engineering-India?style=flat-square" alt="Contributors" />
+  <img src="https://img.shields.io/github/last-commit/shounakjoshi88-a11y/rbu-nagpur-engineering-India?style=flat-square" alt="Last commit" />
+  <img src="https://img.shields.io/github/repo-size/shounakjoshi88-a11y/rbu-nagpur-engineering-India?style=flat-square" alt="Repo size" />
+  <img src="https://img.shields.io/github/languages/top/shounakjoshi88-a11y/rbu-nagpur-engineering-India?style=flat-square" alt="Top language" />
+</p>
+
+---
+
+## Contents
+
+- [Live deployments](#live-deployments)
+- [System architecture](#system-architecture)
+- [How publishing works](#how-publishing-works)
+- [Tech stack & languages](#tech-stack--languages)
+- [Team](#team)
+- [Repository layout](#repository-layout)
+- [Security posture](#security-posture)
+- [Image pipeline](#image-pipeline)
+- [Local development](#local-development)
+- [Database](#database)
+- [Android app](#android-app)
+- [Deployment notes](#deployment-notes)
+- [History](#history)
+- [Roadmap](#roadmap)
 
 Visitors browse a fast static site with **no login**. Chapter admins submit content
 from the separate admin app; the Owner approves it; approved content appears on the
-website. Everything runs on free tiers (Vercel + Supabase).
+website instantly. Everything runs on free tiers (Vercel + Supabase).
 
 ## Live deployments
 
@@ -17,33 +59,23 @@ website. Everything runs on free tiers (Vercel + Supabase).
 | API | https://rbu-nagpur-api.vercel.app (`/health` → `{"ok":true,...}`) | `rbu-nagpur-api` | `backend` |
 | Database / Auth / Storage | Supabase project `oyqaczokmcryycxbwjia` (`ap-south-1`) | — | `supabase/migrations/` |
 
-> **Known deploy quirk:** Vercel's GitHub auto-builds currently fail with
-> `ENOENT: "vite build" exited with 127` because the projects' Root Directory
-> settings don't match the monorepo layout. Until those are set to
-> `frontend/web`, `frontend/admin`, `backend` in the Vercel dashboards, deploy
-> manually from each subfolder:
->
-> ```powershell
-> cd frontend/web   # or frontend/admin, backend
-> npx --yes vercel --prod --yes
-> ```
+## System architecture
 
-## Architecture
-
-~~~text
-Visitor ──► Public website (Vite static build on Vercel CDN)
-              │  reads *published* rows directly from Supabase (RLS: published-only)
-              │  falls back to built-in static content when the DB is empty / JS is off
-              ▼
-Admin / Owner ──► Admin PWA or EI Admin Android app
-              │  Supabase Auth login → JWT sent to the API
-              ▼
-              Fastify API (backend/, serverless on Vercel)
-              │  forwards the user's JWT to PostgREST — no service-role key anywhere
-              │  RBAC (Owner/Admin/User) enforced in API + RLS + DB triggers
-              ▼
-              Supabase: Postgres · Auth · Storage bucket `content-images`
-~~~
+```mermaid
+flowchart LR
+    V["Visitors<br/>(no login)"] --> W["Public website<br/>Vite static build<br/>Vercel CDN"]
+    W -->|"published rows only (RLS)"| DB[("Supabase Postgres")]
+    W -->|"photos"| ST[("Storage<br/>content-images")]
+    subgraph ADM["Admin side"]
+        PWA["Admin PWA<br/>(mobile-first)"]
+        APK["EI Admin<br/>Android app"]
+    end
+    PWA --> API["Fastify API<br/>Vercel serverless<br/>JWT forward + RBAC"]
+    APK --> API
+    API --> DB
+    API --> ST
+    AUTH["Supabase Auth<br/>email + password"] -.->|"JWT"| API
+```
 
 Key properties:
 
@@ -55,14 +87,181 @@ Key properties:
   lists on every query, public API responses cached (`max-age=60,
   stale-while-revalidate=300`), images compressed client-side before upload.
 
-## Stack
+### Publishing workflow
 
-| Layer | Tech |
+```mermaid
+flowchart TD
+    A["Admin creates draft<br/>event / post / team profile / junior"] --> B["Submit for approval"]
+    B --> C[("Row + approval<br/>status = pending")]
+    C --> D{"Owner reviews<br/>in Approvals tab"}
+    D -->|"Approve"| E["status = published<br/>(atomic compare-and-swap)"]
+    D -->|"Reject"| F["Back to My Submissions<br/>edit + resubmit"]
+    E --> G["Live on website instantly"]
+    A -. "junior approved" .-> H["Draft team profile<br/>auto-created"]
+    E -.-> N["Notifications + audit log<br/>at every step"]
+    F -.-> N
+```
+
+### Data model
+
+```mermaid
+erDiagram
+    PROFILES ||--o{ EVENTS : creates
+    PROFILES ||--o{ POSTS : creates
+    PROFILES ||--o{ TEAM_MEMBERS : creates
+    PROFILES ||--o{ JUNIORS : registers
+    PROFILES ||--o{ APPROVALS : submits
+    PROFILES ||--o{ NOTIFICATIONS : receives
+    PROFILES ||--o| INVITES : "accepted via"
+    PROFILES ||--o{ AUDIT_LOGS : "actor in"
+    APPROVALS }o--|| EVENTS : "subject (event)"
+    APPROVALS }o--|| TEAM_MEMBERS : "subject (member)"
+    APPROVALS }o--|| JUNIORS : "subject (junior)"
+```
+
+### Roles & invites
+
+- **Owner** — approves content, manages accounts/roles/invites, sees the audit log.
+- **Admin** — creates and submits content, manages juniors.
+- **User** — minimal authenticated role (enforced in API, RLS and DB triggers alike).
+
+The Owner creates accounts via **invite links** (256-bit token, stored SHA-256
+hashed, bound to one email, single-use; owner invites expire in 2 days, admin
+invites in 7 days). The invitee signs up in the app and accepts — no service-role
+key or manual dashboard user creation needed.
+
+## Tech stack & languages
+
+### Languages
+
+<p>
+  <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/typescript/typescript-original.svg" width="40" height="40" alt="TypeScript" title="TypeScript — admin app, backend, tooling" />
+  <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/javascript/javascript-original.svg" width="40" height="40" alt="JavaScript" title="JavaScript — public site behaviour and motion" />
+  <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/html5/html5-original.svg" width="40" height="40" alt="HTML5" title="HTML5 — public site pages" />
+  <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/css3/css3-original.svg" width="40" height="40" alt="CSS3" title="CSS3 — site and admin styling" />
+  <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/postgresql/postgresql-original.svg" width="40" height="40" alt="SQL (PostgreSQL)" title="SQL — schema, RLS policies and triggers" />
+  <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/java/java-original.svg" width="40" height="40" alt="Java" title="Java — generated Android shell (Capacitor)" />
+</p>
+
+| Language | Used for |
 |---|---|
-| Public site | Vite static pages (HTML/CSS/JS), Three.js leaves (lazy, visibility-gated), self-hosted Newsreader / Geist / Noto Serif Devanagari subsets |
-| Admin app | Vite + TypeScript PWA, Capacitor 9 Android wrapper (`in.rbu.eiadmin`, "EI Admin", minSdk 26 / Android 8+) |
-| Backend | Fastify 5 + TypeScript, `@supabase/supabase-js`, Helmet, CORS, rate-limit (`backend/api/index.ts` is the Vercel serverless entry) |
-| Database | Supabase Postgres + Auth + Storage; schema in `supabase/migrations/` (Prisma schema under `backend/prisma/` is reference-only — runtime uses PostgREST) |
+| **TypeScript** | Admin app (`frontend/admin/src`), Fastify backend (`backend/src`), Vite config and the shared site shell generator |
+| **JavaScript** | Public site interactivity: timeline motion with growing roots (`src/motion.js`), dynamic Supabase feeds, mobile navigation, Three.js leaf effect (`src/wind.js`) |
+| **HTML5** | The six public pages (Home, About, Events, Team, Contact, Join) plus the `/butterfly/` experiment |
+| **CSS3** | Editorial design system (`site.css`, `story.css`), admin app styles, generated-art presentation |
+| **SQL** | Postgres schema, Row Level Security policies, status-guard triggers, storage policies (`supabase/migrations/`) |
+| **Java** | Generated Capacitor Android shell under `frontend/admin/android/` (app logic itself is web TypeScript) |
+
+### Stack
+
+| Layer | Technology | Role in this repo |
+|---|---|---|
+| <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/vite/vite-original.svg" width="28" height="28" alt="Vite" /> | **Vite 8** | Builds the public site and the admin PWA; renders the shared header/footer shell into every page at build time |
+| <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/threejs/threejs-original.svg" width="28" height="28" alt="Three.js" /> | **Three.js** | Deferred falling-leaves effect in the hero and the `/butterfly/` studio — loads only when visible, stops when paused/offscreen/hidden |
+| <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/fastify/fastify-original.svg" width="28" height="28" alt="Fastify" /> | **Fastify 5 + TypeScript** | API: JWT auth forwarding, RBAC guards, approval queue, invites, notifications, audit log |
+| <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/supabase/supabase-original.svg" width="28" height="28" alt="Supabase" /> | **Supabase** | Postgres database, Auth, and Storage — accessed via `@supabase/supabase-js`, never with a service-role key |
+| <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/postgresql/postgresql-original.svg" width="28" height="28" alt="PostgreSQL" /> | **PostgreSQL** | Content, approvals, juniors, invites, notifications, audit logs — protected by RLS + triggers |
+| <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/capacitor/capacitor-original.svg" width="28" height="28" alt="Capacitor" /> | **Capacitor 9** | Wraps the admin PWA as the **EI Admin** Android app (`in.rbu.eiadmin`, minSdk 26) with a native gallery picker |
+| <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/android/android-original.svg" width="28" height="28" alt="Android" /> | **Android** | Runs on Android 8.0+ (tested end-to-end on Android 9 / API 28, older WebViews included) |
+| <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/nodejs/nodejs-original.svg" width="28" height="28" alt="Node.js" /> | **Node.js** | Backend runtime locally (`tsx watch src/server.ts`) and artwork generation (`npm run art`) |
+| <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/vercel/vercel-original.svg" width="28" height="28" alt="Vercel" /> | **Vercel** | Hosting for all three apps (CDN static site, PWA, serverless API) on free tiers |
+| <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/github/github-original.svg" width="28" height="28" alt="GitHub" /> | **GitHub** | Repository, PR-based collaboration, Pages history |
+| <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/npm/npm-original.svg" width="28" height="28" alt="npm" /> | **npm** | Package management; each app installs/builds independently |
+| <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/prisma/prisma-original.svg" width="28" height="28" alt="Prisma" /> | **Prisma** | Schema reference under `backend/prisma/` (runtime uses PostgREST via supabase-js) |
+
+## Team
+
+Engineering India is a national student network (founded 2010; eight colleges,
+350+ coordinators) — this is the **RBU Nagpur chapter** team. The public-facing
+roster with photos and flip cards lives on the [Team page](https://rbu-nagpur-engineering-india.vercel.app/team.html).
+
+### Faculty Coordinator
+
+| | | |
+|---|---|---|
+| <img src="frontend/web/public/media/team/butoliya-sir.webp" width="88" alt="Dr. Suraj Butoliya" /> | **Dr. Suraj Butoliya** | Faculty Coordinator — shown separately from the student roster on the website |
+
+### Core committee
+
+| Photo | Name | Role |
+|---|---|---|
+| <img src="frontend/web/public/media/team/saidhiraj.webp" width="72" alt="Saidhiraj Kadwajiwar" /> | **Saidhiraj Kadwajiwar** | President |
+| <img src="frontend/web/public/media/team/vaishnavi-bobade.webp" width="72" alt="Vaishnavi Bobade" /> | **Vaishnavi Bobade** | Vice President |
+| <img src="frontend/web/public/media/team/riddhi-somani.webp" width="72" alt="Riddhi Somani" /> | **Riddhi Somani** | General Secretary |
+| <img src="frontend/web/public/media/team/rasika-itankar.webp" width="72" alt="Rasika Itankar" /> | **Rasika Itankar** | Secretary |
+| <img src="frontend/web/public/media/team/krish-agrawal.webp" width="72" alt="Krish Agrawal" /> | **Krish Agrawal** | Joint Secretary |
+| <img src="frontend/web/public/media/team/pranil-bankar.webp" width="72" alt="Pranil Bankar" /> | **Pranil Bankar** | Coordinator |
+
+### This repository
+
+| | | |
+|---|---|---|
+| <img src="frontend/web/public/media/team/shounak-joshi.webp" width="72" alt="Shounak Joshi" /> | **Shounak Joshi** ([@shounakjoshi88-a11y](https://github.com/shounakjoshi88-a11y)) | Owner — architecture, backend, database, security hardening, deployments, Android app |
+| <img src="frontend/web/public/media/team/arpit-gupta.webp" width="72" alt="Arpit Gupta" /> | **Arpit Gupta** ([@guptajiengineer](https://github.com/guptajiengineer)) | Contributor — frontend redesigns (PRs #1–#2): banyan storytelling, illustrated hero, editorial typography system |
+
+### Full roster
+
+<details>
+<summary><strong>All 53 chapter members — role, year and branch (click to expand)</strong></summary>
+
+<br/>
+
+| Name | Role | Batch |
+|---|---|---|
+| Saidhiraj Kadwajiwar | President | 4th Year · CSE |
+| Vaishnavi Bobade | Vice President | 4th Year · ECE |
+| Riddhi Somani | General Secretary | 4th Year · AIML |
+| Rasika Itankar | Secretary | 4th Year · CSE |
+| Krish Agrawal | Joint Secretary | 4th Year · AIML |
+| Pranil Bankar | Coordinator | 4th Year · AIML |
+| Mansi Jumde | Overall Coordination & Team Engagement | 3rd Year · CSE |
+| Harshita Agrawal | Overall Coordination & Team Engagement | 3rd Year · CSE |
+| Uday Kasare | Video Production & Editing Lead | 3rd Year · ELEC |
+| Aliasgher Husain | Coordinator Development Lead | 3rd Year · ENCS |
+| Swanandi Kayarkar | Database & Documentation Lead | 3rd Year · ENCS |
+| Arpit Gupta | Inter-College Relations Lead | 3rd Year · CYBER |
+| Krish Asnani | Events & Logistics Lead | 3rd Year · ENCS |
+| Ishan Manekar | Social Media & Content Lead | 3rd Year · AIML |
+| Alishba Khan | Graphic Design & Creatives Lead | 3rd Year · DSA |
+| Tanvir Kanoje | Finance & Sponsorships Lead | 3rd Year · CSE |
+| Yashvi Thakkar | Technical & Web Development Lead | 3rd Year · AIDS |
+| Samiksha Shukla | Video Production & Editing Lead | 3rd Year · AIDS |
+| Shrutik Bhawsar | Public Relations & Publicity Lead | 3rd Year · CSE |
+| Paras Tijare | Departmental Coordinator | 3rd Year · ECE |
+| Richa Chandak | Technical & Web Development Lead | 3rd Year · CSE |
+| Aishwarya Soni | Coordinator | 2nd Year · CSE |
+| Janvi Jangid | Coordinator | 2nd Year · CSE |
+| Prasiddhi Tawani | Coordinator | 2nd Year · CSE |
+| Pruthwa Kothekar | Coordinator | 2nd Year · CSE |
+| Trisha Thepale | Coordinator | 2nd Year · CSE |
+| Rohit Khubalkar | Coordinator | 2nd Year · Robotics & AI |
+| Swanandi Palsokar | Coordinator | 2nd Year · CSE |
+| Divya Patki | Coordinator | 2nd Year · Robotics & AI |
+| Nishtha Chandeliya | Coordinator | 2nd Year · ENCS |
+| Anshul Dhote | Coordinator | 2nd Year · Robotics & AI |
+| Aniruddha Kakde | Coordinator | 2nd Year · Robotics & AI |
+| Agastya Katrojwar | Coordinator | 2nd Year · CSE |
+| Arya Kulkarni | Coordinator | 2nd Year · CSE |
+| Harendra Tomar | Coordinator | 2nd Year · ELEC |
+| Hrudesh Jamdar | Coordinator | 2nd Year · ENCS |
+| Chhavi Kanoje | Coordinator | 2nd Year · CSE |
+| Rashmi Yadav | Coordinator | 2nd Year · CSE |
+| Sakshi Rahangdale | Coordinator | 2nd Year · CSE |
+| Shifa Akbani | Coordinator | 2nd Year · CSE |
+| Shounak Joshi | Coordinator | 2nd Year · CSE |
+| Shrunvat Pendke | Coordinator | 2nd Year · ECE |
+| Khudaija Harmain | Coordinator | 2nd Year · CSE |
+| Utkarsha Gosavi | Coordinator | 2nd Year · CSE |
+| Ashmira Mirza | Coordinator | 2nd Year · CSE |
+| Khushi Samanta | Coordinator | 2nd Year · CSE |
+| Suryam Suneja | Coordinator | 2nd Year · CSE |
+| Tanya Adaliya | Coordinator | 2nd Year · CSE |
+| Kamakshi Palekar | Coordinator | 2nd Year · CSE |
+| Tanishq Kale | Coordinator | 2nd Year · CSE |
+| Abhay Coordinator | Coordinator | 2nd Year |
+| Parth Gawande | Coordinator | 2nd Year |
+| Bhushan Madankar | Coordinator | 2026 Batch · CYBER |
+</details>
 
 ## Repository layout
 
@@ -86,44 +285,6 @@ skills/               design skill notes used for the site's visual system
 docs/                 design notes / decisions
 ~~~
 
-## How publishing works
-
-1. **Admin** (in the admin app) creates a draft — event, post, team profile, or a
-   junior/candidate registration — and optionally attaches a photo (compressed in
-   the browser before upload, see Image pipeline).
-2. Admin hits **Submit** → the row enters the approval queue as `pending`
-   (`approvals` table) and the Owner gets a notification.
-3. **Owner** reviews it in the Approvals tab (with image previews) and approves or
-   rejects. Approval is an atomic compare-and-swap in the API, so a double-click
-   or race can't double-publish.
-4. Approved content flips to `published` and is live on the website immediately.
-   For juniors, approval also auto-creates a draft team-member profile.
-5. Every step writes to `audit_logs` and `notifications` (bell + badge in the app,
-   polled every 30 s).
-
-Rejected/returned items come back to the submitter's **My Submissions**, where they
-can edit and resubmit.
-
-### Roles & invites
-
-- **Owner** — approves content, manages accounts/roles/invites, sees the audit log.
-- **Admin** — creates and submits content, manages juniors.
-- **User** — minimal authenticated role (enforced in API, RLS and DB triggers alike).
-
-The Owner creates accounts via **invite links** (256-bit token, stored SHA-256
-hashed, bound to one email, single-use; owner invites expire in 2 days, admin
-invites in 7 days). The invitee signs up in the app and accepts — no service-role
-key or manual dashboard user creation needed.
-
-## Image pipeline
-
-- Browser compresses before upload: events 1600px WebP (q≈0.82), team photos
-  square 800px, plus 480px/240px thumbnails.
-- Uploads go straight to Supabase Storage bucket `content-images`
-  (5 MB limit, image MIME allowlist, per-folder write policies).
-- DB stores full + thumbnail URLs; the website serves responsive `srcset` with a
-  bounded client-side upscale/sharpen so compressed images still display crisp.
-
 ## Security posture
 
 - JWT forwarded by Fastify to PostgREST; RLS is the real boundary (defense in
@@ -141,6 +302,15 @@ key or manual dashboard user creation needed.
 > **Still to do in the Supabase dashboard:** rotate the Owner's initial temporary
 > password (Account tab in the admin app), enable leaked-password protection and
 > MFA, and review CAPTCHA/signup hardening. These are dashboard-only toggles.
+
+## Image pipeline
+
+- Browser compresses before upload: events 1600px WebP (q≈0.82), team photos
+  square 800px, plus 480px/240px thumbnails.
+- Uploads go straight to Supabase Storage bucket `content-images`
+  (5 MB limit, image MIME allowlist, per-folder write policies).
+- DB stores full + thumbnail URLs; the website serves responsive `srcset` with a
+  bounded client-side upscale/sharpen so compressed images still display crisp.
 
 ## Public website notes
 
@@ -161,21 +331,6 @@ Home tells the chapter year as six stories ("Follow the roots") inside the full
 - Events page: timeline/gallery views, search, filters, keyboard-accessible
   detail dialogs, date jump selector with prev/next. Works with JS disabled
   (static stories expanded) and uses live Supabase data when present.
-
-## Admin app & Android app
-
-`frontend/admin/` is one mobile-first panel (login, Submit, My Submissions,
-Notifications, Approvals [Owner], Users/Invites [Owner], Audit [Owner], Account
-[change password], accept-invite screen). The same build is wrapped with
-Capacitor as **EI Admin** (`in.rbu.eiadmin`):
-
-- `minSdkVersion 26` (Android 8.0+); tested end-to-end on Android 9 / API 28.
-- Native Camera plugin gallery picker (the WebView file input is unreliable on
-  older Android WebViews); uploads are compressed the same way as web.
-- Build: set `VITE_API_URL=https://rbu-nagpur-api.vercel.app`, `npm run build`,
-  `npx cap sync android`, then build with JDK 21
-  (`cd android && ./gradlew assembleDebug`); copy the APK to the repo root as
-  `EI-Admin.apk` (gitignored — distributed out-of-band, not committed).
 
 ## Local development
 
@@ -234,6 +389,34 @@ Free-tier caveats: the Supabase project pauses after ~1 week without activity
 (500 MB DB / 1 GB storage / 5 GB bandwidth), and Vercel serverless functions can
 cold-start. Keep-alive pings / a paid tier remove both.
 
+## Android app
+
+`frontend/admin/` is one mobile-first panel (login, Submit, My Submissions,
+Notifications, Approvals [Owner], Users/Invites [Owner], Audit [Owner], Account
+[change password], accept-invite screen). The same build is wrapped with
+Capacitor as **EI Admin** (`in.rbu.eiadmin`):
+
+- `minSdkVersion 26` (Android 8.0+); tested end-to-end on Android 9 / API 28.
+- Native Camera plugin gallery picker (the WebView file input is unreliable on
+  older Android WebViews); uploads are compressed the same way as web.
+- Build: set `VITE_API_URL=https://rbu-nagpur-api.vercel.app`, `npm run build`,
+  `npx cap sync android`, then build with JDK 21
+  (`cd android && ./gradlew assembleDebug`); copy the APK to the repo root as
+  `EI-Admin.apk` (gitignored — distributed out-of-band, not committed).
+
+## Deployment notes
+
+> **Known deploy quirk:** Vercel's GitHub auto-builds currently fail with
+> `ENOENT: "vite build" exited with 127` because the projects' Root Directory
+> settings don't match the monorepo layout. Until those are set to
+> `frontend/web`, `frontend/admin`, `backend` in the Vercel dashboards, deploy
+> manually from each subfolder:
+>
+> ```powershell
+> cd frontend/web   # or frontend/admin, backend
+> npx --yes vercel --prod --yes
+> ```
+
 ## History
 
 - **2026-12-10** — Architecture decisions approved (Fastify + Supabase, no-login
@@ -247,14 +430,7 @@ cold-start. Keep-alive pings / a paid tier remove both.
   shell nav/footer, deferred Three.js leaves. Then: roots upgraded from a
   fade-reveal to a scroll-driven draw-on "growing" animation.
 
-## Contributors
-
-- **Shounak Joshi** (`@shounakjoshi88-a11y`) — owner; architecture, backend,
-  database, security, deployments, Android app.
-- **Arpit Gupta** (`@guptajiengineer`) — frontend redesigns (PRs #1–#2): banyan
-  storytelling, illustrated hero, editorial typography system.
-
-## Roadmap / known next steps
+## Roadmap
 
 - Admin mobile-app UX polish pass + backend hardening/optimization pass.
 - Supabase dashboard: rotate Owner temp password, leaked-password protection, MFA.
