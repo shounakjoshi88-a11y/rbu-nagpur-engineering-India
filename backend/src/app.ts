@@ -1,3 +1,4 @@
+import type { IncomingMessage, ServerResponse } from "node:http";
 import Fastify from "fastify";
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
@@ -74,4 +75,20 @@ export async function buildApp() {
   await notificationRoutes(app);
 
   return app;
+}
+
+// Default-export handler for serverless runtimes (Vercel may resolve either
+// api/index.ts or this file as the function entrypoint, depending on route).
+// Without a default export, Vercel fails the invocation before Fastify runs.
+let readyPromise: Promise<Awaited<ReturnType<typeof buildApp>>> | null = null;
+
+export default async function handler(req: IncomingMessage, res: ServerResponse) {
+  if (!readyPromise) {
+    readyPromise = buildApp().then(async (app) => {
+      await app.ready();
+      return app;
+    });
+  }
+  const app = await readyPromise;
+  app.server.emit("request", req, res);
 }
