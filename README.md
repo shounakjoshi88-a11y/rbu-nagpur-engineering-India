@@ -4,12 +4,12 @@
   <img src="frontend/web/public/media/university.webp" alt="Ramdeobaba University, Nagpur" height="64" />
 </p>
 
-<h1 align="center">Engineering India — RBU Nagpur</h1>
+<h1 align="center">Engineering India, RBU Nagpur</h1>
 
 <p align="center">
   <strong>Think nationally. Act locally.</strong><br/>
   The official website, admin system and Android app of the Engineering India chapter at<br/>
-  Ramdeobaba University (RBU), Nagpur — students taking engineering beyond campus into<br/>
+  Ramdeobaba University (RBU), Nagpur: students taking engineering beyond campus into<br/>
   Nagpur's schools and neighbourhoods.
 </p>
 
@@ -57,7 +57,7 @@ website instantly. Everything runs on free tiers (Vercel + Supabase).
 | Public website | https://rbu-nagpur-engineering-india.vercel.app | `rbu-nagpur-engineering-india` | `frontend/web` |
 | Admin app (PWA) | https://rbu-nagpur-admin.vercel.app | `rbu-nagpur-admin` | `frontend/admin` |
 | API | https://rbu-nagpur-api.vercel.app (`/health` → `{"ok":true,...}`) | `rbu-nagpur-api` | `backend` |
-| Database / Auth / Storage | Supabase project `oyqaczokmcryycxbwjia` (`ap-south-1`) | — | `supabase/migrations/` |
+| Database / Auth / Storage | Supabase project `oyqaczokmcryycxbwjia` (`ap-south-1`) | - | `supabase/migrations/` |
 
 ## System architecture
 
@@ -121,13 +121,13 @@ erDiagram
 
 ### Roles & invites
 
-- **Owner** — approves content, manages accounts/roles/invites, sees the audit log.
-- **Admin** — creates and submits content, manages juniors.
-- **User** — minimal authenticated role (enforced in API, RLS and DB triggers alike).
+- **Owner:** approves content, manages accounts/roles/invites, sees the audit log.
+- **Admin:** creates and submits content, manages juniors.
+- **User:** minimal authenticated role (enforced in API, RLS and DB triggers alike).
 
 The Owner creates accounts via **invite links** (256-bit token, stored SHA-256
 hashed, bound to one email, single-use; owner invites expire in 2 days, admin
-invites in 7 days). The invitee signs up in the app and accepts — no service-role
+invites in 7 days). The invitee signs up in the app and accepts, with no service-role
 key or manual dashboard user creation needed.
 
 ## Tech stack & languages
@@ -135,12 +135,12 @@ key or manual dashboard user creation needed.
 ### Languages
 
 <p>
-  <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/typescript/typescript-original.svg" width="40" height="40" alt="TypeScript" title="TypeScript — admin app, backend, tooling" />
-  <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/javascript/javascript-original.svg" width="40" height="40" alt="JavaScript" title="JavaScript — public site behaviour and motion" />
-  <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/html5/html5-original.svg" width="40" height="40" alt="HTML5" title="HTML5 — public site pages" />
-  <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/css3/css3-original.svg" width="40" height="40" alt="CSS3" title="CSS3 — site and admin styling" />
-  <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/postgresql/postgresql-original.svg" width="40" height="40" alt="SQL (PostgreSQL)" title="SQL — schema, RLS policies and triggers" />
-  <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/java/java-original.svg" width="40" height="40" alt="Java" title="Java — generated Android shell (Capacitor)" />
+  <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/typescript/typescript-original.svg" width="40" height="40" alt="TypeScript" title="TypeScript: admin app, backend, tooling" />
+  <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/javascript/javascript-original.svg" width="40" height="40" alt="JavaScript" title="JavaScript: public site behaviour and motion" />
+  <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/html5/html5-original.svg" width="40" height="40" alt="HTML5" title="HTML5: public site pages" />
+  <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/css3/css3-original.svg" width="40" height="40" alt="CSS3" title="CSS3: site and admin styling" />
+  <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/postgresql/postgresql-original.svg" width="40" height="40" alt="SQL (PostgreSQL)" title="SQL: schema, RLS policies and triggers" />
+  <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/java/java-original.svg" width="40" height="40" alt="Java" title="Java: generated Android shell (Capacitor)" />
 </p>
 
 | Language | Used for |
@@ -157,10 +157,10 @@ key or manual dashboard user creation needed.
 | Layer | Technology | Role in this repo |
 |---|---|---|
 | <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/vite/vite-original.svg" width="28" height="28" alt="Vite" /> | **Vite 8** | Builds the public site and the admin PWA; renders the shared header/footer shell into every page at build time |
-| <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/threejs/threejs-original.svg" width="28" height="28" alt="Three.js" /> | **Three.js** | Deferred falling-leaves effect in the hero and the `/butterfly/` studio — loads only when visible, stops when paused/offscreen/hidden |
+| <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/threejs/threejs-original.svg" width="28" height="28" alt="Three.js" /> | **Three.js** | Deferred falling-leaves effect in the hero and the `/butterfly/` studio; it loads only when visible, stops when paused/offscreen/hidden |
 | <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/fastify/fastify-original.svg" width="28" height="28" alt="Fastify" /> | **Fastify 5 + TypeScript** | API: JWT auth forwarding, RBAC guards, approval queue, invites, notifications, audit log |
-| <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/supabase/supabase-original.svg" width="28" height="28" alt="Supabase" /> | **Supabase** | Postgres database, Auth, and Storage — accessed via `@supabase/supabase-js`, never with a service-role key |
-| <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/postgresql/postgresql-original.svg" width="28" height="28" alt="PostgreSQL" /> | **PostgreSQL** | Content, approvals, juniors, invites, notifications, audit logs — protected by RLS + triggers |
+| <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/supabase/supabase-original.svg" width="28" height="28" alt="Supabase" /> | **Supabase** | Postgres database, Auth, and Storage, accessed via `@supabase/supabase-js`, never with a service-role key |
+| <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/postgresql/postgresql-original.svg" width="28" height="28" alt="PostgreSQL" /> | **PostgreSQL** | Content, approvals, juniors, invites, notifications, audit logs, protected by RLS + triggers |
 | <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/capacitor/capacitor-original.svg" width="28" height="28" alt="Capacitor" /> | **Capacitor 9** | Wraps the admin PWA as the **EI Admin** Android app (`in.rbu.eiadmin`, minSdk 26) with a native gallery picker |
 | <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/android/android-original.svg" width="28" height="28" alt="Android" /> | **Android** | Runs on Android 8.0+ (tested end-to-end on Android 9 / API 28, older WebViews included) |
 | <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/nodejs/nodejs-original.svg" width="28" height="28" alt="Node.js" /> | **Node.js** | Backend runtime locally (`tsx watch src/server.ts`) and artwork generation (`npm run art`) |
@@ -172,14 +172,14 @@ key or manual dashboard user creation needed.
 ## Team
 
 Engineering India is a national student network (founded 2010; eight colleges,
-350+ coordinators) — this is the **RBU Nagpur chapter** team. The public-facing
+350+ coordinators). This is the **RBU Nagpur chapter** team. The public-facing
 roster with photos and flip cards lives on the [Team page](https://rbu-nagpur-engineering-india.vercel.app/team.html).
 
 ### Faculty Coordinator
 
 | | | |
 |---|---|---|
-| <img src="frontend/web/public/media/team/butoliya-sir.webp" width="88" alt="Dr. Suraj Butoliya" /> | **Dr. Suraj Butoliya** | Faculty Coordinator — shown separately from the student roster on the website |
+| <img src="frontend/web/public/media/team/butoliya-sir.webp" width="88" alt="Dr. Suraj Butoliya" /> | **Dr. Suraj Butoliya** | Faculty Coordinator, shown separately from the student roster on the website |
 
 ### Core committee
 
@@ -196,11 +196,11 @@ roster with photos and flip cards lives on the [Team page](https://rbu-nagpur-en
 
 | | | |
 |---|---|---|
-| <img src="frontend/web/public/media/team/shounak-joshi.webp" width="72" alt="Shounak Joshi" /> | **Shounak Joshi** ([@shounakjoshi88-a11y](https://github.com/shounakjoshi88-a11y)) | Owner — architecture, backend, database, security hardening, deployments, Android app, and the frontend redesigns in PRs #1–#2 |
-| <img src="frontend/web/public/media/team/arpit-gupta.webp" width="72" alt="Arpit Gupta" /> | **Arpit Gupta** ([@guptajiengineer](https://github.com/guptajiengineer)) | Collaborator — shared his GitHub account and Codex (GPT-6.3 Astra) access, which made PRs #1–#2 possible |
+| <img src="frontend/web/public/media/team/shounak-joshi.webp" width="72" alt="Shounak Joshi" /> | **Shounak Joshi** ([@shounakjoshi88-a11y](https://github.com/shounakjoshi88-a11y)) | Owner: architecture, backend, database, security hardening, deployments, Android app, and the frontend redesigns in PRs #1–#2 |
+| <img src="frontend/web/public/media/team/arpit-gupta.webp" width="72" alt="Arpit Gupta" /> | **Arpit Gupta** ([@guptajiengineer](https://github.com/guptajiengineer)) | Collaborator: shared his GitHub account and Codex (GPT-6.3 Astra) access, which made PRs #1–#2 possible |
 
 > **Note on PR authorship:** PRs #1 and #2 appear under `@guptajiengineer` on
-> GitHub because that is the account they were opened from — the code itself was
+> GitHub because that is the account they were opened from. The code itself was
 > written by Shounak Joshi, working through Arpit's account using the Codex
 > access Arpit had provided. GitHub's contributor count therefore links those
 > commits to `@guptajiengineer`; the authorship is credited correctly here.
@@ -208,7 +208,7 @@ roster with photos and flip cards lives on the [Team page](https://rbu-nagpur-en
 ### Full roster
 
 <details>
-<summary><strong>All 53 chapter members — role, year and branch (click to expand)</strong></summary>
+<summary><strong>All 53 chapter members: role, year and branch (click to expand)</strong></summary>
 
 <br/>
 
@@ -285,8 +285,8 @@ frontend/
   web/                public site (see frontend/web/README.md)
   admin/              admin PWA + Android app (src/main.ts is the whole panel)
   shared/             reserved for shared types/client (currently scaffolding)
-supabase/migrations/  ordered SQL migrations — source of truth for the live DB
-resources/            source PDFs (gitignored; contain personal phone numbers — never publish)
+supabase/migrations/  ordered SQL migrations: source of truth for the live DB
+resources/            source PDFs (gitignored; contain personal phone numbers; never publish)
 skills/               design skill notes used for the site's visual system
 docs/                 design notes / decisions
 ~~~
@@ -324,13 +324,13 @@ Home tells the chapter year as six stories ("Follow the roots") inside the full
 13-event archive; About / Events / Team / Contact / Join complete the site.
 
 - **Growing roots timeline:** the central banyan strand of each timeline entry is
-  drawn live as you scroll — the stem extends downward, branches sprout in
+  drawn live as you scroll: the stem extends downward, branches sprout in
   sequence, leaves pop in, and an orange growth tip rides the leading edge
   (`src/motion.js` + `.root-svg` in `public/story.css`). Reduced-motion shows
   fully grown roots instantly.
 - Ivory/parchment editorial design with an ink banyan illustration over a Nagpur
   scene (two students, bicycle, Deekshabhoomi, terracotta sun), generated by
-  seeded code — run `npm run art` in `frontend/web` to regenerate
+  seeded code; run `npm run art` in `frontend/web` to regenerate
   (`scripts/illustrate.mjs`). See `frontend/web/README.md` for artwork credits,
   editorial sources, and the standalone `/butterfly/` Three.js experiment
   (deferred loading, pause control, reduced-motion support).
@@ -371,10 +371,10 @@ npm run dev -- --port 5174 --host 127.0.0.1
 npm run build          # tsc --noEmit && vite build
 ~~~
 
-Environment variables: backend — `SUPABASE_URL`, `SUPABASE_ANON_KEY` (publishable
+Environment variables: backend: `SUPABASE_URL`, `SUPABASE_ANON_KEY` (publishable
 key only, never a service-role key), `ADMIN_ORIGIN` (comma-separated CORS
 allowlist), `PORT`, optional `DATABASE_URL`/`DIRECT_URL` for Prisma tooling,
-`VERCEL_DEPLOY_HOOK_URL`. Admin — `VITE_API_URL` (required in production builds;
+`VERCEL_DEPLOY_HOOK_URL`. Admin: `VITE_API_URL` (required in production builds;
 the APK points at `https://rbu-nagpur-api.vercel.app`).
 
 ## Database
@@ -382,13 +382,13 @@ the APK points at `https://rbu-nagpur-api.vercel.app`).
 Supabase free project (`oyqaczokmcryycxbwjia`, `ap-south-1`, $0/mo). Migrations in
 `supabase/migrations/`, applied in order:
 
-1. `20261211040000_create_core_schema.sql` — profiles, events, posts, juniors,
+1. `20261211040000_create_core_schema.sql`: profiles, events, posts, juniors,
    approvals, audit_logs + RLS + triggers
-2. `20261211043000_add_team_members_and_write_policies.sql` — team_members + write policies
-3. `20261211050000_add_notifications_and_invites.sql` — notifications + invite tokens
-4. `20261211060000_add_image_pipeline.sql` — thumbnail columns + `content-images` bucket
-5. `20261211070000_security_hardening.sql` — status guards, storage limits/policies, EXECUTE revokes
-6. `20261211080000_deep_audit_fixes.sql` — atomic invite accept, email immutability,
+2. `20261211043000_add_team_members_and_write_policies.sql`: team_members + write policies
+3. `20261211050000_add_notifications_and_invites.sql`: notifications + invite tokens
+4. `20261211060000_add_image_pipeline.sql`: thumbnail columns + `content-images` bucket
+5. `20261211070000_security_hardening.sql`: status guards, storage limits/policies, EXECUTE revokes
+6. `20261211080000_deep_audit_fixes.sql`: atomic invite accept, email immutability,
    content-freeze guards, least-privilege grants, image-URL checks
 
 Free-tier caveats: the Supabase project pauses after ~1 week without activity
@@ -408,7 +408,7 @@ Capacitor as **EI Admin** (`in.rbu.eiadmin`):
 - Build: set `VITE_API_URL=https://rbu-nagpur-api.vercel.app`, `npm run build`,
   `npx cap sync android`, then build with JDK 21
   (`cd android && ./gradlew assembleDebug`); copy the APK to the repo root as
-  `EI-Admin.apk` (gitignored — distributed out-of-band, not committed).
+  `EI-Admin.apk` (gitignored; distributed out-of-band, not committed).
 
 ## Deployment notes
 
@@ -425,13 +425,13 @@ Capacitor as **EI Admin** (`in.rbu.eiadmin`):
 
 ## History
 
-- **2026-12-10** — Architecture decisions approved (Fastify + Supabase, no-login
+- **2026-12-10:** Architecture decisions approved (Fastify + Supabase, no-login
   public site, Owner-approval publishing).
-- **2026-12-11** — System built end-to-end: schema/RLS, API, admin PWA, image
+- **2026-12-11:** System built end-to-end: schema/RLS, API, admin PWA, image
   pipeline; six-agent security audit + remediation; deployed to Vercel; Android
   APK built and tested on a real Android 9 phone (submit → approve → publish).
-- **2026-12-12** — PR #1: banyan scroll-timeline redesign of the public site +
-  admin sidebar redesign. PR #2: ivory editorial recompose — generated
+- **2026-12-12:** PR #1: banyan scroll-timeline redesign of the public site +
+  admin sidebar redesign. PR #2: ivory editorial recompose: generated
   ink-banyan artwork, self-hosted Newsreader/Geist, shared Vite shell
   nav/footer, deferred Three.js leaves. Both PRs were authored by Shounak Joshi
   through Arpit Gupta's GitHub account (`@guptajiengineer`), using Codex
@@ -445,6 +445,6 @@ Capacitor as **EI Admin** (`in.rbu.eiadmin`):
 - Fix Vercel Root Directory settings so GitHub auto-deploys work again.
 - Break-glass second owner, uptime monitoring, and backups.
 
-No open-source license file yet — chapter project, all rights reserved by the
+No open-source license file yet. Chapter project, all rights reserved by the
 chapter. Personal data in `resources/` (phone numbers in roster PDFs) is
 gitignored and must never be published.
