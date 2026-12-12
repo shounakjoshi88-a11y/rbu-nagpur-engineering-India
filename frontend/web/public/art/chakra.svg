@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-245 -245 490 490" fill="none" stroke="#f7b551" stroke-width="1.5">
+ <defs>
+ <g id="petal">
+  <path d="M0 -218Q44 -176 0 -125Q-44 -176 0 -218M0 -206Q28 -174 0 -144Q-28 -174 0 -206M0 -118Q22 -81 0 -39Q-22 -81 0 -118M0 -98V-25M0 -152V-195"/>
+  <circle cy="-232" r="3" fill="#f7b551"/>
+  <path d="M0 -155Q-21 -174 0 -188Q21 -174 0 -155" transform="rotate(7.5)"/>
+ </g>
+ <g id="three"><use href="#petal"/><use href="#petal" transform="rotate(15)"/><use href="#petal" transform="rotate(30)"/></g>
+ <g id="six"><use href="#three"/><use href="#three" transform="rotate(45)"/></g>
+ </defs>
+ <circle r="236"/><circle r="221"/><circle r="128"/><circle r="122"/><circle r="34"/>
+ <use href="#six"/><use href="#six" transform="rotate(90)"/><use href="#six" transform="rotate(180)"/><use href="#six" transform="rotate(270)"/>
+</svg>

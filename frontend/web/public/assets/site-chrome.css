@@ -1,45 +1,99 @@
-/* The one thing added to the butterfly piece: a way back to the landing page.
-   It has to survive on cream paper, so it borrows the piece's own ink. */
-a.site-back{
-  position:fixed;
-  left:16px;
-  bottom:16px;
-  z-index:2147483000;
-  padding:7px 14px 8px;
-  font-family:Archivo,system-ui,-apple-system,"Segoe UI",sans-serif;
-  font-size:12px;
-  font-weight:500;
-  letter-spacing:.01em;
-  line-height:1;
-  color:#1f1f1c;
-  background:rgba(247,238,214,.94);
-  border:1px solid rgba(31,31,28,.42);
-  border-radius:999px;
-  text-decoration:none;
-  -webkit-backdrop-filter:blur(6px);
-  backdrop-filter:blur(6px);
-  transition:background-color .18s ease,color .18s ease,border-color .18s ease;
+@font-face {
+  font-family: Fraunces;
+  src: url("/fonts/display.woff2");
+  font-weight: 100 900;
+  font-display: swap;
 }
-a.site-back:hover{background:#1f1f1c;color:#efe3c2;border-color:#1f1f1c}
-a.site-back:focus-visible{outline:2px solid #1f1f1c;outline-offset:3px}
-a.site-back:active{transform:translateY(1px)}
-
-@media (prefers-reduced-motion:reduce){
-  a.site-back{transition:none}
-  a.site-back:active{transform:none}
+@font-face {
+  font-family: DM Sans;
+  src: url("/fonts/sans.woff2");
+  font-weight: 100 900;
+  font-display: swap;
 }
-
-/* The piece's control bar wraps its own labels once the frame gets narrow
-   (it does when the piece is embedded in the landing page on a phone).
-   Keep it on one line. */
-@media (max-width:560px){
-  .bar{
-    gap:6px;
-    padding:5px 8px;
-    font-size:13px;
-    max-width:calc(100% - 24px);
+:root {
+  --ink: #103f35;
+  --paper: #fcf9f0;
+  --line: #c8c9b7;
+  --accent: #bc4218;
+}
+body {
+  margin: 0;
+  background: #efe3c2;
+  color: var(--ink);
+  font:
+    600 1rem "DM Sans",
+    sans-serif;
+}
+canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.bar,
+.site-back {
+  position: fixed;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--paper);
+  border-radius: 14px;
+  border: 1px solid var(--line);
+}
+.bar {
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px;
+}
+input,
+button,
+.site-back {
+  min-height: 44px;
+  font: inherit;
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 0 14px;
+  background: var(--paper);
+  box-sizing: border-box;
+  touch-action: manipulation;
+}
+input {
+  width: 94px;
+  text-align: center;
+}
+label {
+  margin-inline: 10px 4px;
+}
+button {
+  cursor: pointer;
+}
+.site-back {
+  top: calc(16px + env(safe-area-inset-top));
+  left: 16px;
+  text-decoration: none;
+}
+[aria-pressed="true"],
+button:active,
+.site-back:active {
+  background: var(--ink);
+  color: var(--paper);
+}
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (max-width: 510px) {
+  label {
+    display: none;
   }
-  .bar span{font-size:12px}
-  .bar input{width:3.2em;font-size:16px}
-  .bar button{font-size:13px;padding:3px 9px;white-space:nowrap}
+  input {
+    width: 68px;
+    padding: 0 2px;
+  }
+  button {
+    font-size: 0.875rem;
+    padding: 0 8px;
+  }
 }

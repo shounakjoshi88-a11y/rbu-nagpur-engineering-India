@@ -1,127 +1,32 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Admin — Engineering India RBU</title>
-<meta name="theme-color" content="#FFFFFF">
-<meta name="color-scheme" content="light">
-<meta name="description" content="Admin panel for Engineering India RBU: submit events, team profiles and candidates for owner approval.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%237A1F2B'/%3E%3Ctext x='32' y='44' font-family='Georgia,serif' font-size='28' fill='%23FFFFFF' text-anchor='middle'%3EEI%3C/text%3E%3C/svg%3E">
-<style>
-:root{
-  color-scheme:light;
-  --bg:#FFFFFF; --surface:#FFFFFF; --surface-alt:#F7F4F4;
-  --border:#E0D6D7; --border-strong:#8B7F80;
-  --text:#16224F; --text-muted:#47506E;
-  --brand:#7A1F2B; --brand-hover:#651822; --brand-active:#50121B; --brand-tint:#F6E9EB;
-  --danger:#B42318; --radius:6px;
-}
-*{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%;background:var(--bg)}
-body{margin:0;font-family:Archivo,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text);background:var(--bg);font-size:16px;line-height:1.55}
-a{color:var(--brand)}
-.wrap{max-width:880px;margin:0 auto;padding:0 16px}
-.top{border-bottom:1px solid var(--border);background:var(--bg);position:sticky;top:0;z-index:50}
-.top__row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:nowrap;min-height:60px;padding-block:6px}
-#top-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto}
-.iconbtn{
-  width:44px;height:44px;border-radius:50%;border:1px solid var(--border);
-  background:var(--surface);color:var(--text);display:inline-flex;align-items:center;justify-content:center;
-  position:relative;cursor:pointer;padding:0;
-}
-.iconbtn:active{background:var(--surface-alt)}
-.iconbtn__badge{
-  position:absolute;top:1px;right:1px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;
-  background:var(--brand);color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center;
-}
-.avatar{
-  width:44px;height:44px;border-radius:50%;border:0;background:var(--brand);color:#fff;
-  font:700 15px Archivo,system-ui,sans-serif;cursor:pointer;padding:0;
-}
-.avatar:active{background:var(--brand-hover)}
-.brand{font-weight:700;font-size:17px}
-.brand small{display:block;font-weight:400;font-size:12px;color:var(--text-muted)}
-.tricolour{display:grid;grid-template-columns:repeat(3,1fr);height:4px}
-.tricolour span:nth-child(1){background:#C65E16}
-.tricolour span:nth-child(2){background:#fff;border-block:1px solid var(--border)}
-.tricolour span:nth-child(3){background:#0F6B3C}
-main{padding:24px 0 64px}
-h1{font-size:28px;line-height:1.2;margin:8px 0 16px}
-h2{font-size:20px;margin:32px 0 12px}
-h3{font-size:16px;margin:0 0 12px}
-.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:20px;margin-bottom:20px}
-.muted{color:var(--text-muted);font-size:14px}
-.field{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
-.field label{font-size:14px;font-weight:500}
-.field input,.field select,.field textarea{
-  font:inherit;font-size:16px;color:var(--text);background:var(--surface);
-  border:1px solid var(--border-strong);border-radius:var(--radius);
-  padding:0 12px;min-height:48px;width:100%;
-}
-.field textarea{padding-block:12px;min-height:110px;resize:vertical}
-.btn{
-  display:inline-flex;align-items:center;justify-content:center;min-height:48px;min-width:88px;
-  padding:0 20px;font:600 15px/1 Archivo,system-ui,sans-serif;color:#fff;
-  background:var(--brand);border:1px solid var(--brand);border-radius:var(--radius);cursor:pointer;
-}
-.btn:hover{background:var(--brand-hover);border-color:var(--brand-hover)}
-.btn:active{background:var(--brand-active)}
-.btn--ghost{background:var(--surface);color:var(--text);border-color:var(--border-strong)}
-.btn--ghost:hover{background:var(--surface-alt)}
-.btn--sm{min-height:44px;padding:0 14px;font-size:14px}
-.btnrow{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px}
-.tabs{display:flex;gap:4px;flex-wrap:nowrap;overflow-x:auto;background:var(--surface-alt);border:1px solid var(--border);border-radius:999px;padding:4px;margin-bottom:20px;scrollbar-width:none;-webkit-overflow-scrolling:touch;width:fit-content;max-width:100%}
-.tabs::-webkit-scrollbar{display:none}
-.tab{flex:0 0 auto;white-space:nowrap}
-.tab{
-  appearance:none;background:transparent;border:1px solid transparent;border-radius:999px;
-  font:600 14px Archivo,system-ui,sans-serif;color:var(--text-muted);
-  min-height:40px;padding:0 14px;cursor:pointer;
-}
-.tab:active{background:var(--border)}
-.tab[aria-selected="true"]{background:var(--surface);border-color:var(--border-strong);color:var(--text)}
-.chip{display:inline-block;font-size:12px;font-weight:600;padding:2px 10px;border-radius:999px;background:var(--brand-tint);color:var(--brand)}
-.chip--draft{background:var(--surface-alt);color:var(--text-muted)}
-.chip--rejected{background:#FDE8E6;color:var(--danger)}
-.chip--published{background:#E4F4EB;color:#17713F}
-.rowitem{border-top:1px solid var(--border);padding:14px 0}
-.rowitem:first-child{border-top:0}
-.rowitem b{display:block}
-.msg{border-radius:var(--radius);padding:12px 16px;margin-bottom:16px;font-size:14px;background:#E4F4EB;color:#14532D}
-.msg--error{background:#FDE8E6;color:#7A1F14}
-table{width:100%;border-collapse:collapse;font-size:14px}
-th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--border);vertical-align:middle}
-th{font-weight:600;background:var(--surface-alt)}
-.rolebadge{font-size:12px;font-weight:600;color:var(--brand);background:var(--brand-tint);padding:2px 10px;border-radius:999px;text-transform:capitalize}
-.login{max-width:420px;margin:48px auto 0}
-:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
-.field input[type="file"]{padding:10px;background:var(--surface-alt);border-style:dashed}
-.field input[type="file"]::file-selector-button{
-  font:600 14px Archivo,system-ui,sans-serif;color:#fff;background:var(--brand);
-  border:1px solid var(--brand);border-radius:6px;padding:8px 14px;margin-right:12px;min-height:40px;cursor:pointer;
-}
-main{padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
-@media (min-width:768px){.wrap{padding:0 24px}}
-@media (max-width:640px){
-  h1{font-size:24px}
-  .card{padding:16px}
-  .brand{font-size:16px}
-  .tab{padding:0 10px}
-  .btnrow .btn{flex:1 1 140px}
-  .wrap{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-}
-</style>
-</head>
-<body>
-<div class="top">
-  <div class="wrap top__row">
-    <div class="brand">Engineering India RBU<small>Admin panel</small></div>
-    <div id="top-actions"></div>
-  </div>
-  <div class="tricolour" aria-hidden="true"><span></span><span></span><span></span></div>
-</div>
-<main class="wrap" id="app"></main>
-<script type="module" src="/src/main.ts"></script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Admin — Engineering India RBU</title>
+    <meta name="theme-color" content="#fcf9f0" />
+    <meta name="color-scheme" content="light" />
+    <meta
+      name="description"
+      content="Admin panel for Engineering India RBU: submit events, team profiles and candidates for owner approval."
+    />
+    <link rel="icon" href="/favicon.png" />
+    <link rel="stylesheet" href="/src/admin.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="wrap top__row">
+        <div class="brand">
+          <img src="/chapter.webp" width="98" height="52" alt="Engineering India" />
+          <span>
+            RBU Nagpur
+            <small>Chapter admin</small>
+          </span>
+        </div>
+        <div id="top-actions"></div>
+      </div>
+    </header>
+    <main class="wrap" id="app"></main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
 </html>
