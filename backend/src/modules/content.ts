@@ -10,11 +10,17 @@ interface ContentCfg {
   subjectType: string;
   titleField: "title" | "name";
   fields: string[];
+  requiredFields?: string[];
   orderBy: string;
   orderAsc: boolean;
 }
 
-function validateRow(row: Record<string, unknown>, titleField: string, isCreate: boolean): string | null {
+function validateRow(
+  row: Record<string, unknown>,
+  titleField: string,
+  isCreate: boolean,
+  requiredFields: string[] = [],
+): string | null {
   for (const [k, v] of Object.entries(row)) {
     if (typeof v === "string") {
       const cap = k === "body" || k === "description" ? 20000 : 2000;
@@ -34,6 +40,19 @@ function validateRow(row: Record<string, unknown>, titleField: string, isCreate:
     if (typeof t !== "string" || !t.trim()) return `${titleField} is required`;
     if (t.trim().length > 200) return `${titleField} is too long`;
   }
+  for (const f of requiredFields) {
+    if (isCreate || f in row) {
+      const v = row[f];
+      if (v === null || v === undefined || (typeof v === "string" && !v.trim())) {
+        return `${f} is required`;
+      }
+    }
+  }
+  if (row.starts_at && row.ends_at) {
+    if (Date.parse(row.ends_at as string) < Date.parse(row.starts_at as string)) {
+      return "ends_at must be at or after starts_at";
+    }
+  }
   return null;
 }
 
@@ -45,7 +64,7 @@ export function registerContent(app: FastifyInstance, cfg: ContentCfg) {
     const { actor, db } = mustAuth(req);
     const body = (req.body || {}) as Record<string, unknown>;
     const row = pick(body, cfg.fields);
-    const invalid = validateRow(row, cfg.titleField, true);
+    const invalid = validateRow(row, cfg.titleField, true, cfg.requiredFields);
     if (invalid) return fail(reply, 422, invalid);
     const title = row[cfg.titleField] as string;
     if (hasSlug) row.slug = slugify(typeof body.slug === "string" && body.slug ? body.slug : title);
@@ -107,7 +126,7 @@ export function registerContent(app: FastifyInstance, cfg: ContentCfg) {
       if (typeof updates.slug !== "string") return fail(reply, 422, "slug must be a string");
       updates.slug = slugify(updates.slug);
     }
-    const invalid = validateRow(updates, cfg.titleField, false);
+    const invalid = validateRow(updates, cfg.titleField, false, cfg.requiredFields);
     if (invalid) return fail(reply, 422, invalid);
 
     if (body.status !== undefined) {
@@ -156,12 +175,19 @@ export function registerContent(app: FastifyInstance, cfg: ContentCfg) {
     const { id } = req.params as { id: string };
     if (!isUuid(id)) return fail(reply, 422, "Invalid id");
 
-    const { data: subject } = await db
+    const selectFields = [cfg.titleField, "status", ...(cfg.requiredFields ?? [])].join(",");
+    const { data: subjectRaw } = await db
       .from(cfg.table)
-      .select(`${cfg.titleField}, status`)
+      .select(selectFields)
       .eq("id", id)
       .maybeSingle();
+    const subject = subjectRaw as unknown as Record<string, unknown> | null;
     if (!subject) return fail(reply, 404, "Not found");
+    for (const f of cfg.requiredFields ?? []) {
+      if (!subject[f]) {
+        return fail(reply, 422, `${f} is required before submitting`);
+      }
+    }
 
     const { data: existing } = await db
       .from("approvals")
@@ -189,7 +215,7 @@ export function registerContent(app: FastifyInstance, cfg: ContentCfg) {
       await db.from(cfg.table).update({ status: "draft" }).eq("id", id);
       return fail(reply, 400, dbMsg(error));
     }
-    const subjectTitle = (subject as Record<string, unknown>)[cfg.titleField] as string | undefined;
+    const subjectTitle = subject[cfg.titleField] as string | undefined;
     await notifyOwners(db, actor, {
       type: "approval.requested",
       title: "New approval requested",

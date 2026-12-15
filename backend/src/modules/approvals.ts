@@ -65,6 +65,9 @@ export async function approvalRoutes(app: FastifyInstance) {
         subject_image_thumb_url:
           (subj?.image_thumb_url as string) || (subj?.photo_thumb_url as string) || null,
         subject_description: (subj?.description as string) || (subj?.excerpt as string) || null,
+        subject_starts_at: (subj?.starts_at as string) || null,
+        subject_ends_at: (subj?.ends_at as string) || null,
+        subject_venue: (subj?.venue as string) || null,
       };
     });
     return { data: enriched };

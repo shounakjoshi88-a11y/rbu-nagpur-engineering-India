@@ -46,6 +46,7 @@ export async function buildApp() {
     subjectType: "event",
     titleField: "title",
     fields: ["title", "slug", "description", "venue", "starts_at", "ends_at", "image_url", "image_thumb_url"],
+    requiredFields: ["starts_at"],
     orderBy: "starts_at",
     orderAsc: false,
   });

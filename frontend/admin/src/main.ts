@@ -328,6 +328,28 @@ function wireImage(
   });
 }
 
+function fmtEventDate(iso: unknown): string {
+  if (typeof iso !== "string" || !iso) return "";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime())
+    ? ""
+    : d.toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+}
+
+function eventTimeframe(iso: unknown): "Upcoming" | "Past" | "No date" {
+  if (typeof iso !== "string" || !iso) return "No date";
+  const t = new Date(iso).getTime();
+  return Number.isFinite(t) && t > Date.now() ? "Upcoming" : "Past";
+}
+
+function toLocalInputValue(iso: unknown): string {
+  if (typeof iso !== "string" || !iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
 /* ---------------- submit tab ---------------- */
 
 function renderSubmit() {
@@ -349,7 +371,9 @@ function renderSubmit() {
   <form class="card" id="form-event">
     <h3>New event</h3>
     <div class="field"><label for="ev-title">Event title *</label><input id="ev-title" name="title" required></div>
-    <div class="field"><label for="ev-date">Starts at</label><input id="ev-date" name="starts_at" type="datetime-local"></div>
+    <div class="field"><label for="ev-date">Starts at *</label><input id="ev-date" name="starts_at" type="datetime-local" required></div>
+    <div class="field"><label for="ev-ends">Ends at (optional)</label><input id="ev-ends" name="ends_at" type="datetime-local"></div>
+    <p class="muted">Future start dates appear under Upcoming events on the website once approved; past dates appear under Past events.</p>
     <div class="field"><label for="ev-venue">Venue</label><input id="ev-venue" name="venue"></div>
     <div class="field"><label for="ev-file">Photo — compressed automatically</label>
       <input id="ev-file" type="file" accept="image/*">
@@ -431,6 +455,7 @@ function renderSubmit() {
   bind("form-event", async (fd) => {
     const body = clean(fd);
     if (body.starts_at) body.starts_at = new Date(body.starts_at as string).toISOString();
+    if (body.ends_at) body.ends_at = new Date(body.ends_at as string).toISOString();
     const r = await api<{ data?: { id: string }; error?: string }>("/events", "POST", body);
     if (r.status !== 201 || !r.body.data) throw new Error(r.body.error || "Could not create event");
     const s = await api(`/events/${r.body.data.id}/submit`, "POST", {});
@@ -474,7 +499,10 @@ async function renderMine() {
     <h2>${title}</h2><div class="card">
     ${rows && rows.length ? rows.map((r) => {
       const canSubmit = r.status === "draft" || r.status === "rejected";
-      return `<div class="rowitem"><b>${esc(label(r))}</b>${chip(r.status)}
+      const dateHtml = kind === "events"
+        ? `<div class="muted">${r.starts_at ? `${esc(fmtEventDate(r.starts_at))} · ${eventTimeframe(r.starts_at)}` : "No date set"}</div>${canSubmit ? `<div class="btnrow" style="margin-top:8px"><input type="datetime-local" data-date-input="${esc(r.id)}" value="${esc(toLocalInputValue(r.starts_at))}" aria-label="Start date and time"><button class="btn btn--ghost btn--sm" type="button" data-savedate="${esc(r.id)}">Save date</button></div>` : ""}`
+        : "";
+      return `<div class="rowitem"><b>${esc(label(r))}</b>${chip(r.status)}${dateHtml}
         ${canSubmit ? ` <button class="btn btn--ghost btn--sm" type="button" data-resubmit="${kind}/${esc(r.id)}">Submit for approval</button>` : ""}</div>`;
     }).join("") : '<p class="muted">Nothing here yet.</p>'}
     </div>`;
@@ -490,6 +518,26 @@ async function renderMine() {
         setFlash("ok", "Sent to the owner for approval.");
       } else {
         setFlash("err", r.body.error || "Could not submit");
+      }
+      renderMain();
+    });
+  });
+  viewEl().querySelectorAll("[data-savedate]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const id = btn.getAttribute("data-savedate")!;
+      const input = viewEl().querySelector<HTMLInputElement>(`[data-date-input="${id}"]`);
+      const val = input?.value || "";
+      if (!val) {
+        setFlash("err", "Pick a date and time first");
+        renderMain();
+        return;
+      }
+      const startsAt = new Date(val).toISOString();
+      const r = await api<{ error?: string }>(`/events/${id}`, "PATCH", { starts_at: startsAt });
+      if (r.status === 200) {
+        setFlash("ok", `Date saved. This event will appear under ${eventTimeframe(startsAt)} events once approved.`);
+      } else {
+        setFlash("err", r.body.error || "Could not save date");
       }
       renderMain();
     });
@@ -547,6 +595,9 @@ interface ApprovalRow {
   subject_image_url: string | null;
   subject_image_thumb_url: string | null;
   subject_description: string | null;
+  subject_starts_at?: string | null;
+  subject_ends_at?: string | null;
+  subject_venue?: string | null;
   comment: string | null;
   submitter?: { email?: string; full_name?: string | null } | null;
 }
@@ -560,6 +611,7 @@ async function renderApprovals() {
       <div class="rowitem" data-appr="${esc(a.id)}">
         <b>${esc(a.subject_title || a.subject_id)}</b>
         <span class="muted">${esc(a.subject_type)} · submitted by ${esc(a.submitter?.email || "unknown")}</span>
+        ${a.subject_type === "event" ? `<div class="muted">${a.subject_starts_at ? `${esc(fmtEventDate(a.subject_starts_at))} · ${eventTimeframe(a.subject_starts_at)}${a.subject_venue ? ` · ${esc(a.subject_venue)}` : ""}` : "No date set (will show under Past events)"}</div>` : ""}
         ${a.subject_image_url ? `<img src="${esc(a.subject_image_thumb_url || a.subject_image_url)}" alt="" style="display:block;width:100%;height:140px;object-fit:cover;border-radius:6px;margin:10px 0">` : ""}
         ${a.subject_description ? `<p class="muted">${esc(a.subject_description)}</p>` : ""}
         <div class="field" style="margin-top:12px"><label for="comment-${esc(a.id)}">Comment (optional)</label>
@@ -577,7 +629,13 @@ async function renderApprovals() {
         const decision = btn.getAttribute("data-decide");
         const res = await api<{ error?: string }>(`/approvals/${id}/decide`, "POST", { decision, comment });
         if (res.status === 200) {
-          setFlash("ok", decision === "approved" ? "Approved and published." : "Rejected.");
+          if (decision === "approved") {
+            const row = rows.find((x) => x.id === id);
+            const cls = row?.subject_type === "event" ? eventTimeframe(row.subject_starts_at) : null;
+            setFlash("ok", cls === "No date" ? "Approved and published (no date set, shows under Past events)." : cls ? `Approved and published under ${cls} events.` : "Approved and published.");
+          } else {
+            setFlash("ok", "Rejected.");
+          }
         } else {
           setFlash("err", res.body.error || "Decision failed");
         }
