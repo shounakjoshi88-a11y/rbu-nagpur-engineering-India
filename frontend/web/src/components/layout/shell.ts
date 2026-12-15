@@ -96,5 +96,7 @@ export function footer(active: string) {
           <a href="#main">Back to top ↑</a>
         </div>
       </div>
-    </footer>`;
+    </footer>
+    <button class="to-top" type="button" hidden aria-label="Back to top">↑</button>`;
+    
 }
