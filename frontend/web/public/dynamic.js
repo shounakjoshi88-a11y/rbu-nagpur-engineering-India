@@ -13,6 +13,9 @@
   const empty = root.querySelector(".empty");
   const dialog = document.querySelector("dialog");
   const detail = dialog.querySelector(".detail");
+  const timeframes = root.querySelectorAll("[data-timeframe]");
+  let activeTimeframe =
+    root.querySelector("[data-timeframe][aria-pressed=true]")?.dataset.timeframe || "";
   let cards = [];
 
   function element(tag, className, value) {
@@ -76,6 +79,8 @@
       );
     } else {
       const date = row.starts_at && new Date(row.starts_at);
+      article.dataset.timeframe =
+        date && Number.isFinite(date.getTime()) && date > new Date() ? "upcoming" : "past";
       const formatted =
         date && Number.isFinite(date.getTime())
           ? date.toLocaleDateString("en-IN", {
@@ -143,7 +148,8 @@
       const text = card.querySelector(".info").textContent.toLowerCase();
       card.hidden =
         !terms.every((term) => text.includes(term)) ||
-        (!!select.value && card.dataset.category !== select.value);
+        (!!select.value && card.dataset.category !== select.value) ||
+        (!team && !!activeTimeframe && (card.dataset.timeframe || "past") !== activeTimeframe);
       if (!card.hidden) {
         card.classList.toggle("reverse", count % 2 === 1);
         count++;
@@ -193,6 +199,13 @@
     filter();
     search.focus();
   });
+  for (const button of timeframes) {
+    button.addEventListener("click", () => {
+      for (const option of timeframes) option.setAttribute("aria-pressed", String(option === button));
+      activeTimeframe = button.dataset.timeframe || "";
+      filter();
+    });
+  }
   const views = root.querySelectorAll("[data-view]");
   for (const button of views) {
     button.addEventListener("click", () => {
