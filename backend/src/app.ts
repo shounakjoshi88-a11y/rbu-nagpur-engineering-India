@@ -11,6 +11,7 @@ import { approvalRoutes } from "./modules/approvals.js";
 import { userRoutes } from "./modules/users.js";
 import { auditRoutes } from "./modules/audit.js";
 import { notificationRoutes } from "./modules/notifications.js";
+import { deviceRoutes } from "./modules/devices.js";
 
 export async function buildApp() {
   const app = Fastify({
@@ -74,6 +75,7 @@ export async function buildApp() {
   await userRoutes(app);
   await auditRoutes(app);
   await notificationRoutes(app);
+  await deviceRoutes(app);
 
   return app;
 }

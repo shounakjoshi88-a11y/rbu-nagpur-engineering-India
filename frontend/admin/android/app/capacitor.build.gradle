@@ -9,6 +9,8 @@ android {
 
 dependencies {
     implementation project(':capacitor-camera')
+    implementation project(':capacitor-local-notifications')
+    implementation project(':capacitor-push-notifications')
 
 }
 

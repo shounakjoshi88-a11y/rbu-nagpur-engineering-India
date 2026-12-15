@@ -17,5 +17,8 @@ export const env = {
     .map((s) => s.trim())
     .filter(Boolean),
   vercelDeployHook: process.env.VERCEL_DEPLOY_HOOK_URL || "",
+  // Firebase service-account JSON (whole file contents) for FCM HTTP v1 sends.
+  // Empty = push disabled, in-app notifications still work.
+  fcmServiceAccount: process.env.FCM_SERVICE_ACCOUNT || "",
   trustProxy: process.env.TRUST_PROXY === "true",
 };

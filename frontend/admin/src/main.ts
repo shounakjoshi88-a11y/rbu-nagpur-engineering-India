@@ -22,6 +22,11 @@ let profile: Profile | null = null;
 let tab: "submit" | "mine" | "notifications" | "account" | "approvals" | "users" | "audit" = "submit";
 let submissionType = "event";
 let notifTimer: number | undefined;
+let lastUnreadCount = -1;
+let notifSeeded = false;
+const seenNotifIds = new Set<string>();
+let headsUpTimer: number | undefined;
+let localNotifReady = false;
 let inviteFlow = false;
 let flash: { kind: "ok" | "err"; text: string } | null = null;
 
@@ -67,13 +72,189 @@ function chip(status: string): string {
   return `<span class="chip chip--${esc(status)}">${esc(status)}</span>`;
 }
 
+function notifKind(n: NotifRow): { cls: string; svg: string } {
+  const icon = (inner: string) =>
+    `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+  if (n.type === "approval.requested")
+    return { cls: "requested", svg: icon('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>') };
+  if (n.type === "approval.decided")
+    return n.title.startsWith("Rejected")
+      ? { cls: "rejected", svg: icon('<path d="M18 6L6 18M6 6l12 12"/>') }
+      : { cls: "approved", svg: icon('<path d="M20 6L9 17l-5-5"/>') };
+  if (n.type === "user.joined")
+    return {
+      cls: "joined",
+      svg: icon('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>'),
+    };
+  if (n.type === "role.updated")
+    return { cls: "role", svg: icon('<path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10z"/>') };
+  return {
+    cls: "default",
+    svg: icon('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>'),
+  };
+}
+
+function timeAgo(iso: string): string {
+  const t = new Date(iso).getTime();
+  if (!Number.isFinite(t)) return "";
+  const s = Math.max(0, Math.floor((Date.now() - t) / 1000));
+  if (s < 60) return "just now";
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ago`;
+  const d = Math.floor(h / 24);
+  if (d === 1) return "Yesterday";
+  if (d < 7) return `${d}d ago`;
+  return new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+}
+
+function hideHeadsUp() {
+  document.getElementById("heads-up")?.classList.remove("show");
+}
+
+function showHeadsUp(n: NotifRow) {
+  let el = document.getElementById("heads-up");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "heads-up";
+    el.innerHTML = `<button type="button" class="heads-up__card" id="heads-up-card"><img src="/chapter.webp" alt="" class="heads-up__logo"><span class="heads-up__body"><span class="heads-up__title"></span><span class="heads-up__text"></span></span><span class="heads-up__close" aria-hidden="true">×</span></button>`;
+    document.body.appendChild(el);
+    el.querySelector("#heads-up-card")?.addEventListener("click", () => {
+      hideHeadsUp();
+      tab = "notifications";
+      renderMain();
+    });
+  }
+  const titleEl = el.querySelector(".heads-up__title");
+  const textEl = el.querySelector(".heads-up__text");
+  if (titleEl) titleEl.textContent = n.title;
+  if (textEl) textEl.textContent = n.body || "";
+  el.classList.add("show");
+  window.clearTimeout(headsUpTimer);
+  headsUpTimer = window.setTimeout(hideHeadsUp, 6000);
+}
+
+async function ensureLocalNotifications(): Promise<boolean> {
+  if (localNotifReady) return true;
+  try {
+    if (!Capacitor.isNativePlatform()) return false;
+    const { LocalNotifications } = await import("@capacitor/local-notifications");
+    const perm = await LocalNotifications.requestPermissions();
+    if (perm.display !== "granted") return false;
+    await LocalNotifications.createChannel({
+      id: "approvals",
+      name: "Approvals & updates",
+      description: "Approval requests and decisions",
+      importance: 5,
+      visibility: 1,
+    });
+    await LocalNotifications.addListener("localNotificationActionPerformed", () => {
+      tab = "notifications";
+      renderMain();
+    });
+    localNotifReady = true;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function fireLocalNotification(n: NotifRow) {
+  if (document.visibilityState === "visible") return;
+  try {
+    if (!(await ensureLocalNotifications())) return;
+    const { LocalNotifications } = await import("@capacitor/local-notifications");
+    const numericId = parseInt(n.id.replace(/-/g, "").slice(0, 8), 16) % 2000000000;
+    await LocalNotifications.schedule({
+      notifications: [
+        {
+          id: numericId,
+          title: n.title,
+          body: n.body || "",
+          channelId: "approvals",
+          autoCancel: true,
+          extra: { notifId: n.id },
+        },
+      ],
+    });
+  } catch {
+    /* local notifications are best-effort */
+  }
+}
+
+let pushSetupDone = false;
+
+async function setupPushNotifications() {
+  if (pushSetupDone || !Capacitor.isNativePlatform()) return;
+  pushSetupDone = true;
+  try {
+    const { PushNotifications } = await import("@capacitor/push-notifications");
+    let perm = await PushNotifications.checkPermissions();
+    if (perm.receive === "prompt") perm = await PushNotifications.requestPermissions();
+    if (perm.receive !== "granted") return;
+    await PushNotifications.createChannel({
+      id: "approvals",
+      name: "Approvals & updates",
+      description: "Approval requests and decisions",
+      importance: 5,
+      visibility: 1,
+    });
+    await PushNotifications.addListener("registration", async (token) => {
+      try {
+        await api("/devices", "POST", { token: token.value, platform: Capacitor.getPlatform() });
+      } catch {
+        /* token registration is best-effort */
+      }
+    });
+    await PushNotifications.addListener("registrationError", (err) => {
+      console.error("Push registration error:", err.error);
+    });
+    await PushNotifications.addListener("pushNotificationReceived", () => {
+      hideHeadsUp();
+      void refreshNotifBadge();
+    });
+    await PushNotifications.addListener("pushNotificationActionPerformed", () => {
+      tab = "notifications";
+      renderMain();
+    });
+    await PushNotifications.register();
+  } catch (e) {
+    console.error("Push setup failed:", e);
+  }
+}
+
 async function refreshNotifBadge() {
   const el = document.getElementById("notif-badge");
   if (!el || !session) return;
   try {
     const r = await api<{ count: number }>("/notifications/unread-count");
-    el.textContent = String(r.body.count);
-    el.style.display = r.body.count > 0 ? "block" : "none";
+    const count = r.body.count;
+    el.textContent = String(count);
+    el.style.display = count > 0 ? "block" : "none";
+    if (!notifSeeded) {
+      try {
+        const list = await api<{ data: NotifRow[] }>("/notifications?unread=1");
+        (list.body.data || []).forEach((n) => seenNotifIds.add(n.id));
+      } catch {
+        /* seed best-effort */
+      }
+      notifSeeded = true;
+    } else if (count > lastUnreadCount) {
+      try {
+        const list = await api<{ data: NotifRow[] }>("/notifications?unread=1");
+        const fresh = (list.body.data || []).filter((n) => !seenNotifIds.has(n.id));
+        fresh.forEach((n) => seenNotifIds.add(n.id));
+        if (fresh.length) {
+          const latest = fresh[0];
+          if (tab !== "notifications") showHeadsUp(latest);
+          void fireLocalNotification(latest);
+        }
+      } catch {
+        /* heads-up best-effort */
+      }
+    }
+    lastUnreadCount = count;
   } catch {
     /* badge is best-effort */
   }
@@ -90,6 +271,8 @@ function initialsFor(p: Profile): string {
 
 function startNotifPolling() {
   if (notifTimer) window.clearInterval(notifTimer);
+  void ensureLocalNotifications();
+  void setupPushNotifications();
   void refreshNotifBadge();
   notifTimer = window.setInterval(() => {
     if (session) void refreshNotifBadge();
@@ -99,6 +282,10 @@ function startNotifPolling() {
 function renderTop() {
   if (!session || !profile) {
     if (notifTimer) { window.clearInterval(notifTimer); notifTimer = undefined; }
+    notifSeeded = false;
+    lastUnreadCount = -1;
+    seenNotifIds.clear();
+    hideHeadsUp();
     topActions.innerHTML = "";
     return;
   }
@@ -628,26 +815,36 @@ async function renderNotifications() {
   viewEl().innerHTML = `<h1>Notifications</h1>${flashHtml()}<p class="muted">Loading…</p>`;
   const r = await api<{ data: NotifRow[] }>("/notifications");
   const rows = r.body.data || [];
+  const unread = rows.filter((n) => !n.is_read).length;
   viewEl().innerHTML = `<h1>Notifications</h1>${flashHtml()}
-    ${rows.length ? `<div class="btnrow" style="margin-bottom:16px"><button class="btn btn--ghost btn--sm" id="read-all-btn" type="button">Mark all read</button></div>` : ""}
-    <div class="card">
-    ${rows.length ? rows.map((n) => `
-      <div class="rowitem">
-        <b>${n.is_read ? "" : "● "}${esc(n.title)}</b>
-        ${n.body ? `<div>${esc(n.body)}</div>` : ""}
-        <div class="muted">${esc(new Date(n.created_at).toLocaleString("en-IN"))}</div>
-        ${n.is_read ? "" : `<button class="btn btn--ghost btn--sm" type="button" data-read="${esc(n.id)}">Mark read</button>`}
-      </div>`).join("") : '<p class="muted">No notifications yet.</p>'}
-    </div>`;
+    ${unread ? `<div class="btnrow" style="margin-bottom:16px"><span class="muted">${unread} unread</span><button class="btn btn--ghost btn--sm" id="read-all-btn" type="button">Mark all read</button></div>` : ""}
+    ${rows.length ? `<div class="notif-list">${rows.map((n) => {
+      const k = notifKind(n);
+      return `<button type="button" class="notif${n.is_read ? "" : " is-unread"}" data-notif-id="${esc(n.id)}" data-notif-type="${esc(n.type)}" aria-label="${esc(n.title)}">
+        <span class="notif__icon notif__icon--${k.cls}">${k.svg}</span>
+        <span class="notif__body">
+          <span class="notif__title">${esc(n.title)}</span>
+          ${n.body ? `<span class="notif__text">${esc(n.body)}</span>` : ""}
+          <span class="notif__meta">${n.is_read ? "" : '<span class="notif__dot" aria-hidden="true"></span>'}${esc(timeAgo(n.created_at))}</span>
+        </span>
+      </button>`;
+    }).join("")}</div>` : `<div class="card notif-empty"><div class="notif-empty__icon">${BELL_SVG.replace('width="22" height="22"', 'width="30" height="30"')}</div><h2>All caught up</h2><p class="muted">New approval requests and decisions will appear here.</p></div>`}`;
   document.getElementById("read-all-btn")?.addEventListener("click", async () => {
     await api("/notifications/read-all", "POST", {});
     void refreshNotifBadge();
     renderMain();
   });
-  viewEl().querySelectorAll("[data-read]").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      await api(`/notifications/${btn.getAttribute("data-read")}/read`, "POST", {});
-      void refreshNotifBadge();
+  viewEl().querySelectorAll("[data-notif-id]").forEach((card) => {
+    card.addEventListener("click", async () => {
+      const id = card.getAttribute("data-notif-id")!;
+      const type = card.getAttribute("data-notif-type") || "";
+      const row = rows.find((x) => x.id === id);
+      if (row && !row.is_read) {
+        await api(`/notifications/${id}/read`, "POST", {});
+        void refreshNotifBadge();
+      }
+      if (type === "approval.requested" && profile?.role === "owner") tab = "approvals";
+      else if (type === "approval.decided") tab = "mine";
       renderMain();
     });
   });
