@@ -371,6 +371,7 @@ function renderSubmit() {
   <form class="card" id="form-event">
     <h3>New event</h3>
     <div class="field"><label for="ev-title">Event title *</label><input id="ev-title" name="title" required></div>
+    <div class="field"><label class="checkrow" for="ev-past"><input type="checkbox" id="ev-past"> This is a past event (already happened)</label></div>
     <div class="field"><label for="ev-date">Starts at *</label><input id="ev-date" name="starts_at" type="datetime-local" required min="2020-01-01T00:00"></div>
     <div class="field"><label for="ev-ends">Ends at (optional)</label><input id="ev-ends" name="ends_at" type="datetime-local" min="2020-01-01T00:00"></div>
     <p class="muted" id="ev-classify">Pick a start date so the event lands in the right section.</p>
@@ -457,6 +458,10 @@ function renderSubmit() {
     const body = clean(fd);
     if (body.starts_at) body.starts_at = new Date(body.starts_at as string).toISOString();
     if (body.ends_at) body.ends_at = new Date(body.ends_at as string).toISOString();
+    const pastToggleEl = document.getElementById("ev-past") as HTMLInputElement | null;
+    if (body.starts_at && !pastToggleEl?.checked && new Date(body.starts_at as string) < new Date()) {
+      throw new Error("That start date is in the past. Turn on 'This is a past event' if this event already happened.");
+    }
     const r = await api<{ data?: { id: string }; error?: string }>("/events", "POST", body);
     if (r.status !== 201 || !r.body.data) throw new Error(r.body.error || "Could not create event");
     const s = await api(`/events/${r.body.data.id}/submit`, "POST", {});
@@ -499,7 +504,25 @@ function renderSubmit() {
       : "Pick a start date so the event lands in the right section.";
   };
   dateInput?.addEventListener("input", updateClassify);
-  updateClassify();
+  // Past-date gate: with the toggle off the picker cannot select past dates
+  // (min = now); turning it on unlocks past dates back to 2020 for events
+  // that already happened or had a wrong year/month entered before.
+  const pastToggle = document.getElementById("ev-past") as HTMLInputElement | null;
+  const applyPastMode = () => {
+    const past = !!pastToggle?.checked;
+    const minVal = past ? "2020-01-01T00:00" : toLocalInputValue(new Date().toISOString());
+    if (dateInput) {
+      dateInput.min = minVal;
+      if (dateInput.value && dateInput.value < minVal) dateInput.value = "";
+    }
+    if (endsInput) {
+      endsInput.min = minVal;
+      if (endsInput.value && endsInput.value < minVal) endsInput.value = "";
+    }
+    updateClassify();
+  };
+  pastToggle?.addEventListener("change", applyPastMode);
+  applyPastMode();
 }
 
 /* ---------------- my submissions ---------------- */
@@ -518,7 +541,7 @@ async function renderMine() {
     ${rows && rows.length ? rows.map((r) => {
       const canSubmit = r.status === "draft" || r.status === "rejected";
       const dateHtml = kind === "events"
-        ? `<div class="muted">${r.starts_at ? `${esc(fmtEventDate(r.starts_at))} · ${eventTimeframe(r.starts_at)}` : "No date set"}</div>${canSubmit ? `<div class="btnrow" style="margin-top:8px"><input type="datetime-local" min="2020-01-01T00:00" max="${toLocalInputValue(new Date(Date.now() + 5 * 365.25 * 864e5).toISOString())}" data-date-input="${esc(r.id)}" value="${esc(toLocalInputValue(r.starts_at))}" aria-label="Start date and time"><button class="btn btn--ghost btn--sm" type="button" data-savedate="${esc(r.id)}">Save date</button><span class="muted" data-date-preview="${esc(r.id)}"></span></div>` : ""}`
+        ? `<div class="muted">${r.starts_at ? `${esc(fmtEventDate(r.starts_at))} · ${eventTimeframe(r.starts_at)}` : "No date set"}</div>${canSubmit ? `<div style="margin-top:8px"><label class="checkrow" style="margin-bottom:8px"><input type="checkbox" data-past-toggle="${esc(r.id)}" ${eventTimeframe(r.starts_at) !== "Upcoming" ? "checked" : ""}> Past event (already happened)</label><div class="btnrow"><input type="datetime-local" min="${eventTimeframe(r.starts_at) === "Upcoming" ? toLocalInputValue(new Date().toISOString()) : "2020-01-01T00:00"}" max="${toLocalInputValue(new Date(Date.now() + 5 * 365.25 * 864e5).toISOString())}" data-date-input="${esc(r.id)}" value="${esc(toLocalInputValue(r.starts_at))}" aria-label="Start date and time"><button class="btn btn--ghost btn--sm" type="button" data-savedate="${esc(r.id)}">Save date</button><span class="muted" data-date-preview="${esc(r.id)}"></span></div></div>` : ""}`
         : "";
       return `<div class="rowitem"><b>${esc(label(r))}</b>${chip(r.status)}${dateHtml}
         ${canSubmit ? ` <button class="btn btn--ghost btn--sm" type="button" data-resubmit="${kind}/${esc(r.id)}">Submit for approval</button>` : ""}</div>`;
@@ -550,6 +573,17 @@ async function renderMine() {
         : "";
     });
   });
+  viewEl().querySelectorAll<HTMLInputElement>("[data-past-toggle]").forEach((toggle) => {
+    toggle.addEventListener("change", () => {
+      const id = toggle.getAttribute("data-past-toggle")!;
+      const input = viewEl().querySelector<HTMLInputElement>(`[data-date-input="${id}"]`);
+      if (!input) return;
+      const minVal = toggle.checked ? "2020-01-01T00:00" : toLocalInputValue(new Date().toISOString());
+      input.min = minVal;
+      if (input.value && input.value < minVal) input.value = "";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  });
   viewEl().querySelectorAll("[data-savedate]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const id = btn.getAttribute("data-savedate")!;
@@ -561,6 +595,12 @@ async function renderMine() {
         return;
       }
       const startsAt = new Date(val).toISOString();
+      const toggle = viewEl().querySelector<HTMLInputElement>(`[data-past-toggle="${id}"]`);
+      if (!toggle?.checked && new Date(startsAt) < new Date()) {
+        setFlash("err", "That date is in the past. Turn on 'Past event' if this event already happened.");
+        renderMain();
+        return;
+      }
       const r = await api<{ error?: string }>(`/events/${id}`, "PATCH", { starts_at: startsAt });
       if (r.status === 200) {
         setFlash("ok", `Date saved. This event will appear under ${eventTimeframe(startsAt)} events once approved.`);

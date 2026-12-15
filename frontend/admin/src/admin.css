@@ -308,6 +308,20 @@ p:last-child {
   gap: 7px;
   margin-bottom: 18px;
 }
+.checkrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.checkrow input[type="checkbox"] {
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  flex: none;
+  accent-color: var(--accent);
+}
 label,
 th {
   font-size: 0.9rem;
