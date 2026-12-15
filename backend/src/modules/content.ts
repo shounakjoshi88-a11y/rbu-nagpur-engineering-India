@@ -22,14 +22,23 @@ function validateRow(
   requiredFields: string[] = [],
 ): string | null {
   for (const [k, v] of Object.entries(row)) {
+    if (k === "starts_at" || k === "ends_at") {
+      if (v === null || v === undefined) continue;
+      if (typeof v !== "string" || Number.isNaN(Date.parse(v))) return `${k} must be a valid date-time`;
+      // Allow legitimate past dates (backfilled/corrected events) but block
+      // absurd typo years from date-picker wheel spins.
+      const t = Date.parse(v);
+      const min = Date.UTC(2020, 0, 1);
+      const max = Date.now() + 5 * 365.25 * 24 * 60 * 60 * 1000;
+      if (t < min || t > max) return `${k} is outside the allowed date range`;
+      continue;
+    }
     if (typeof v === "string") {
       const cap = k === "body" || k === "description" ? 20000 : 2000;
       if (v.length > cap) return `${k} is too long`;
     } else if (v !== null && v !== undefined) {
       if (k === "sort_order") {
         if (typeof v !== "number" || !Number.isInteger(v) || v < 0 || v > 100000) return "sort_order must be an integer 0-100000";
-      } else if (k === "starts_at" || k === "ends_at") {
-        if (typeof v !== "string" || Number.isNaN(Date.parse(v))) return `${k} must be a valid date-time`;
       } else if (typeof v !== "string") {
         return `${k} must be a string`;
       }

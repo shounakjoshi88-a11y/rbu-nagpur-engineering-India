@@ -371,9 +371,10 @@ function renderSubmit() {
   <form class="card" id="form-event">
     <h3>New event</h3>
     <div class="field"><label for="ev-title">Event title *</label><input id="ev-title" name="title" required></div>
-    <div class="field"><label for="ev-date">Starts at *</label><input id="ev-date" name="starts_at" type="datetime-local" required></div>
-    <div class="field"><label for="ev-ends">Ends at (optional)</label><input id="ev-ends" name="ends_at" type="datetime-local"></div>
-    <p class="muted">Future start dates appear under Upcoming events on the website once approved; past dates appear under Past events.</p>
+    <div class="field"><label for="ev-date">Starts at *</label><input id="ev-date" name="starts_at" type="datetime-local" required min="2020-01-01T00:00"></div>
+    <div class="field"><label for="ev-ends">Ends at (optional)</label><input id="ev-ends" name="ends_at" type="datetime-local" min="2020-01-01T00:00"></div>
+    <p class="muted" id="ev-classify">Pick a start date so the event lands in the right section.</p>
+    <p class="muted">Past dates are fine for events that already happened (e.g. fixing a wrong year/month). Future start dates appear under Upcoming events on the website once approved; past dates appear under Past events.</p>
     <div class="field"><label for="ev-venue">Venue</label><input id="ev-venue" name="venue"></div>
     <div class="field"><label for="ev-file">Photo — compressed automatically</label>
       <input id="ev-file" type="file" accept="image/*">
@@ -482,6 +483,23 @@ function renderSubmit() {
   });
   wireImage("ev-file", "ev-image", "ev-thumb", "ev-preview", "ev-size", 1600, false, "events");
   wireImage("tm-file", "tm-photo", "tm-thumb", "tm-preview", "tm-size", 800, true, "team");
+
+  // Dynamic date range + live Upcoming/Past preview for the event form.
+  const dateInput = document.getElementById("ev-date") as HTMLInputElement | null;
+  const endsInput = document.getElementById("ev-ends") as HTMLInputElement | null;
+  const classifyEl = document.getElementById("ev-classify");
+  const maxDate = toLocalInputValue(new Date(Date.now() + 5 * 365.25 * 864e5).toISOString());
+  if (dateInput) dateInput.max = maxDate;
+  if (endsInput) endsInput.max = maxDate;
+  const updateClassify = () => {
+    if (!dateInput || !classifyEl) return;
+    const v = dateInput.value;
+    classifyEl.textContent = v
+      ? `This will appear under ${eventTimeframe(new Date(v).toISOString())} events (${fmtEventDate(new Date(v).toISOString())}).`
+      : "Pick a start date so the event lands in the right section.";
+  };
+  dateInput?.addEventListener("input", updateClassify);
+  updateClassify();
 }
 
 /* ---------------- my submissions ---------------- */
@@ -500,7 +518,7 @@ async function renderMine() {
     ${rows && rows.length ? rows.map((r) => {
       const canSubmit = r.status === "draft" || r.status === "rejected";
       const dateHtml = kind === "events"
-        ? `<div class="muted">${r.starts_at ? `${esc(fmtEventDate(r.starts_at))} · ${eventTimeframe(r.starts_at)}` : "No date set"}</div>${canSubmit ? `<div class="btnrow" style="margin-top:8px"><input type="datetime-local" data-date-input="${esc(r.id)}" value="${esc(toLocalInputValue(r.starts_at))}" aria-label="Start date and time"><button class="btn btn--ghost btn--sm" type="button" data-savedate="${esc(r.id)}">Save date</button></div>` : ""}`
+        ? `<div class="muted">${r.starts_at ? `${esc(fmtEventDate(r.starts_at))} · ${eventTimeframe(r.starts_at)}` : "No date set"}</div>${canSubmit ? `<div class="btnrow" style="margin-top:8px"><input type="datetime-local" min="2020-01-01T00:00" max="${toLocalInputValue(new Date(Date.now() + 5 * 365.25 * 864e5).toISOString())}" data-date-input="${esc(r.id)}" value="${esc(toLocalInputValue(r.starts_at))}" aria-label="Start date and time"><button class="btn btn--ghost btn--sm" type="button" data-savedate="${esc(r.id)}">Save date</button><span class="muted" data-date-preview="${esc(r.id)}"></span></div>` : ""}`
         : "";
       return `<div class="rowitem"><b>${esc(label(r))}</b>${chip(r.status)}${dateHtml}
         ${canSubmit ? ` <button class="btn btn--ghost btn--sm" type="button" data-resubmit="${kind}/${esc(r.id)}">Submit for approval</button>` : ""}</div>`;
@@ -520,6 +538,16 @@ async function renderMine() {
         setFlash("err", r.body.error || "Could not submit");
       }
       renderMain();
+    });
+  });
+  viewEl().querySelectorAll<HTMLInputElement>("[data-date-input]").forEach((input) => {
+    input.addEventListener("input", () => {
+      const id = input.getAttribute("data-date-input")!;
+      const preview = viewEl().querySelector(`[data-date-preview="${id}"]`);
+      if (!preview) return;
+      preview.textContent = input.value
+        ? `${eventTimeframe(new Date(input.value).toISOString())} · ${fmtEventDate(new Date(input.value).toISOString())}`
+        : "";
     });
   });
   viewEl().querySelectorAll("[data-savedate]").forEach((btn) => {
