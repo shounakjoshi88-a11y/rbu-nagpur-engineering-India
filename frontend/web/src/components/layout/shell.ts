@@ -22,12 +22,12 @@ export function header(active: string) {
     <header class="top">
       <div class="wrap bar">
         <a class="brand" href="index.html" aria-label="Engineering India RBU, home">
-          <img class="ei" width="122" height="65" src="/media/chapter.webp" alt="Engineering India" />
+          <img class="ei" width="1440" height="764" src="/media/chapter.webp" alt="Engineering India" />
           <span aria-hidden="true"></span>
           <img
             class="rbu"
-            width="153"
-            height="54"
+            width="1728"
+            height="608"
             src="/media/university.webp"
             alt="Ramdeobaba University, Nagpur"
           />
@@ -53,7 +53,7 @@ export function footer(active: string) {
       <div class="wrap">
         <div class="foot-grid">
           <div>
-            <img class="ei" width="122" height="65" src="/media/chapter.webp" alt="Engineering India" />
+            <img class="ei" width="1440" height="764" src="/media/chapter.webp" alt="Engineering India" />
             <p>
               Ramdeobaba University
               <br />
