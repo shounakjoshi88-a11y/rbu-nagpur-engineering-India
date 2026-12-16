@@ -1554,6 +1554,24 @@ html[data-page="about"] .quote .brand-icon {
   flex: none;
 }
 
+/* Team hero type, keyed to the planning-table palette */
+.opening-team h1 {
+  color: #22392c;
+  font-weight: 560;
+}
+
+.opening-team h1 em {
+  color: #cf7350;
+}
+
+.opening-team .lead {
+  color: #55503f;
+}
+
+.opening-team .folio {
+  color: #31473a;
+}
+
 .team-hero-art {
   position: absolute;
   right: 2%;
