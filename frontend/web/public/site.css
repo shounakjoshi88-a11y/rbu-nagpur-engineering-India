@@ -278,6 +278,21 @@ svg.icon {
 .social .icon {
   width: 16px;
 }
+svg.icon.brand-icon {
+  fill: currentColor;
+  stroke: none;
+  width: 19px;
+  height: 19px;
+}
+.brand-instagram {
+  color: #d62976;
+}
+.brand-linkedin {
+  color: #0a66c2;
+}
+.brand-youtube {
+  color: #e62117;
+}
 .skip {
   position: fixed;
   top: 10px;

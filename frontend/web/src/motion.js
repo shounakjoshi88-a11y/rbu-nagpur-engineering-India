@@ -205,9 +205,26 @@ const appear = new IntersectionObserver(
   { threshold: 0.08 },
 );
 for (const el of main.querySelectorAll(
-  ".jobs > div, .steps li, .team article, .split:not(.intro), .history-title, .closing .spread, .channels > div, .committee > div, .mentor, .network, .festival, .notes, .quote",
+  ".jobs > div, .steps li, .team article, .split:not(.intro), .history-title, .closing .spread, .channels > div, .committee > div, .mentor, .network, .festival, .notes, .quote, .link-ledger li",
 ))
   appear.observe(el);
+
+const upayPanel = document.querySelector("#upay-panel");
+if (upayPanel) {
+  for (const trigger of document.querySelectorAll("[data-upay-toggle]")) {
+    trigger.addEventListener("click", () => {
+      const open = upayPanel.classList.toggle("open");
+      document
+        .querySelectorAll("[data-upay-toggle]")
+        .forEach((t) => t.setAttribute("aria-expanded", String(open)));
+      if (open)
+        upayPanel.scrollIntoView({
+          behavior: reduced.matches ? "auto" : "smooth",
+          block: "start",
+        });
+    });
+  }
+}
 
 // No WebGL context or render loop on subpages, in the background or when paused.
 const hero = document.querySelector(".hero");

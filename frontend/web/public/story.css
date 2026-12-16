@@ -738,6 +738,211 @@ html[data-page="about"] .festival span[lang="sa"] {
   color: var(--accent);
 }
 
+/* About: official links ledger and the UPAY expanding panel. */
+html[data-page="about"] .notes-intro {
+  margin: 16px auto 0;
+}
+
+html[data-page="about"] .link-ledger {
+  list-style: none;
+  margin: 44px 0 0;
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+html[data-page="about"] .link-ledger li {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px 34px;
+  padding: 26px 2px;
+  border-top: 1px solid var(--line);
+}
+
+html[data-page="about"] .ledger-mark {
+  display: grid;
+  place-items: center start;
+}
+
+html[data-page="about"] .ledger-mark img {
+  height: 42px;
+  width: auto;
+  max-width: 124px;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
+
+html[data-page="about"] .ledger-mark .icon {
+  width: 32px;
+  height: 32px;
+  color: var(--accent);
+}
+
+html[data-page="about"] .ledger-mark .brand-icon {
+  width: 30px;
+  height: 30px;
+}
+
+html[data-page="about"] .ledger-mark .brand-instagram {
+  color: #d62976;
+}
+
+html[data-page="about"] .link-ledger h3 {
+  font-size: 1.45rem;
+}
+
+html[data-page="about"] .link-ledger p {
+  margin-top: 6px;
+  font-size: 0.98rem;
+  max-width: 54ch;
+}
+
+html[data-page="about"] .ledger-action {
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  font-weight: 550;
+  color: var(--accent);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+html[data-page="about"] .ledger-action .icon {
+  width: 18px;
+  height: 18px;
+}
+
+html[data-page="about"] [data-upay-toggle] .icon {
+  transition: transform 0.45s var(--ease);
+}
+
+html[data-page="about"] [data-upay-toggle][aria-expanded="true"] .icon {
+  transform: rotate(180deg);
+}
+
+html[data-page="about"] .upay-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    grid-template-rows 0.65s var(--ease),
+    opacity 0.5s ease,
+    visibility 0s 0.65s;
+}
+
+html[data-page="about"] .upay-panel.open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+  transition:
+    grid-template-rows 0.65s var(--ease),
+    opacity 0.5s ease,
+    visibility 0s;
+}
+
+html[data-page="about"] .upay-panel-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+html[data-page="about"] .upay-detail-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: clamp(36px, 6vw, 88px);
+  border-top: 1px solid var(--line);
+  margin-top: 30px;
+  padding-top: 40px;
+  padding-bottom: 14px;
+}
+
+html[data-page="about"] .upay-panel h3 {
+  font-size: 1.6rem;
+  margin-bottom: 14px;
+}
+
+html[data-page="about"] .upay-list {
+  margin: 16px 0 0;
+  padding-left: 22px;
+}
+
+html[data-page="about"] .upay-list li + li {
+  margin-top: 8px;
+}
+
+html[data-page="about"] .upay-stats {
+  display: block;
+  margin: 4px 0 0;
+}
+
+html[data-page="about"] .upay-stats > div {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 3px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+
+html[data-page="about"] .upay-stats > div:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+html[data-page="about"] .upay-stats dd {
+  font:
+    525 clamp(1.8rem, 3vw, 2.3rem)/1.1 var(--serif);
+  letter-spacing: -0.04em;
+  color: var(--ink);
+}
+
+html[data-page="about"] .upay-stats dt {
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+html[data-page="about"] .upay-note {
+  margin-top: 20px;
+  font-size: 0.85rem;
+  opacity: 0.72;
+}
+
+html[data-page="about"] .quote .brand-icon {
+  width: 18px;
+  height: 18px;
+  vertical-align: -3px;
+  margin-right: 2px;
+}
+
+@media (max-width: 800px) {
+  html[data-page="about"] .link-ledger li {
+    grid-template-columns: 86px minmax(0, 1fr);
+    gap: 10px 22px;
+    padding: 24px 2px;
+  }
+
+  html[data-page="about"] .ledger-mark img {
+    height: 34px;
+  }
+
+  html[data-page="about"] .ledger-action {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  html[data-page="about"] .upay-detail-grid {
+    grid-template-columns: 1fr;
+    gap: 38px;
+  }
+}
+
 @media (max-width: 800px) {
   html[data-page="about"] .festival {
     grid-template-columns: 1fr;
@@ -1520,6 +1725,14 @@ html[data-page="about"] .festival span[lang="sa"] {
 
   html[data-page="about"] .steps li.enter:nth-child(3n) {
     animation-delay: 0.28s;
+  }
+
+  html[data-page="about"] .link-ledger li.enter:nth-child(2n) {
+    animation-delay: 0.1s;
+  }
+
+  html[data-page="about"] .link-ledger li.enter:nth-child(3n) {
+    animation-delay: 0.2s;
   }
 
   .timeline .bud {

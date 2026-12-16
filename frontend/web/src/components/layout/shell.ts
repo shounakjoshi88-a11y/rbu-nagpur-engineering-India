@@ -70,16 +70,16 @@ export function footer(active: string) {
           <div>
             <h2>Connect</h2>
             <a class="social" href="https://www.instagram.com/engineeringindia_rbu/">
+              <svg aria-hidden="true" class="icon brand-icon brand-instagram"><use href="/assets/icons.svg#instagram"></use></svg>
               Instagram
-              <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
             </a>
             <a class="social" href="https://www.linkedin.com/company/engineeringindia-2047/">
+              <svg aria-hidden="true" class="icon brand-icon brand-linkedin"><use href="/assets/icons.svg#linkedin"></use></svg>
               LinkedIn
-              <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
             </a>
             <a class="social" href="https://www.youtube.com/@EngineeringIndia_RBU">
+              <svg aria-hidden="true" class="icon brand-icon brand-youtube"><use href="/assets/icons.svg#youtube"></use></svg>
               YouTube
-              <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
             </a>
           </div>
           <div>
