@@ -387,9 +387,15 @@
       <section class="wrap section notes">
         <p class="label">Further reading</p>
         <h2>Chapter records</h2>
-        <p class="notes-intro">
-          The organisations and pages behind this chapter, each with its official home on the web.
-        </p>
+        <button class="text-link records-toggle" type="button" data-records-toggle aria-expanded="false" aria-controls="records-panel">
+          <span data-records-label>Show all links</span>
+          <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#chevron-down"></use></svg>
+        </button>
+        <div class="records-panel" id="records-panel">
+          <div class="records-panel-inner">
+            <p class="notes-intro">
+              The organisations and pages behind this chapter, each with its official home on the web.
+            </p>
         <ul class="link-ledger">
           <li>
             <div class="ledger-mark">
@@ -487,7 +493,15 @@
               <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
             </a>
           </li>
-        </ul>
+            </ul>
+          </div>
+        </div>
+        <noscript>
+          <style>
+            [data-records-toggle] { display: none; }
+            .records-panel { grid-template-rows: 1fr; opacity: 1; visibility: visible; }
+          </style>
+        </noscript>
       </section>
       <section class="wrap section quote">
         <blockquote>“Think nationally. Act locally.”</blockquote>

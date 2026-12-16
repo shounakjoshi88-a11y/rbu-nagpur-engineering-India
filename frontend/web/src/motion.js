@@ -226,6 +226,17 @@ if (upayPanel) {
   }
 }
 
+const recordsPanel = document.querySelector("#records-panel");
+if (recordsPanel) {
+  const toggle = document.querySelector("[data-records-toggle]");
+  toggle?.addEventListener("click", () => {
+    const open = recordsPanel.classList.toggle("open");
+    toggle.setAttribute("aria-expanded", String(open));
+    const label = toggle.querySelector("[data-records-label]");
+    if (label) label.textContent = open ? "Hide links" : "Show all links";
+  });
+}
+
 // No WebGL context or render loop on subpages, in the background or when paused.
 const hero = document.querySelector(".hero");
 if (hero) {

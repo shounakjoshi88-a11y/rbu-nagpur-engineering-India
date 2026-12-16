@@ -743,6 +743,51 @@ html[data-page="about"] .notes-intro {
   margin: 16px auto 0;
 }
 
+html[data-page="about"] .records-toggle {
+  margin-top: 16px;
+}
+
+html[data-page="about"] [data-records-toggle] .icon {
+  transition: transform 0.45s var(--ease);
+}
+
+html[data-page="about"] [data-records-toggle][aria-expanded="true"] .icon {
+  transform: rotate(180deg);
+}
+
+html[data-page="about"] .records-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    grid-template-rows 0.65s var(--ease),
+    opacity 0.5s ease,
+    visibility 0s 0.65s;
+}
+
+html[data-page="about"] .records-panel.open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+  transition:
+    grid-template-rows 0.65s var(--ease),
+    opacity 0.5s ease,
+    visibility 0s;
+}
+
+html[data-page="about"] .records-panel-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-page="about"] .records-panel,
+  html[data-page="about"] .upay-panel {
+    transition: none;
+  }
+}
+
 html[data-page="about"] .link-ledger {
   list-style: none;
   margin: 44px 0 0;

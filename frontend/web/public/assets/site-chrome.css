@@ -74,11 +74,13 @@ button {
   left: 16px;
   text-decoration: none;
 }
-[aria-pressed="true"],
-button:active,
-.site-back:active {
+[aria-pressed="true"] {
   background: var(--ink);
   color: var(--paper);
+}
+button:active,
+.site-back:active {
+  opacity: 0.7;
 }
 :focus-visible {
   outline: 3px solid var(--accent);

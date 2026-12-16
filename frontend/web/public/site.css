@@ -260,11 +260,16 @@ svg.icon {
   background: transparent;
   border-color: var(--ink);
 }
-.btn:active,
-.outline:active,
+.btn:active {
+  opacity: 0.85;
+}
+.outline:active {
+  background: var(--wash);
+  color: var(--ink);
+}
 .text-link:active {
-  background: var(--deep);
-  color: var(--paper);
+  background: transparent;
+  color: var(--accent);
 }
 .text-link {
   border-bottom: 1px solid var(--border);
@@ -893,10 +898,12 @@ textarea {
   .highlights a:hover h3 {
     color: var(--accent);
   }
-  .btn:hover,
+  .btn:hover {
+    opacity: 0.88;
+  }
   .close:hover {
-    background: var(--deep);
-    color: var(--paper);
+    color: var(--accent);
+    border-color: var(--accent);
   }
   .foot a:hover {
     color: var(--accent);
