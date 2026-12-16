@@ -96,6 +96,29 @@
         element("p", "where", row.venue),
         element("div", "story published", row.description),
       );
+      const spotTitle = (row.title || "").toLowerCase();
+      const spotName = spotTitle.includes("friendship")
+        ? "handprints"
+        : spotTitle.includes("balsadan") || spotTitle.includes("plant")
+          ? "sapling"
+          : spotTitle.includes("abhyudaya")
+            ? "open-stage"
+            : spotTitle.includes("chatbot") ||
+                spotTitle.includes("neurosync") ||
+                spotTitle.includes("infocepts") ||
+                spotTitle.includes("workshop")
+              ? "hands-on-engineering"
+              : "";
+      if (spotName) {
+        const spot = element("img", "lively-art event-spot");
+        spot.src = "/art/" + spotName + ".svg";
+        spot.alt = "";
+        spot.setAttribute("aria-hidden", "true");
+        spot.loading = "lazy";
+        spot.width = 200;
+        spot.height = 200;
+        info.append(spot);
+      }
     }
     article.append(info);
     return article;

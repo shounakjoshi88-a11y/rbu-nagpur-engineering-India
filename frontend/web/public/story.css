@@ -1511,9 +1511,108 @@ html[data-page="about"] .quote .brand-icon {
   }
 }
 
-@media (max-width: 800px) {
-  .contact-poster {
-    grid-template-columns: 1fr;
+/* Events and team pack spots */
+.hero-route {
+  display: block;
+  width: 190px;
+  height: auto;
+  margin-top: 22px;
+}
+
+.event-bunting {
+  display: block;
+  width: min(760px, 100%);
+  height: clamp(64px, 9vw, 110px);
+  object-fit: cover;
+  object-position: center 18%;
+  margin-inline: auto;
+}
+
+.tools-spot {
+  display: none;
+}
+
+@media (min-width: 1100px) {
+  .tools-spot {
+    display: block;
+    width: 88px;
+    height: 88px;
+    flex: none;
+  }
+}
+
+.event-spot {
+  width: 112px;
+  height: 112px;
+  object-fit: contain;
+  margin-top: 18px;
+}
+
+.closing-vine {
+  height: 120px;
+  width: auto;
+  flex: none;
+}
+
+.team-hero-spots {
+  display: flex;
+  gap: 18px;
+  margin-top: 26px;
+}
+
+.team-hero-spots img {
+  width: 84px;
+  height: 84px;
+}
+
+.team-group-head:has(.group-art) {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 20px;
+}
+
+.team-group-head:has(.group-art) .label {
+  grid-column: 1;
+}
+
+.team-group-head:has(.group-art) h2 {
+  grid-column: 1;
+}
+
+.team-group-head:has(.group-art) .group-art {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+.group-art {
+  width: 88px;
+  height: 88px;
+  flex: none;
+}
+
+@media (max-width: 700px) {
+  .hero-route {
+    width: 150px;
+  }
+
+  .closing-vine {
+    height: 88px;
+  }
+
+  .team-hero-spots img {
+    width: 64px;
+    height: 64px;
+  }
+
+  .group-art {
+    width: 64px;
+    height: 64px;
+  }
+
+  .event-spot {
+    width: 88px;
+    height: 88px;
   }
 }
 
