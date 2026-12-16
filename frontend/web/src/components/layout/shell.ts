@@ -26,8 +26,8 @@ export function header(active: string) {
           <span aria-hidden="true"></span>
           <img
             class="rbu"
-            width="1728"
-            height="608"
+            width="3456"
+            height="1216"
             src="/media/university.webp"
             alt="Ramdeobaba University, Nagpur"
           />
