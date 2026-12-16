@@ -1577,7 +1577,7 @@ html[data-page="about"] .quote .brand-icon {
   right: 2%;
   top: 50%;
   transform: translateY(-50%);
-  width: min(340px, 36%);
+  width: min(372px, 39%);
   height: auto;
   z-index: -1;
   transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
