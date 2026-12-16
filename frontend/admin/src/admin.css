@@ -137,7 +137,9 @@ button {
   background: transparent;
   transition:
     background-color 0.15s,
-    color 0.15s;
+    color 0.15s,
+    opacity 0.18s,
+    transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 button:disabled {
   opacity: 0.6;
@@ -242,10 +244,15 @@ button:disabled {
     background: var(--deep);
     color: var(--surface);
   }
+
+  .btn:hover {
+    transform: translateY(-1px) scale(1.02);
+  }
 }
-button:active {
-  background: var(--deep);
-  color: var(--surface);
+button:active,
+a.btn:active {
+  transform: scale(0.94);
+  opacity: 0.85;
 }
 h1,
 h2,
@@ -545,6 +552,17 @@ input::file-selector-button {
 @media (prefers-reduced-motion: reduce) {
   #heads-up {
     transition: none;
+  }
+
+  button,
+  a.btn {
+    transition: none;
+  }
+
+  .btn:hover,
+  button:active,
+  a.btn:active {
+    transform: none;
   }
 }
 .chip,
