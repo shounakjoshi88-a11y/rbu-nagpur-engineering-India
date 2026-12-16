@@ -1375,28 +1375,31 @@ html[data-page="about"] .quote .brand-icon {
   outline: none;
 }
 
-/* Contact poster plate: artwork with a single caption line */
-.contact-poster {
-  display: grid;
-  justify-items: center;
-  gap: 22px;
-  margin-inline: auto;
-  padding-block: clamp(40px, 5vw, 72px);
-  text-align: center;
+/* Contact hero: poster art beside the heading */
+.opening>.wrap.contact-hero {
+  grid-template-columns: minmax(0, 400px) 1fr;
+  gap: clamp(36px, 6vw, 88px);
 }
 
-.contact-poster img {
-  width: min(360px, 100%);
+.contact-hero-art {
+  margin: 0;
+}
+
+.contact-hero-art img {
+  width: 100%;
   height: auto;
   aspect-ratio: 4 / 5;
 }
 
-.contact-poster-copy {
-  font:
-    italic 500 clamp(1.12rem, 1.7vw, 1.35rem)/1.5 var(--serif);
-  letter-spacing: -0.01em;
-  color: var(--copy);
-  max-width: 44ch;
+@media (max-width: 800px) {
+  .opening>.wrap.contact-hero {
+    grid-template-columns: 1fr;
+  }
+
+  .contact-hero-art {
+    order: 2;
+    max-width: 340px;
+  }
 }
 
 /* Lively spot illustrations: static art, one slight lift on hover */
