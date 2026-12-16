@@ -18,6 +18,13 @@ function navigation(active: string, includeJoin = true) {
 }
 
 export function header(active: string) {
+  const joinButton =
+    active === "join"
+      ? ""
+      : `<a class="btn nav-join" href="join.html">
+          Join us
+          <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
+        </a>`;
   return `<a class="skip" href="#main">Skip to content</a>
     <header class="top">
       <div class="wrap bar">
@@ -33,10 +40,7 @@ export function header(active: string) {
           />
         </a>
         <nav class="desktop" aria-label="Primary">${navigation(active, false)}</nav>
-        <a class="btn nav-join" href="join.html"${current(active, "join")}>
-          Join us
-          <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
-        </a>
+        ${joinButton}
         <details class="menu">
           <summary aria-label="Navigation menu">
             <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#menu"></use></svg

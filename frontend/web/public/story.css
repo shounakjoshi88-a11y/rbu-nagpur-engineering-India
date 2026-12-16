@@ -1616,7 +1616,12 @@ html[data-page="about"] .quote .brand-icon {
 
   .btn:hover {
     border-color: var(--deep);
+    color: var(--paper);
     transform: translateY(-1px) scale(1.02);
+  }
+
+  .btn.outline:hover {
+    color: var(--ink);
   }
 
   .desktop a:hover:after {
