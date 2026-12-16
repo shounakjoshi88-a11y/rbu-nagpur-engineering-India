@@ -1511,7 +1511,7 @@ html[data-page="about"] .quote .brand-icon {
   }
 }
 
-/* Events pack spots */
+/* Events pack card spots, matched to each event theme */
 .event-spot {
   width: 112px;
   height: 112px;
