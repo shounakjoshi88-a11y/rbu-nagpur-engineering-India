@@ -1167,13 +1167,6 @@ html[data-page="about"] .quote .brand-icon {
 }
 
 /* Contact page: correspondence ledger + quiet underline form */
-.hero-contact-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 32px;
-  margin-top: 28px;
-}
-
 .wrap.contact {
   grid-template-columns: 1.05fr 0.95fr;
   gap: clamp(40px, 6vw, 96px);
@@ -1190,13 +1183,6 @@ html[data-page="about"] .quote .brand-icon {
 
 .contact-head h2 {
   font-size: clamp(2rem, 3.1vw, 3.3rem);
-}
-
-.contact-intro {
-  margin: 0;
-  color: var(--copy);
-  font-size: 1.05rem;
-  max-width: 40ch;
 }
 
 .contact .channels {
@@ -1389,39 +1375,28 @@ html[data-page="about"] .quote .brand-icon {
   outline: none;
 }
 
-/* Contact poster plate: reaching out, in the same plate pattern as Join */
+/* Contact poster plate: artwork with a single caption line */
 .contact-poster {
   display: grid;
-  grid-template-columns: minmax(0, 420px) 1fr;
-  gap: clamp(32px, 6vw, 88px);
-  align-items: center;
+  justify-items: center;
+  gap: 22px;
   margin-inline: auto;
   padding-block: clamp(40px, 5vw, 72px);
+  text-align: center;
 }
 
 .contact-poster img {
-  width: 100%;
+  width: min(360px, 100%);
   height: auto;
   aspect-ratio: 4 / 5;
 }
 
-.contact-poster-copy h2 {
-  font-size: clamp(1.9rem, 3vw, 3rem);
-  margin-bottom: 16px;
-}
-
-.contact-poster-copy>p:not(.label) {
+.contact-poster-copy {
+  font:
+    italic 500 clamp(1.12rem, 1.7vw, 1.35rem)/1.5 var(--serif);
+  letter-spacing: -0.01em;
   color: var(--copy);
-  font-size: 1.08rem;
-  max-width: 52ch;
-}
-
-.contact-poster-links {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 14px 28px;
-  margin-top: 28px;
+  max-width: 44ch;
 }
 
 /* Lively spot illustrations: static art, one slight lift on hover */
@@ -1446,6 +1421,10 @@ html[data-page="about"] .quote .brand-icon {
 .form-actions .note {
   margin: 0;
   flex: 1 1 200px;
+}
+
+.form-actions .note:empty {
+  display: none;
 }
 
 .form-head {
