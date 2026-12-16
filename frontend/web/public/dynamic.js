@@ -112,12 +112,6 @@
       img.loading = "eager";
       img.removeAttribute("srcset");
     }
-    if (team) {
-      const link = element("a", "btn", "Get in touch");
-      link.href = "contact.html";
-      link.append(icon("arrow-up-right"));
-      copy.append(link);
-    }
     detail.replaceChildren(media, copy);
     dialog.showModal();
     dialog.scrollTop = 0;
@@ -155,6 +149,11 @@
         count++;
       }
     }
+    // Hide a group section only when it has cards and none match. Empty placeholder groups stay visible.
+    for (const section of root.querySelectorAll("[data-group]")) {
+      const members = section.querySelectorAll("article");
+      section.hidden = members.length > 0 && [...members].every((card) => card.hidden);
+    }
     status.textContent = count + (team ? " member" : " event") + (count === 1 ? "" : "s");
     empty.hidden = count !== 0;
     root.classList.toggle("no-results", !count);
@@ -163,7 +162,8 @@
 
   function activate(box) {
     box.classList.add("interactive");
-    cards = [...box.children];
+    // Cards may sit inside group sections (team page), so collect the articles themselves.
+    cards = [...box.querySelectorAll("article")];
     const groups = new Set();
     for (const card of cards) {
       if (team) card.dataset.category = card.querySelector(".role").textContent.trim();
