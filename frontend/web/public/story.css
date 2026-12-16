@@ -1391,6 +1391,25 @@ html[data-page="about"] .quote .brand-icon {
   aspect-ratio: 4 / 5;
 }
 
+.contact-hero-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 28px;
+  margin-top: 28px;
+}
+
+@media (max-width: 600px) {
+  .contact-hero-links {
+    gap: 10px 16px;
+  }
+
+  .contact-hero-links .btn {
+    padding: 10px 14px;
+    font-size: 0.9rem;
+  }
+}
+
 @media (max-width: 800px) {
   .opening>.wrap.contact-hero {
     grid-template-columns: 1fr;
