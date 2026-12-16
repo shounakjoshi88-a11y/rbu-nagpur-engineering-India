@@ -452,29 +452,39 @@ body:after {
      which breaks the draw-on math under preserveAspectRatio="none". */
 }
 
+.root-guide {
+  stroke: none;
+}
+
 .root-main {
-  stroke: #302e29;
-  stroke-width: 4.5;
+  stroke: #3a3229;
+  stroke-width: 3.2;
 }
 
 .root-accent {
-  stroke: var(--orange, #d97757);
-  stroke-width: 2.2;
+  stroke: #5a4c39;
+  stroke-width: 1.8;
 }
 
 .root-companion {
-  stroke: #302e29;
-  stroke-width: 2.2;
+  stroke: #463c30;
+  stroke-width: 1.6;
 }
 
 .root-thin {
-  stroke: #302e29;
-  stroke-width: 1.7;
+  stroke: #5a4c39;
+  stroke-width: 1.2;
 }
 
 .root-branch {
-  stroke: #302e29;
-  stroke-width: 1.8;
+  stroke: #4a4032;
+  stroke-width: 1;
+}
+
+.root-hair {
+  stroke: #75664d;
+  stroke-width: 0.55;
+  opacity: 0.8;
 }
 
 .root-leaf {
