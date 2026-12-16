@@ -739,6 +739,10 @@ html[data-page="about"] .festival span[lang="sa"] {
 }
 
 /* About: official links ledger and the UPAY expanding panel. */
+html[data-page="about"] .notes .label {
+  margin-inline: auto;
+}
+
 html[data-page="about"] .notes-intro {
   margin: 16px auto 0;
 }
