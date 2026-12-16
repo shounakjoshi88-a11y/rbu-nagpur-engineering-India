@@ -657,36 +657,50 @@ body:after {
   color: var(--copy);
 }
 
-.network-inner {
-  display: grid;
-  grid-template-columns: 1fr 2.4fr;
-  gap: clamp(28px, 5vw, 72px);
-  align-items: start;
-  padding-block: clamp(44px, 5vw, 68px);
+.network-plate {
+  position: relative;
+  margin: 0;
 }
 
-.network .label {
-  margin-bottom: 0;
-  padding-top: 12px;
+.network-plate img {
+  width: 100%;
+  height: clamp(330px, 60vh, 560px);
+  object-fit: cover;
+  object-position: center 32%;
 }
 
-.network-statement {
+.network-plate figcaption {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  padding: 56px var(--gutter) 22px;
+  background: linear-gradient(to top, rgb(20 20 19 / 0.72), transparent);
+  color: var(--paper);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.network-plate .plate-kicker {
   font:
-    440 clamp(1.5rem, 2.5vw, 2.2rem)/1.35 var(--serif);
-  letter-spacing: -0.02em;
-  color: var(--ink);
-  max-width: none;
-  text-wrap: pretty;
+    550 0.72rem/1.4 "Geist",
+    sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--orange);
+}
+
+.network-plate .plate-caption {
+  font:
+    440 clamp(1.05rem, 1.6vw, 1.35rem)/1.4 var(--serif);
+  letter-spacing: -0.015em;
+  max-width: 46ch;
 }
 
 @media (max-width: 800px) {
-  .network-inner {
-    grid-template-columns: 1fr;
-    gap: 18px;
-  }
-
-  .network .label {
-    padding-top: 0;
+  .network-plate img {
+    height: clamp(300px, 52vh, 420px);
+    object-position: center 28%;
   }
 }
 
