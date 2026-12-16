@@ -1364,6 +1364,47 @@ html[data-page="about"] .quote .brand-icon {
   outline: none;
 }
 
+/* Contact poster plate: reaching out, in the same plate pattern as Join */
+.contact-poster {
+  display: grid;
+  grid-template-columns: minmax(0, 420px) 1fr;
+  gap: clamp(32px, 6vw, 88px);
+  align-items: center;
+  margin-inline: auto;
+  padding-block: clamp(40px, 5vw, 72px);
+}
+
+.contact-poster img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 5;
+}
+
+.contact-poster-copy h2 {
+  font-size: clamp(1.9rem, 3vw, 3rem);
+  margin-bottom: 16px;
+}
+
+.contact-poster-copy>p:not(.label) {
+  color: var(--copy);
+  font-size: 1.08rem;
+  max-width: 52ch;
+}
+
+.contact-poster-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 28px;
+  margin-top: 28px;
+}
+
+@media (max-width: 800px) {
+  .contact-poster {
+    grid-template-columns: 1fr;
+  }
+}
+
 .campus-band {
   padding-block: clamp(36px, 5vw, 56px);
 }
