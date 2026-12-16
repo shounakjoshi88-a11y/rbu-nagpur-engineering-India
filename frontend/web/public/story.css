@@ -1399,6 +1399,79 @@ html[data-page="about"] .quote .brand-icon {
   margin-top: 28px;
 }
 
+/* Lively spot illustrations: static art, one slight lift on hover */
+.lively-art {
+  transition: transform 0.45s var(--ease);
+}
+
+@media (hover: hover) {
+  .lively-art:hover {
+    transform: translateY(-4px) rotate(-2deg) scale(1.04);
+  }
+}
+
+.form-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px 20px;
+  margin-top: 4px;
+}
+
+.form-actions .note {
+  margin: 0;
+  flex: 1 1 200px;
+}
+
+.form-bird {
+  width: 112px;
+  height: 112px;
+  margin-left: auto;
+}
+
+.campus-address-block {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.campus-letterbox {
+  width: 96px;
+  height: 96px;
+  flex: none;
+}
+
+.join-steps-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+.join-chai {
+  width: 124px;
+  height: 124px;
+  flex: none;
+}
+
+@media (max-width: 900px) {
+  .campus-letterbox {
+    display: none;
+  }
+}
+
+@media (max-width: 700px) {
+  .join-chai {
+    width: 92px;
+    height: 92px;
+  }
+
+  .form-bird {
+    width: 80px;
+    height: 80px;
+  }
+}
+
 @media (max-width: 800px) {
   .contact-poster {
     grid-template-columns: 1fr;
@@ -2275,6 +2348,14 @@ html[data-page="about"] .quote .brand-icon {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .lively-art {
+    transition: none;
+  }
+
+  .lively-art:hover {
+    transform: none;
+  }
+
   .timeline .strand {
     animation: none;
   }
