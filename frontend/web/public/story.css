@@ -1594,6 +1594,8 @@ html[data-page="about"] .quote .brand-icon {
     transform: none;
     width: min(280px, 80%);
     margin-top: 20px;
+    margin-inline: auto;
+    justify-self: center;
     z-index: auto;
   }
 
