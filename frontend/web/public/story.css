@@ -655,30 +655,27 @@ body:after {
 .network {
   background: var(--wash);
   color: var(--copy);
+  padding-block: clamp(48px, 6vw, 84px);
 }
 
 .network-plate {
-  position: relative;
-  margin: 0;
+  margin-inline: auto;
 }
 
 .network-plate img {
   width: 100%;
-  height: clamp(330px, 60vh, 560px);
+  aspect-ratio: 21 / 9;
   object-fit: cover;
-  object-position: center 32%;
+  object-position: center 30%;
+  border-radius: 2px;
 }
 
 .network-plate figcaption {
-  position: absolute;
-  inset-inline: 0;
-  bottom: 0;
-  padding: 56px var(--gutter) 22px;
-  background: linear-gradient(to top, rgb(20 20 19 / 0.72), transparent);
-  color: var(--paper);
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-top: 16px;
 }
 
 .network-plate .plate-kicker {
@@ -687,20 +684,22 @@ body:after {
     sans-serif;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--orange);
+  color: var(--accent);
+  white-space: nowrap;
 }
 
 .network-plate .plate-caption {
   font:
-    440 clamp(1.05rem, 1.6vw, 1.35rem)/1.4 var(--serif);
+    440 clamp(1.02rem, 1.5vw, 1.2rem)/1.45 var(--serif);
   letter-spacing: -0.015em;
-  max-width: 46ch;
+  color: var(--ink);
+  max-width: 54ch;
 }
 
 @media (max-width: 800px) {
   .network-plate img {
-    height: clamp(300px, 52vh, 420px);
-    object-position: center 28%;
+    aspect-ratio: 16 / 11;
+    object-position: center 26%;
   }
 }
 
