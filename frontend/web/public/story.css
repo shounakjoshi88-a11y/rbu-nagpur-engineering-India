@@ -1179,23 +1179,36 @@ html[data-page="about"] .quote .brand-icon {
   gap: clamp(40px, 6vw, 96px);
 }
 
+.contact-head {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px 48px;
+  padding-bottom: 26px;
+}
+
+.contact-head h2 {
+  font-size: clamp(2rem, 3.1vw, 3.3rem);
+}
+
 .contact-intro {
-  margin-top: 14px;
+  margin: 0;
   color: var(--copy);
   font-size: 1.05rem;
-  max-width: 46ch;
+  max-width: 40ch;
 }
 
 .contact .channels {
-  margin-top: clamp(28px, 4vw, 44px);
+  margin-top: 6px;
 }
 
 .contact .channels>div {
   display: grid;
-  grid-template-columns: 46px 1fr;
-  gap: 18px;
-  align-items: start;
-  padding-block: 22px;
+  grid-template-columns: 96px 1fr;
+  gap: 20px;
+  align-items: center;
+  padding-block: 20px;
   border-top: 1px solid var(--line);
 }
 
@@ -1203,14 +1216,9 @@ html[data-page="about"] .quote .brand-icon {
   border-bottom: 1px solid var(--line);
 }
 
-.contact .channels>div>.icon {
-  width: 44px;
-  height: 44px;
-  padding: 11px;
-  margin: 2px 0 0;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  color: var(--accent);
+.channel-art {
+  width: 96px;
+  height: 96px;
 }
 
 .channel-label {
@@ -1251,6 +1259,23 @@ html[data-page="about"] .quote .brand-icon {
 
 .social-ledger {
   margin-top: 36px;
+}
+
+.social-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.social-head .channel-label {
+  margin-bottom: 0;
+}
+
+.social-chai {
+  width: 76px;
+  height: 76px;
+  flex: none;
 }
 
 .social-row {
@@ -1423,21 +1448,16 @@ html[data-page="about"] .quote .brand-icon {
   flex: 1 1 200px;
 }
 
+.form-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+}
+
 .form-bird {
   width: 112px;
   height: 112px;
-  margin-left: auto;
-}
-
-.campus-address-block {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-}
-
-.campus-letterbox {
-  width: 96px;
-  height: 96px;
   flex: none;
 }
 
@@ -1452,12 +1472,6 @@ html[data-page="about"] .quote .brand-icon {
   width: 124px;
   height: 124px;
   flex: none;
-}
-
-@media (max-width: 900px) {
-  .campus-letterbox {
-    display: none;
-  }
 }
 
 @media (max-width: 700px) {
@@ -1513,8 +1527,25 @@ html[data-page="about"] .quote .brand-icon {
     grid-template-columns: 1fr;
   }
 
+  .contact-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
   .field-row {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .contact .channels>div {
+    grid-template-columns: 80px 1fr;
+  }
+
+  .channel-art {
+    width: 80px;
+    height: 80px;
   }
 }
 
