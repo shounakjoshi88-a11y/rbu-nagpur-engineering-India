@@ -718,9 +718,9 @@ html[data-page="about"] .partner {
   background: transparent;
 }
 
-html[data-page="about"] .partner img {
+html[data-page="about"] .partner .partner-logo {
   width: 78%;
-  mix-blend-mode: multiply;
+  height: auto;
 }
 
 html[data-page="about"] .festival {
@@ -1381,6 +1381,42 @@ html[data-page="about"] .festival span[lang="sa"] {
   }
 }
 
+@keyframes about-rise {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes about-photo {
+  from {
+    opacity: 0.55;
+    transform: scale(1.035);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes about-logo {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   html {
     scroll-behavior: smooth;
@@ -1453,6 +1489,37 @@ html[data-page="about"] .festival span[lang="sa"] {
 
   .enter {
     animation-duration: 0.62s;
+  }
+
+  /* About: slower, softer reveals than the standard letterpress. */
+  html[data-page="about"] .opening h1,
+  html[data-page="about"] .opening .lead,
+  html[data-page="about"] .opening .btn {
+    animation-duration: 1.1s;
+  }
+
+  html[data-page="about"] .arch {
+    animation-duration: 1.5s;
+  }
+
+  html[data-page="about"] .enter {
+    animation: about-rise 1.05s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  html[data-page="about"] .split.enter > img {
+    animation: about-photo 1.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  html[data-page="about"] .split.enter .partner-logo {
+    animation: about-logo 1.3s 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  html[data-page="about"] .steps li.enter:nth-child(3n + 2) {
+    animation-delay: 0.14s;
+  }
+
+  html[data-page="about"] .steps li.enter:nth-child(3n) {
+    animation-delay: 0.28s;
   }
 
   .timeline .bud {

@@ -205,7 +205,7 @@ const appear = new IntersectionObserver(
   { threshold: 0.08 },
 );
 for (const el of main.querySelectorAll(
-  ".jobs > div, .steps li, .team article, .split:not(.intro), .history-title, .closing .spread, .channels > div, .committee > div, .mentor",
+  ".jobs > div, .steps li, .team article, .split:not(.intro), .history-title, .closing .spread, .channels > div, .committee > div, .mentor, .network, .festival, .notes, .quote",
 ))
   appear.observe(el);
 
