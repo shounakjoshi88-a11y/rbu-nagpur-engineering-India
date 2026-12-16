@@ -260,6 +260,77 @@ body:after {
   justify-content: space-between;
   align-items: center;
   padding-block: clamp(52px, 5.85vw, 96px);
+  position: relative;
+}
+
+/* Botanical ornaments from the supplied SVG set */
+.botanical {
+  position: absolute;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.history-title .botanical-left {
+  left: calc(-1 * var(--gutter) + 6px);
+  bottom: -14px;
+  width: clamp(64px, 7vw, 88px);
+  height: auto;
+  opacity: 0.8;
+}
+
+.history-title .botanical-right {
+  right: calc(-1 * var(--gutter) + 6px);
+  bottom: -14px;
+  width: clamp(58px, 6vw, 80px);
+  height: auto;
+  opacity: 0.75;
+}
+
+/* Friend group plate on Join: a circle of students planning together */
+.join-friends {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: clamp(24px, 4vw, 56px);
+  align-items: center;
+  padding-block: clamp(40px, 5vw, 72px);
+}
+
+.join-friends img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+}
+
+.join-friends figcaption .label {
+  display: block;
+  margin-bottom: 14px;
+}
+
+.join-friends figcaption p {
+  font:
+    440 clamp(1.05rem, 1.5vw, 1.25rem)/1.55 var(--serif);
+  letter-spacing: -0.015em;
+  color: var(--ink);
+  max-width: 42ch;
+}
+
+@media (max-width: 800px) {
+  .join-friends {
+    grid-template-columns: 1fr;
+  }
+}
+
+.map-pin {
+  display: inline-block;
+  width: 16px;
+  height: auto;
+  margin-right: 4px;
+}
+
+@media (max-width: 1100px) {
+  .botanical {
+    display: none;
+  }
 }
 
 .history-title .lead {
@@ -429,10 +500,36 @@ body:after {
   top: -1px;
   bottom: -1px;
   left: 50%;
-  transform: translateX(-50%);
+  transform: translateX(-50%) scaleX(var(--flip, 1));
+  transform-origin: 50% 0%;
   pointer-events: none;
   z-index: -1;
   --progress: 1;
+  --flip: 1;
+  animation: vine-twist 7s ease-in-out infinite alternate;
+}
+
+.timeline article:nth-child(even) .strand {
+  --flip: -1;
+}
+
+.timeline article:nth-child(3n + 2) .strand {
+  animation-duration: 8.5s;
+  animation-delay: -2.5s;
+}
+
+.timeline article:nth-child(3n + 3) .strand {
+  animation-duration: 9.5s;
+  animation-delay: -5s;
+}
+
+@keyframes vine-twist {
+  from {
+    transform: translateX(-50%) scaleX(var(--flip, 1)) rotate(-1.6deg);
+  }
+  to {
+    transform: translateX(-50%) scaleX(var(--flip, 1)) rotate(1.6deg);
+  }
 }
 
 /* Roots draw themselves in as you scroll (see drawStrand in motion.js):
@@ -515,10 +612,6 @@ body:after {
   opacity: 0;
   transition: opacity 0.25s ease;
   pointer-events: none;
-}
-
-.timeline article:nth-child(even) .strand {
-  transform: translateX(-50%) scaleX(-1);
 }
 
 .bud {
@@ -1889,6 +1982,10 @@ html[data-page="about"] .quote .brand-icon {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .timeline .strand {
+    animation: none;
+  }
+
   .root-tip {
     display: none;
   }
