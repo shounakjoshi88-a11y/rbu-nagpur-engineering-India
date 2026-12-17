@@ -2228,6 +2228,13 @@ html[data-page="about"] .quote .brand-icon {
 }
 
 @media (max-width: 740px) {
+  :root {
+    /* Centre line of the mobile roots rail. The roots clip is 56px wide,
+       so 32px also puts its right edge on the 60px article content inset
+       used by rows at this width. */
+    --rail: 32px;
+  }
+
   .hero {
     display: flex;
     flex-direction: column-reverse;
@@ -2349,7 +2356,7 @@ html[data-page="about"] .quote .brand-icon {
   }
 
   .timeline .bud {
-    left: 38px;
+    left: var(--rail);
     width: 32px;
     height: 32px;
   }
@@ -2357,7 +2364,7 @@ html[data-page="about"] .quote .brand-icon {
   /* motion.js centres buds on the strand bundle with an inline left; in
      gallery view the roots are hidden, so restore the plain rail position. */
   .gallery .bud {
-    left: 38px !important;
+    left: var(--rail) !important;
   }
 
   .timeline article h2,
@@ -2379,18 +2386,18 @@ html[data-page="about"] .quote .brand-icon {
     background-image: url("/art/bough-small.webp");
     background-size: 710px 142px;
     /* Put the long bottom-exit bundle (display x 354.2 in the 710px tile)
-       38px from the canopy's left edge, where the mobile rail sits. The
-       home canopy is full-bleed, so it also spans the wrap gutter; the
-       Events canopy already starts at the gutter (rule below). motion.js
-       aligns the animated strands to this bundle's bottom-edge exits. */
-    background-position: calc(var(--gutter) - 316.2px) 0;
+       on the mobile rail. The home canopy is full-bleed, so it also spans
+       the wrap gutter; the Events canopy already starts at the gutter
+       (rule below). motion.js aligns the animated strands to this bundle's
+       bottom-edge exits. */
+    background-position: calc(var(--gutter) + var(--rail) - 354.2px) 0;
     background-repeat: repeat-x;
   }
 
   .directory .canopy {
     /* This canopy already starts at the wrap gutter, so the bundle only
-       needs the 38px rail offset. */
-    background-position: -316.2px 0;
+       needs the rail offset from the canopy's left edge. */
+    background-position: calc(var(--rail) - 354.2px) 0;
   }
 
   .directory .tools {
@@ -2477,6 +2484,12 @@ html[data-page="about"] .quote .brand-icon {
 }
 
 @media (max-width: 380px) {
+  :root {
+    /* Narrow rows pull the content inset in from 60px to 48px; move the
+       rail by the same 12px so the 56px clip still ends on that edge. */
+    --rail: 20px;
+  }
+
   .hero .actions {
     gap: 13px;
   }

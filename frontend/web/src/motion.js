@@ -100,11 +100,14 @@ function mountRoots(el, width = 96) {
   el.appendChild(clip);
   let H = 0, shown = 0;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Mobile rail centre comes from story.css (--rail) so the static canopy
+  // slice, the generated roots and the medallion share one line.
+  const mobileRail = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rail')) || 32;
   const layout = () => {
     // On mobile the timeline rail runs down the left edge, not the centre.
     const mobile = matchMedia('(max-width: 740px)').matches;
     const w = mobile ? 56 : width;
-    clip.style.left = mobile ? '38px' : '50%';
+    clip.style.left = mobile ? mobileRail() + 'px' : '50%';
     clip.style.top = mobile ? '-44px' : '-36px';
     // On mobile the vine draws over the canopy's lower whitespace so each
     // strand visibly continues its static tip instead of hiding behind it.
@@ -185,8 +188,15 @@ function mountRoots(el, width = 96) {
         .sort((a, b) => a - b);
       if (!xs.length) return;
       const mid = xs[Math.floor(xs.length / 2)];
-      const rel = Math.max(18, Math.min(58, clipRect.left - rr.left + mid));
-      bud.style.left = rel.toFixed(1) + 'px';
+      const rel = clipRect.left - rr.left + mid;
+      // The 32px medallion has a 5px paper ring, so its visual radius is
+      // 21px. Keep it at least 3px left of the row's content edge and 6px
+      // inside the viewport; clamp only rows whose strand drift would carry
+      // it past those limits.
+      const inset = parseFloat(getComputedStyle(row).paddingLeft) || 0;
+      const minRel = 27 - rr.left;
+      const maxRel = inset - 24;
+      bud.style.left = Math.max(minRel, Math.min(maxRel, rel)).toFixed(1) + 'px';
     });
   };
   new ResizeObserver(() => { H = el.clientHeight; clip.innerHTML = rootsSVG(H, layout()); alignToCanopy(); if (still) shown = H; }).observe(el);
