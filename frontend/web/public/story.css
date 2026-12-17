@@ -2626,6 +2626,11 @@ html[data-page="about"] .quote .brand-icon {
     padding: 5px 12px;
   }
 
+  .directory .chapter-track {
+    margin-inline: calc(-1 * var(--gutter));
+    padding-inline: 12px;
+  }
+
   .chapter-track select {
     min-width: 0;
     padding-inline: 2px;
