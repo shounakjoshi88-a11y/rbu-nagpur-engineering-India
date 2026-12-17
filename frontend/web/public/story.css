@@ -2336,12 +2336,16 @@ html[data-page="about"] .quote .brand-icon {
     width: 30px;
   }
 
+  /* Row content (photos, the bud medallion) paints above the roots as it
+     does on desktop, so the strands pass behind the flower instead of
+     across it. The clip stays above the canopy overlap (z-index 2). */
   .timeline article {
     display: flex;
     flex-direction: column;
     gap: 26px;
     align-items: stretch;
     padding: 28px 6px 28px 60px;
+    z-index: 3;
   }
 
   .timeline .bud {
