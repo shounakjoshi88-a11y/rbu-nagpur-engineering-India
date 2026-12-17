@@ -106,8 +106,10 @@ npx --yes vercel --prod --yes
 
 `frontend/web/vercel.json` and `frontend/admin/vercel.json` both send CSP, `X-Frame-Options:
 DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` and
-`Permissions-Policy: camera=(), microphone=(), geolocation=()`. The exact policies are documented
-in [website.md](website.md) and [admin-app.md](admin-app.md).
+`Permissions-Policy: camera=(), microphone=(), geolocation=()`. The admin app additionally sends
+`Strict-Transport-Security: max-age=63072000; includeSubDomains` and injects the same CSP as a
+meta tag in the Android build. The exact policies are documented in [website.md](website.md) and
+[admin-app.md](admin-app.md).
 
 If the Supabase project ref ever changes, update all of these together:
 
@@ -149,6 +151,7 @@ the source of truth:
 | 6 | `20261211080000_deep_audit_fixes.sql` |
 | 7 | `20261216090000_add_device_tokens.sql` |
 | 8 | `20261217090000_auth_domain_guard.sql` |
+| 9 | `20261218090000_security_audit_fixes.sql` |
 
 Apply new migrations with the Supabase CLI (`supabase db push`) or by running the SQL file in the
 dashboard SQL editor, in filename order. Never edit an already-applied migration. Check the live
@@ -220,7 +223,8 @@ not enabled"}`, the Google provider is not enabled in the EI Supabase project ye
 
 The Owner account `25joshiss_1@rbunagpur.in` is seeded in `public.owner_emails` by migration 8.
 The first Google sign-in with that address creates a profile with role `owner`. The legacy Gmail
-owner account was demoted and is rejected by the domain guard. See
+owner account was removed from the database on 2026-12-18, and the domain guard rejects any
+non-institutional account. See
 [authentication.md](authentication.md#owner-bootstrap-and-recovery) for manual recovery SQL.
 
 ### Free-tier limits and pausing

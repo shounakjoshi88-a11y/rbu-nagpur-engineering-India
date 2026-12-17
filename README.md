@@ -341,8 +341,10 @@ in [docs/database.md](docs/database.md).
   and blocks changing an account's email to a non-institutional address.
 - The database has no password provider UI in EI Admin. Sign-in is Google OAuth only.
 - Legacy non-institutional owners were demoted to `user` by migration
-  `20261217090000_auth_domain_guard.sql`. The old Gmail owner login is rejected with HTTP 403 and
-  `{"error":"Use your @rbunagpur.in Google account."}`.
+  `20261217090000_auth_domain_guard.sql`, and the old personal Gmail owner account was removed
+  from the database on 2026-12-18. Any other non-institutional account is rejected with HTTP 403
+  and `{"error":"Use your @rbunagpur.in Google account."}`. Only the RBU owner account remains in
+  `auth.users`.
 - The Owner's RBU account (`25joshiss_1@rbunagpur.in`) is bootstrapped through `owner_emails`:
   `handle_new_user()` assigns the `owner` role when that email first signs in. Existing auth
   accounts matching `owner_emails` are promoted by the migration.
@@ -653,9 +655,10 @@ stage:
 - `minSdkVersion 26` (Android 8.0), `targetSdkVersion 36`, `compileSdkVersion 37`.
 - Tested end-to-end on Android 9 (API 28) and Android 16 (API 36, Realme RMX5004, 1080x2400,
   120 Hz). Install and test builds only into the EI Admin app on the user's phone.
-- Capacitor config: `webDir: "dist"`, `androidScheme: "http"`, `cleartext: true` so local development
-  can reach `http://127.0.0.1` or a LAN backend. Production uses
-  `VITE_API_URL=https://rbu-nagpur-api.vercel.app` over HTTPS.
+- Capacitor config: `webDir: "dist"`, `androidScheme: "http"`, `cleartext: false`.
+  `network_security_config.xml` permits cleartext only for loopback hosts so local development
+  can reach `http://127.0.0.1`; production uses `VITE_API_URL=https://rbu-nagpur-api.vercel.app`
+  over HTTPS.
 - Plugins registered: `@capacitor/android`, `@capacitor/app`, `@capacitor/browser`,
   `@capacitor/camera`, `@capacitor/local-notifications`, `@capacitor/push-notifications`,
   `@capacitor/core`.
@@ -906,6 +909,7 @@ Supabase free project `oyqaczokmcryycxbwjia`, region `ap-south-1`, cost $0/month
 | 6 | `20261211080000_deep_audit_fixes.sql` | GUC-based invite grant; atomic invite claim; profile email/id guard; content freeze guards; audit actor email forcing; policy tightening; notification type CHECK; image URL shape CHECKs; least-privilege grants; `cancel_pending_approval` |
 | 7 | `20261216090000_add_device_tokens.sql` | `device_tokens` table and own/staff policies for FCM push |
 | 8 | `20261217090000_auth_domain_guard.sql` | Strict `@rbunagpur.in` guard: `is_allowed_email`, `auth.users` trigger, `bans`, `owner_emails`, `is_allowed_user`, `is_owner`, gated `current_user_role`, `api_identity`, `ban_user`, `unban_user`, `list_bans`, invite domain constraint, updated `accept_invite`, restrictive `allowed users only` RLS on all 10 app tables and `storage.objects`; legacy non-institutional owner demoted and RBU owner seeded |
+| 9 | `20261218090000_security_audit_fixes.sql` | Security audit fixes: revoke `anon` grants on `device_tokens`; strip `TRUNCATE`/`REFERENCES`/`TRIGGER`; revoke default privileges for future `public` objects; scope `juniors_update_staff` to owner or creator; staff-only audit inserts; tighter `notifications_insert` recipients; revoke client execute on `is_allowed_email` |
 
 Full details, including every column, policy expression and trigger behavior, are in
 [docs/database.md](docs/database.md).
@@ -1092,6 +1096,16 @@ flip cards lives on the [Team page](https://rbu-nagpur-engineering-india.vercel.
   GitHub Releases distribution and the in-app update system (update pill, local notification,
   Account version card, native APK downloader and package installer handoff), signed with the
   beta keystore that preserves the upgrade path and Firebase SHA-1.
+- **2026-12-18:** Full-stack security audit fixes. Migration 9 applied live (revoked `device_tokens`
+  anon grants, stripped `TRUNCATE`/`REFERENCES`/`TRIGGER`, revoked future-object defaults, scoped
+  junior updates to owner or creator, staff-only audit inserts, tighter notification recipients,
+  revoked client execute on `is_allowed_email`). API ownership checks added on `PATCH
+  /juniors/:id` and `POST /juniors/:id/submit`. Admin CSP tightened (localhost origins removed,
+  HSTS added) and the same CSP injected into the Android build. Android `allowBackup` disabled,
+  backups/device transfer excluded, FileProvider narrowed to `updates/`, cleartext limited to
+  loopback hosts. The personal Gmail owner account and all its rows (approvals, audit entries,
+  device token, auth identity/sessions, auth audit entries) were removed; only
+  `25joshiss_1@rbunagpur.in` remains in `auth.users`.
 
 ## Roadmap and open tasks
 

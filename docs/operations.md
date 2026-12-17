@@ -241,8 +241,9 @@ Sign-in depends entirely on Google. If the Owner loses access to `25joshiss_1@rb
 2. If no other Owner exists, use dashboard SQL as described in
    [authentication.md](authentication.md#owner-bootstrap-and-recovery): insert the replacement
    email into `public.owner_emails` and promote an existing profile if one exists.
-3. There is no password reset path by design. The legacy Gmail owner account is demoted and
-   permanently rejected by the domain guard, and must not be re-enabled.
+3. There is no password reset path by design. The legacy Gmail owner account was removed from
+   `auth.users` on 2026-12-18 and must not be re-added; the domain guard also rejects any
+   non-institutional account.
 
 ### Break-glass checks with dashboard SQL
 

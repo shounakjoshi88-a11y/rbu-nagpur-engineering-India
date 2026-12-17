@@ -16,10 +16,36 @@ function appVersion(): string {
   return "0.0.0";
 }
 
+const APP_CSP =
+  "default-src 'self'; script-src 'self'; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://oyqaczokmcryycxbwjia.supabase.co https://*.googleusercontent.com; connect-src 'self' https://oyqaczokmcryycxbwjia.supabase.co https://rbu-nagpur-api.vercel.app https://api.github.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; worker-src 'none'";
+
+// Android WebViews load the built index.html from the APK, where HTTP response
+// headers (vercel.json) do not apply. Inject the same policy as a meta tag in
+// production builds only so Vite dev HMR websockets keep working.
+function cspMetaPlugin() {
+  return {
+    name: "ei-csp-meta",
+    apply: "build" as const,
+    transformIndexHtml(html: string) {
+      return {
+        html,
+        tags: [
+          {
+            tag: "meta",
+            attrs: { "http-equiv": "Content-Security-Policy", content: APP_CSP },
+            injectTo: "head-prepend" as const,
+          },
+        ],
+      };
+    },
+  };
+}
+
 export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(appVersion()),
   },
+  plugins: [cspMetaPlugin()],
   build: {
     // Older Android WebViews (Android 8/9 era) need older JS output.
     target: "es2017",

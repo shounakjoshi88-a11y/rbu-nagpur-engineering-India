@@ -70,6 +70,7 @@ export async function juniorRoutes(app: FastifyInstance) {
     if (!isUuid(id)) return fail(reply, 422, "Invalid id");
     const { data: current } = await db.from("juniors").select("status, created_by").eq("id", id).maybeSingle();
     if (!current) return fail(reply, 404, "Not found");
+    if (actor.role !== "owner" && current.created_by !== actor.id) return fail(reply, 404, "Not found");
     if (actor.role !== "owner" && current.status !== "draft" && current.status !== "rejected") {
       return fail(reply, 403, "Only draft/rejected candidates can be edited; pending ones are frozen");
     }
@@ -97,6 +98,7 @@ export async function juniorRoutes(app: FastifyInstance) {
   app.post("/juniors/:id/submit", { preHandler: staffOnly }, async (req, reply) => {
     const { actor, db } = mustAuth(req);
     const { id } = req.params as { id: string };
+    if (!isUuid(id)) return fail(reply, 422, "Invalid id");
 
     const { data: existing } = await db
       .from("approvals")
@@ -109,6 +111,7 @@ export async function juniorRoutes(app: FastifyInstance) {
 
     const { data: junior, error: fetchErr } = await db.from("juniors").select("*").eq("id", id).maybeSingle();
     if (fetchErr || !junior) return fail(reply, 404, "Junior not found");
+    if (actor.role !== "owner" && junior.created_by !== actor.id) return fail(reply, 404, "Junior not found");
     if (junior.status === "approved" || junior.status === "published") {
       return fail(reply, 409, "This candidate was already approved");
     }

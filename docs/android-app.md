@@ -56,6 +56,7 @@ frontend/admin/
           mipmap-anydpi-v26/ic_launcher.xml and ic_launcher_round.xml
           xml/network_security_config.xml
           xml/file_paths.xml
+          xml/data_extraction_rules.xml
         assets/public/           Copied from dist by npx cap sync android
 ```
 
@@ -79,16 +80,18 @@ const config: CapacitorConfig = {
   webDir: "dist",
   server: {
     androidScheme: "http",
-    cleartext: true,
+    cleartext: false,
   },
 };
 ```
 
-`cleartext: true` exists so the debug build can talk to a local API such as
-`http://127.0.0.1:3100`. Production uses the HTTPS API `https://rbu-nagpur-api.vercel.app`. The
-`network_security_config.xml` file also permits cleartext traffic globally for this reason. If
-the local HTTP backend is no longer needed, both `cleartext` and the network security config can
-be tightened; that is safe because all production endpoints are HTTPS.
+`cleartext: false` keeps the WebView on HTTPS for every remote origin.
+`network_security_config.xml` sets `<base-config cleartextTrafficPermitted="false">` and allows
+cleartext only for `localhost`, `127.0.0.1` and `10.0.2.2`, so the bundled app can load from
+`http://localhost` and a debug build can reach a local API such as `http://127.0.0.1:3100`
+through `adb reverse`. Production uses the HTTPS API `https://rbu-nagpur-api.vercel.app`. The
+network config has no Capacitor cleartext marker comment, so `npx cap sync android` leaves it
+unchanged.
 
 The `api()` helper in `src/lib/api.ts` sends admin API requests through Capacitor's native
 `CapacitorHttp.request` on Android instead of the WebView `fetch`. The WebView origin is
@@ -103,7 +106,9 @@ Key entries:
 - `<application>` uses `android:icon="@mipmap/ic_launcher"`,
   `android:roundIcon="@mipmap/ic_launcher_round"`, label `@string/app_name`,
   `android:networkSecurityConfig="@xml/network_security_config"`,
-  `android:supportsRtl="true"`, `android:theme="@style/AppTheme"`.
+  `android:allowBackup="false"`, `android:dataExtractionRules="@xml/data_extraction_rules"`,
+  `android:supportsRtl="true"`, `android:theme="@style/AppTheme"`. Cloud backup and
+  device-to-device transfer are disabled for the session and cached update files.
 - `MainActivity`:
   - `android:launchMode="singleTask"` so the OAuth deep link returns to the existing task and
     fires `appUrlOpen` instead of creating a second activity.
@@ -120,8 +125,9 @@ Key entries:
   - `com.google.firebase.messaging.default_notification_icon` = `@drawable/ic_stat_ei`
   - `com.google.firebase.messaging.default_notification_color` = `@color/notification_accent`
   - `com.google.firebase.messaging.default_notification_channel_id` = `approvals`
-- A `FileProvider` with authority `${applicationId}.fileprovider` and `file_paths.xml` for camera
-  or file capture and for sharing the downloaded update APK with Android's package installer.
+- A `FileProvider` with authority `${applicationId}.fileprovider` and `file_paths.xml` exposing
+  only `cache-path updates/` for sharing the downloaded update APK with Android's package
+  installer. No camera, external storage or other cache paths are exposed.
 - Permissions:
   - `android.permission.INTERNET`
   - `android.permission.POST_NOTIFICATIONS` (Android 13+ notification permission)
@@ -460,7 +466,7 @@ the installable app.
 | Update pill does not appear | No `android-v*` release with an APK, or cached check is under 10 minutes old | Publish a release with a higher `versionName`, then tap Check for updates in Account |
 | Update download says permission required | Android has not allowed installs from EI Admin yet | Tap Settings on the pill, enable Install unknown apps for EI Admin, then return to the app |
 | Update fails with signature error in installer | New APK signed with a different keystore than the installed app | Use the same beta keystore, or uninstall the old app once and reinstall |
-| App cannot reach local API over HTTP | Android blocks cleartext or wrong host | `cleartext: true` and network security config permit it; on a physical device use `adb reverse tcp:3100 tcp:3100` and `http://127.0.0.1:3100` |
+| App cannot reach local API over HTTP | Non-loopback host blocked by network security config | Use `adb reverse tcp:3100 tcp:3100` with `http://127.0.0.1:3100`; `localhost`, `127.0.0.1` and `10.0.2.2` are the only cleartext hosts |
 
 ## Build resource budget
 

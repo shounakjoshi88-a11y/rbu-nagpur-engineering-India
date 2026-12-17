@@ -6,7 +6,7 @@ tokens and audit records. Row Level Security, triggers and security-definer RPCs
 inside the database itself.
 
 The files in `supabase/migrations/` are the source of truth. The live database has migrations 1
-through 8 applied.
+through 9 applied.
 
 ## Migrations
 
@@ -20,8 +20,9 @@ through 8 applied.
 | 6 | `20261211080000_deep_audit_fixes.sql` | Transaction-local invite grant; atomic invite claim; profile email/id guard; stricter status guards; audit actor email forcing; tightened select and insert policies; notification type allowlist; image URL shape checks; least-privilege grants; `cancel_pending_approval` |
 | 7 | `20261216090000_add_device_tokens.sql` | `device_tokens` table and policies for FCM push |
 | 8 | `20261217090000_auth_domain_guard.sql` | `is_allowed_email`, `bans`, `owner_emails`, auth email trigger, `is_allowed_user`, `is_owner`, gated `current_user_role`, `api_identity`, `ban_user`, `unban_user`, `list_bans`, invite domain constraint, eligibility check in `accept_invite`, restrictive `allowed users only` policies on all ten app tables and `storage.objects`, legacy owner demotion and institutional owner seed |
+| 9 | `20261218090000_security_audit_fixes.sql` | Revoke Supabase default `anon` grants on `device_tokens`; strip `TRUNCATE`, `REFERENCES`, `TRIGGER` from `anon` and `authenticated` across `public`; revoke future-object defaults for `postgres`; scope `juniors_update_staff` to owner or row creator; limit `audit_insert_own` to staff actors; limit `notifications_insert` recipients (self, owner, or admin-to-owner); revoke `is_allowed_email` execute from clients |
 
-Migrations are applied in filename order. Migration 8 begins and ends with `begin;` and `commit;`.
+Migrations are applied in filename order. Migrations 8 and 9 begin and end with `begin;` and `commit;`.
 
 ## Enums
 
@@ -321,7 +322,7 @@ If `new.role` differs from `old.role` and there is an authenticated caller:
 
 | Function | Security | Execute granted to | Purpose |
 |---|---|---|---|
-| `is_allowed_email(text)` | Invoker, immutable | Public by default | Strict `@rbunagpur.in` regex check |
+| `is_allowed_email(text)` | Invoker, immutable | `postgres`, `service_role` only (revoked from clients in migration 9) | Strict `@rbunagpur.in` regex check |
 | `is_allowed_user()` | Definer, stable, empty search path | `authenticated` | True when caller has an allowed institutional auth email and no active unexpired ban |
 | `is_owner()` | Definer, stable, empty search path | `authenticated` | True when caller role is `owner` and `is_allowed_user()` |
 | `current_user_role()` | Definer, stable, empty search path | `authenticated` | Caller role gated by `is_allowed_user()` |
@@ -446,11 +447,14 @@ Additionally, each table has the restrictive `allowed users only` policy for all
 |---|---|---|---|
 | `juniors_select_staff` | SELECT | authenticated | `current_user_role() = 'owner' or created_by = auth.uid()` |
 | `juniors_write_staff` | INSERT | authenticated | `current_user_role() in ('owner', 'admin') and created_by = auth.uid()` |
-| `juniors_update_staff` | UPDATE | authenticated | Using and check: `current_user_role() in ('owner', 'admin')` |
+| `juniors_update_staff` | UPDATE | authenticated | Using and check: `current_user_role() = 'owner' or created_by = auth.uid()` |
 | `juniors_delete_owner` | DELETE | authenticated | `current_user_role() = 'owner'` |
 
 The API scopes `GET /juniors` and `GET /juniors/:id` so non-owners only see their own
-registrations, and only allows non-owners to edit `draft` or `rejected` candidates.
+registrations, and only allows non-owners to edit `draft` or `rejected` candidates. The
+`PATCH /juniors/:id` and `POST /juniors/:id/submit` routes also return 404 when a non-owner calls
+them for a candidate they did not create. Migration 9 aligns the UPDATE policy with the same
+owner-or-creator rule.
 
 ### `approvals`
 
@@ -465,10 +469,11 @@ registrations, and only allows non-owners to edit `draft` or `rejected` candidat
 | Policy | Command | Roles | Expression |
 |---|---|---|---|
 | `audit_select_owner` | SELECT | authenticated | `current_user_role() = 'owner'` |
-| `audit_insert_own` | INSERT | authenticated | `actor_id = auth.uid()` |
+| `audit_insert_own` | INSERT | authenticated | `actor_id = auth.uid() and current_user_role() in ('owner', 'admin')` |
 
 The trigger `audit_force_email` overwrites `actor_email` from `profiles`, so a caller cannot forge
-another actor's email.
+another actor's email. Migration 9 restricts inserts to active staff actors; regular users have
+no audit write path.
 
 ### `notifications`
 
@@ -476,7 +481,11 @@ another actor's email.
 |---|---|---|---|
 | `notifications_select_own` | SELECT | authenticated | `user_id = auth.uid()` |
 | `notifications_update_own` | UPDATE | authenticated | Using and check: `user_id = auth.uid()` |
-| `notifications_insert` | INSERT | authenticated | `current_user_role() in ('admin', 'owner') or user_id = auth.uid()` |
+| `notifications_insert` | INSERT | authenticated | `user_id = auth.uid() or current_user_role() = 'owner' or (current_user_role() = 'admin' and recipient profile role = 'owner')` |
+
+Migration 9 narrows `notifications_insert` so regular users and admins cannot notify arbitrary
+users: a user may notify themselves, an owner may notify any allowed user, and an admin may
+notify owners or themselves (the API's approval and decision flows).
 
 ### `invites`
 
@@ -508,17 +517,29 @@ revoked. Only database migrations and security-definer functions access them.
 
 ## Table grants
 
-After migration 6 (`deep_audit_fixes.sql`) the table grants are least-privilege:
+After migration 6 (`deep_audit_fixes.sql`) the table grants are least-privilege, and migration 9
+closed the gaps left by objects created after that point:
+
+- `anon` has no privileges on `device_tokens` (the default `ALL` grant was revoked) and only
+  `SELECT` on `events`, `posts`, `team_members`.
+- `anon` and `authenticated` have no `TRUNCATE`, `REFERENCES` or `TRIGGER` privileges on any
+  `public` table. RLS does not cover `TRUNCATE`.
+- Default privileges for `postgres` in `public` no longer grant anything on future tables,
+  sequences or functions to `anon` or `authenticated`. The `supabase_admin` defaults are managed
+  by Supabase and cannot be altered from the `postgres` role, so every new migration must still
+  revoke unwanted grants explicitly.
+- `is_allowed_email(text)` execute is revoked from `public`, `anon` and `authenticated`.
 
 | Role | Grants |
 |---|---|
 | `anon` | `SELECT` on `events`, `posts`, `team_members` only |
-| `authenticated` | `SELECT` on `profiles`, `events`, `posts`, `team_members`, `juniors`, `approvals`, `audit_logs`, `notifications`, `invites`; `INSERT` on `events`, `posts`, `team_members`, `juniors`, `approvals`, `audit_logs`, `notifications`, `invites`; `UPDATE` on `profiles`, `events`, `posts`, `team_members`, `juniors`, `approvals`, `notifications`, `invites`; `DELETE` on `events`, `posts`, `team_members`, `juniors`, `invites` |
+| `authenticated` | `SELECT` on `profiles`, `events`, `posts`, `team_members`, `juniors`, `approvals`, `audit_logs`, `notifications`, `invites`, `device_tokens`; `INSERT` on `events`, `posts`, `team_members`, `juniors`, `approvals`, `audit_logs`, `notifications`, `invites`, `device_tokens`; `UPDATE` on `profiles`, `events`, `posts`, `team_members`, `juniors`, `approvals`, `notifications`, `invites`, `device_tokens`; `DELETE` on `events`, `posts`, `team_members`, `juniors`, `invites`, `device_tokens` |
 
-`device_tokens` was added in migration 7 with RLS policies. `profiles`, `notifications` and
-`invites` have no delete grants for `authenticated`, so profile deletion and notification deletion
-are not possible from clients. `approvals` has no delete grant either; cancellation goes through
-`cancel_pending_approval()`.
+`device_tokens` was added in migration 7 with RLS policies and own/staff row access; migration 9
+removed its stray `anon` grant and stripped `TRUNCATE`/`REFERENCES`/`TRIGGER` from
+`authenticated`. `profiles`, `notifications` and `invites` have no delete grants for
+`authenticated`, so profile deletion and notification deletion are not possible from clients.
+`approvals` has no delete grant either; cancellation goes through `cancel_pending_approval()`.
 
 Anon has no write privileges anywhere in `public`. Execute on helper functions is revoked from
 `public` and `anon` and granted only where listed in the functions table.

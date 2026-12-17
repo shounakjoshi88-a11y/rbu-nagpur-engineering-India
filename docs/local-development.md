@@ -190,12 +190,13 @@ For testing the Android app against a local backend over USB:
 
 Then build the admin bundle with `VITE_API_URL=http://127.0.0.1:3100` before `npx cap sync
 android`. Remember to switch back to the production URL for a real build. The App uses
-`http://localhost` as its WebView scheme and permits cleartext traffic for local work.
+`http://localhost` as its WebView scheme and permits cleartext only to loopback hosts
+(`localhost`, `127.0.0.1`, `10.0.2.2`) for local work; every other destination requires HTTPS.
 
 ## Working on database changes
 
 1. Add a new SQL file under `supabase/migrations/` with a timestamp prefix later than the last
-   file (`20261217090000_auth_domain_guard.sql` is currently last).
+   file (`20261218090000_security_audit_fixes.sql` is currently last).
 2. Make the migration idempotent or guarded where practical (`create or replace`, `drop policy if
    exists`, `do $$ ... $$` blocks).
 3. Apply it to the live project `oyqaczokmcryycxbwjia` through the Supabase SQL editor or CLI.

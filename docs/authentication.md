@@ -11,7 +11,7 @@ Fastify API on every request, and in PostgreSQL as the final authority.
 |---|---|
 | Only `@rbunagpur.in` email addresses | Admin client check, API middleware, `auth.users` trigger, `is_allowed_user()` and restrictive RLS |
 | Owner role bootstrapped for `25joshiss_1@rbunagpur.in` | `owner_emails` table and `handle_new_user()` trigger |
-| Legacy non-institutional owner account disabled | Migration `20261217090000_auth_domain_guard.sql` demoted it to `user`; API and RLS reject it |
+| Legacy non-institutional owner account removed | Migration `20261217090000_auth_domain_guard.sql` demoted it to `user`; the account was deleted from `auth.users` on 2026-12-18 and only `25joshiss_1@rbunagpur.in` remains |
 | Banned accounts lose all access | `bans` table, `api_identity()` RPC, `is_allowed_user()` and restrictive RLS |
 | New admins join only through an invite or an Owner role change | `invites` table, `accept_invite()` RPC, `guard_role_change` trigger |
 | Roles cannot be changed by non-owners | `guard_role_change` trigger and API role checks |
@@ -235,8 +235,9 @@ tries to create one.
    part), and the chosen role. Conflicts on id are ignored.
 
 The Owner's institutional account `25joshiss_1@rbunagpur.in` is seeded in `owner_emails`. The
-migration also promotes an existing auth account with that email immediately, and demotes any
-existing owner whose profile email is not institutional (the legacy Gmail owner).
+migration also promoted an existing auth account with that email immediately and demoted any
+existing owner whose profile email was not institutional. The old personal Gmail account was
+removed from the database on 2026-12-18; only the RBU owner remains in `auth.users`.
 
 ### Eligibility helpers
 
@@ -468,7 +469,7 @@ triggers and ban checks.
 | Google sign-in returns to the site with no session | Redirect URL not allowlisted in Supabase, or `redirectTo` origin mismatch | Add the admin origin, localhost ports and `in.rbu.eiadmin://auth-callback` |
 | Android sign-in opens browser but never returns | Deep link not registered or old APK installed | Confirm manifest intent filter, reinstall the APK, check `adb logcat` for the custom scheme intent |
 | Login loops back to Google | Browser session is for a non-institutional account and the app signs out | Use an `@rbunagpur.in` account or choose another account in Google |
-| Old Gmail owner sees the domain error | Strict domain rule is active and the old account was demoted | Sign in with `25joshiss_1@rbunagpur.in` |
+| Old Gmail owner account | Account was removed from `auth.users` on 2026-12-18 | Sign in with `25joshiss_1@rbunagpur.in`; any personal Gmail account is rejected |
 | API returns 401 on every request | Token expired, wrong Supabase URL or key, or system clock drift | Sign out and in again; check device time; verify project URL |
 | API returns 403 `Profile not found` | Auth user exists without a `profiles` row (rare provisioning issue) | Inspect `auth.users` and create the profile or re-run `handle_new_user()` logic in dashboard SQL |
 | Invite says invalid or expired | Token expired, already accepted, email does not match, or wrong account | Create a new invite from the Accounts tab; use the matching Google account |
@@ -484,8 +485,9 @@ Run this after configuring the provider or changing auth code:
 3. Web: attempt a Gmail account. The login screen shows `Use your @rbunagpur.in Google account.`
 4. Android: sign in with the same institutional account. A Custom Tab opens and returns to the
    app with a session.
-5. API: a request with the old Gmail token returns 403. `api_identity` for that user returns
-   `allowed: false` and role `user`.
+5. API and database: a non-institutional or deleted account cannot authenticate; `api_identity`
+   returns `allowed: false` and role `user` for a personal Gmail JWT. Only
+   `25joshiss_1@rbunagpur.in` exists in `auth.users`.
 6. Direct PostgREST writes with a non-institutional or banned JWT are rejected by RLS.
 7. Owner invites an admin, the invitee accepts, and the admin sees Submit and My submissions.
 8. Owner bans the admin with a reason. The admin's next request returns 403 with that reason and

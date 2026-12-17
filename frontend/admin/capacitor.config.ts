@@ -6,9 +6,9 @@ const config: CapacitorConfig = {
   webDir: "dist",
   server: {
     androidScheme: "http",
-    // Allows the dev backend over http://127.0.0.1 (USB reverse / LAN).
-    // Production should use an https API URL and can drop this flag.
-    cleartext: true,
+    // Production uses HTTPS. Loopback hosts stay allowed in
+    // network_security_config.xml for local USB/emulator development only.
+    cleartext: false,
   },
 };
 

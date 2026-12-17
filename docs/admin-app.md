@@ -45,7 +45,8 @@ The Capacitor config at `frontend/admin/capacitor.config.ts` sets:
 - `appName: "EI Admin"`
 - `webDir: "dist"`
 - `server.androidScheme: "http"`
-- `server.cleartext: true` (allows local HTTP API during development)
+- `server.cleartext: false` (production traffic is HTTPS only; `network_security_config.xml`
+  permits cleartext to loopback hosts for local development)
 
 ## Boot sequence and Paper Dash loading screen
 
@@ -516,12 +517,17 @@ default-src 'self'; script-src 'self'; script-src-attr 'none';
 style-src 'self' 'unsafe-inline';
 img-src 'self' data: blob: https://oyqaczokmcryycxbwjia.supabase.co https://*.googleusercontent.com;
 connect-src 'self' https://oyqaczokmcryycxbwjia.supabase.co
-  https://rbu-nagpur-api.vercel.app https://api.github.com http://127.0.0.1:* http://localhost:*;
+  https://rbu-nagpur-api.vercel.app https://api.github.com;
 frame-ancestors 'none'; base-uri 'self'; form-action 'self';
 object-src 'none'; worker-src 'none'
 ```
 
-Additional headers: `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`,
+The same CSP is injected as a `<meta http-equiv="Content-Security-Policy">` tag into production
+builds by a small plugin in `frontend/admin/vite.config.ts`, because the Android WebView loads
+the bundled `index.html` without HTTP response headers.
+
+Additional headers: `Strict-Transport-Security: max-age=63072000; includeSubDomains`,
+`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`,
 `Referrer-Policy: strict-origin-when-cross-origin`,
 `Permissions-Policy: camera=(), microphone=(), geolocation=()`.
 
