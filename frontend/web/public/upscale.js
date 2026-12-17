@@ -174,21 +174,18 @@
     });
   }
 
-  function computeTarget(img) {
-    const rect = img.getBoundingClientRect();
-    const cssW = rect.width || img.clientWidth;
-    const cssH = rect.height || img.clientHeight;
-    if (cssW < 36 || cssH < 36) return null;
-    const sw = img.naturalWidth;
-    const sh = img.naturalHeight;
-    if (!sw || !sh) return null;
-    const factor = dpr() * SUPERSAMPLE;
-    let tw = Math.round(cssW * factor);
-    let th = Math.round(cssH * factor);
-    // Preserve the source aspect: fit inside the requested box.
-    const ratio = Math.min(tw / sw, th / sh);
-    let scale = Math.min(ratio, MAX_SCALE);
-    // Never explode past the pixel budget; shrink the requested pixel box instead.
+  // Decides the output size from the decoded resource's real pixels. Do not use
+  // img.naturalWidth here: for responsive/srcset images Chrome reports a
+  // density-corrected CSS-pixel width, which undercounts the actual source.
+  function computeTarget(sw, sh, cssW, cssH, dprValue) {
+    const factor = dprValue * SUPERSAMPLE;
+    const ratio = Math.min((cssW * factor) / sw, (cssH * factor) / sh);
+    const scale = Math.min(ratio, MAX_SCALE);
+    // Only worth doing if we genuinely add pixels. Browser-native scaling already
+    // handles the case where the source has more pixels than the slot needs.
+    if (scale <= 1.03) return null;
+    let tw = Math.round(sw * scale);
+    let th = Math.round(sh * scale);
     if (tw * th > MAX_PIXELS) {
       const shrink = Math.sqrt(MAX_PIXELS / (tw * th));
       tw = Math.round(tw * shrink);
@@ -199,22 +196,11 @@
       tw = Math.round(tw * shrink);
       th = Math.round(th * shrink);
     }
-    // Only worth doing if we genuinely add pixels. Browser-native scaling already
-    // handles the case where the source has more pixels than the slot needs.
-    if (scale <= 1.03) return null;
-    tw = Math.min(MAX_EDGE, Math.round(sw * Math.min(scale, MAX_SCALE)));
-    th = Math.min(MAX_EDGE, Math.round(sh * Math.min(scale, MAX_SCALE)));
-    if (tw * th > MAX_PIXELS) {
-      const shrink = Math.sqrt(MAX_PIXELS / (tw * th));
-      tw = Math.round(tw * shrink);
-      th = Math.round(th * shrink);
-      scale = tw / sw;
-    }
     if (tw <= sw) return null;
-    return { tw, th, scale };
+    return { tw, th, scale: tw / sw };
   }
 
-  async function produce(url, tw, th, scale) {
+  async function produce(url, cssW, cssH, dprValue) {
     const res = await fetch(url, { mode: "cors", credentials: "omit" });
     if (!res.ok) throw new Error("fetch " + res.status);
     const blob = await res.blob();
@@ -222,11 +208,9 @@
     const decoded = await decodeSource(url, blob);
     try {
       if (!decoded.sw || !decoded.sh) throw new Error("empty image");
-      // Responsive images report a density-corrected naturalWidth in CSS px,
-      // so a srcset candidate can look smaller than it really is. Decode the
-      // actual resource first and skip the canvas entirely when it already has
-      // enough real pixels for this slot.
-      if (decoded.sw >= tw * 0.98 && decoded.sh >= th * 0.98) return { skipped: true };
+      const target = computeTarget(decoded.sw, decoded.sh, cssW, cssH, dprValue);
+      if (!target) return { skipped: true };
+      const { tw, th, scale } = target;
       const drawn = drawScaled(decoded.source, decoded.sw, decoded.sh, tw, th);
       if (!drawn) throw new Error("canvas unavailable");
       const { canvas, ctx } = drawn;
@@ -244,14 +228,14 @@
     }
   }
 
-  function cachedEnhance(key, url, tw, th, scale) {
+  function cachedEnhance(key, url, cssW, cssH, dprValue) {
     if (cache.has(key)) {
       const hit = cache.get(key);
       cache.delete(key);
       cache.set(key, hit); // refresh LRU position
       return hit.promise;
     }
-    const entry = { promise: produce(url, tw, th, scale) };
+    const entry = { promise: produce(url, cssW, cssH, dprValue) };
     cache.set(key, entry);
     entry.promise.catch(() => cache.delete(key));
     while (cache.size > CACHE_LIMIT) {
@@ -283,16 +267,19 @@
     if (!img.isConnected) return;
     const sourceUrl = img.currentSrc || img.src;
     if (!sourceUrl || sourceUrl.startsWith("blob:") || sourceUrl.startsWith("data:")) return;
-    const target = computeTarget(img);
-    if (!target) {
+    const rect = img.getBoundingClientRect();
+    const cssW = rect.width || img.clientWidth;
+    const cssH = rect.height || img.clientHeight;
+    if (cssW < 36 || cssH < 36) {
       img.dataset.eiUpscale = "done";
       return;
     }
-    const key = sourceUrl + "|" + target.tw + "x" + target.th;
+    const dprValue = dpr();
+    const key = sourceUrl + "|" + Math.round(cssW) + "x" + Math.round(cssH) + "@" + dprValue;
     if (seen.get(img) === key) return;
     seen.set(img, key);
     try {
-      const result = await cachedEnhance(key, sourceUrl, target.tw, target.th, target.scale);
+      const result = await cachedEnhance(key, sourceUrl, cssW, cssH, dprValue);
       if (!img.isConnected || (img.currentSrc || img.src) !== sourceUrl) {
         // The card moved on (or detail dialog closed) while we worked.
         return;
