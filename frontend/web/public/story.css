@@ -503,7 +503,397 @@ button:active {
 
 .events.interactive .story,
 .events.interactive .story ul,
-.strand,
+.gallery .canopy,
+.no-results .canopy {
+  display: none;
+}
+
+.events.interactive.timeline .story {
+  font-size: clamp(1rem, 1.22vw, 1.15rem);
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.bud {
+  display: inline-block;
+  width: 28px;
+  height: 28px;
+  background: url(/art/petal.svg) center/contain no-repeat;
+  flex: none;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: 54% 42%;
+  gap: 4%;
+  width: min(94%, 1490px);
+  margin: auto;
+  align-items: center;
+  padding-block: clamp(66px, 6.2vw, 106px) clamp(73px, 7.5vw, 132px);
+}
+
+.plate {
+  position: relative;
+  margin: 0;
+}
+
+.plate figcaption {
+  position: absolute;
+  top: 100%;
+  left: 4.8%;
+  right: 4.8%;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  height: 30px;
+  font-size: 0.95rem;
+  color: var(--copy);
+}
+
+.plate figcaption span {
+  font-size: 0.95rem;
+  color: var(--accent);
+}
+
+.plate figcaption i {
+  font-family: var(--serif);
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.plate figcaption i:before {
+  content: "";
+  width: 22px;
+  height: 1px;
+  background: var(--stone);
+}
+
+.forest {
+  display: block;
+  overflow: hidden;
+}
+
+.forest img {
+  width: 100%;
+}
+
+#wind {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.hero h1 {
+  font: 422 min(8.07vw, 8.07rem)/0.94 var(--serif);
+  letter-spacing: -0.05em;
+  margin-left: -0.036em;
+}
+
+.hero h1>span,
+.hero h1 em {
+  display: block;
+}
+
+.hero h1 em {
+  font-weight: 420;
+  letter-spacing: -0.045em;
+  color: var(--ink);
+  margin-top: 0.138em;
+}
+
+.stop {
+  color: var(--orange);
+}
+
+.hero .motto {
+  font: 440 clamp(1.4rem, 2.12vw, 2.1rem)/1.18 var(--serif);
+  margin-top: 19px;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+}
+
+.hero .lead {
+  font-size: clamp(1.01rem, 1.235vw, 1.23rem);
+  line-height: 1.57;
+  letter-spacing: -0.012em;
+  max-width: 44ch;
+  margin-top: 11px;
+  text-wrap: pretty;
+}
+
+.hero .actions {
+  gap: clamp(22px, 2.25vw, 38px);
+  margin-top: 32px;
+}
+
+.hero .btn {
+  padding: 15px 22px;
+  gap: 19px;
+}
+
+.hero .text-link {
+  border-bottom-color: var(--stone);
+}
+
+.motion-toggle {
+  position: absolute;
+  top: calc(100% - 7px);
+  right: 3%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--copy);
+}
+
+.motion-toggle:after {
+  content: "";
+  height: 12px;
+  width: 4px;
+  border-inline: 2px solid currentColor;
+}
+
+.motion-toggle.paused:after {
+  height: 0;
+  width: 0;
+  border: 7px solid transparent;
+  border-left: 11px solid currentColor;
+  transform: translateX(4px);
+}
+
+.history-title {
+  border-top: 1px solid var(--stone);
+  display: grid;
+  grid-template-columns: 55% 40%;
+  justify-content: space-between;
+  align-items: center;
+  padding-block: clamp(52px, 5.85vw, 96px);
+  position: relative;
+}
+
+/* Botanical ornaments from the supplied SVG set */
+.botanical {
+  position: absolute;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.history-title .botanical-left {
+  left: calc(-1 * var(--gutter) + 6px);
+  bottom: -14px;
+  width: clamp(64px, 7vw, 88px);
+  height: auto;
+  opacity: 0.8;
+}
+
+.history-title .botanical-right {
+  right: calc(-1 * var(--gutter) + 6px);
+  bottom: -14px;
+  width: clamp(58px, 6vw, 80px);
+  height: auto;
+  opacity: 0.75;
+}
+
+/* Friend group plate on Join: a circle of students planning together */
+.join-friends {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: clamp(24px, 4vw, 56px);
+  align-items: center;
+  padding-block: clamp(40px, 5vw, 72px);
+}
+
+.join-friends img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+}
+
+.join-friends figcaption .label {
+  display: block;
+  margin-bottom: 14px;
+}
+
+.join-friends figcaption p {
+  font:
+    440 clamp(1.05rem, 1.5vw, 1.25rem)/1.55 var(--serif);
+  letter-spacing: -0.015em;
+  color: var(--ink);
+  max-width: 42ch;
+}
+
+@media (max-width: 800px) {
+  .join-friends {
+    grid-template-columns: 1fr;
+  }
+}
+
+.map-pin {
+  display: inline-block;
+  width: 16px;
+  height: auto;
+  margin-right: 4px;
+}
+
+@media (max-width: 1100px) {
+  .botanical {
+    display: none;
+  }
+}
+
+.history-title .lead {
+  margin: 0;
+  font-size: clamp(1rem, 1.27vw, 1.22rem);
+}
+
+.history-title h2 {
+  font-size: clamp(3rem, 5.4vw, 5.5rem);
+  line-height: 1.04;
+}
+
+.history-title .label {
+  margin-bottom: 24px;
+}
+
+#chapter .split {
+  grid-template-columns: 38% 54%;
+  gap: 8%;
+}
+
+#chapter h2 {
+  font-size: clamp(2.8rem, 4.85vw, 5rem);
+}
+
+#chapter .btn {
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--stone);
+  color: var(--ink);
+  padding-inline: 0;
+  border-radius: 0;
+}
+
+#join {
+  background: var(--beige);
+}
+
+.opening {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-bottom: 1px solid var(--line);
+}
+
+.opening h1 {
+  font-weight: 425;
+}
+
+.arch {
+  position: relative;
+}
+
+.arch img {
+  width: 100%;
+  object-fit: cover;
+  aspect-ratio: 1.42;
+  border-radius: 1px;
+}
+
+.canopy {
+  height: clamp(126px, 14vw, 245px);
+  background: url("/art/bough.webp") center top/100% 100% no-repeat;
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.timeline {
+  display: block;
+  position: relative;
+  margin-block: 0;
+}
+
+.timeline article {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: clamp(102px, 11vw, 176px);
+  position: relative;
+  padding: clamp(42px, 4vw, 70px) 0;
+  isolation: isolate;
+}
+
+.timeline article>img,
+.timeline .event-placeholder {
+  aspect-ratio: 1.55;
+  border-radius: 1px;
+  width: 100%;
+  grid-area: 1/1;
+}
+
+.timeline .info {
+  grid-area: 1/2;
+}
+
+.timeline .reverse>img,
+.timeline .reverse>.event-placeholder,
+.highlights article:nth-child(even)>img {
+  grid-area: 1/2;
+}
+
+.timeline .reverse .info,
+.highlights article:nth-child(even) .info {
+  grid-area: 1/1;
+}
+
+.timeline article h3,
+.timeline article h2 {
+  display: block;
+  font: 450 clamp(2rem, 3vw, 3.2rem)/1.12 var(--serif);
+  letter-spacing: -0.04em;
+}
+
+.timeline .meta {
+  margin: 0 0 14px;
+  font-size: 0.82rem;
+}
+
+.timeline .info>p:not(.where, .meta) {
+  font-size: clamp(1rem, 1.22vw, 1.15rem);
+  margin-top: 16px;
+}
+
+.timeline .text-link {
+  margin-top: 18px;
+}
+
+.timeline .where {
+  margin-top: 14px;
+}
+
+.timeline time {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.timeline .info .icon {
+  position: static;
+  margin-left: 10px;
+}
+
+.timeline .info button:after {
+  z-index: 2;
+}
+
+.events.interactive .story,
+.events.interactive .story ul,
 .gallery .canopy,
 .no-results .canopy {
   display: none;
@@ -638,6 +1028,10 @@ button:active {
   pointer-events: none;
 }
 
+.gallery .roots-clip {
+  display: none;
+}
+
 .bud {
   position: absolute;
   top: 50%;
@@ -721,10 +1115,6 @@ button:active {
 }
 .directory .timeline {
   padding-bottom: 0;
-}
-
-.events.timeline article:last-child .strand {
-  clip-path: inset(0 0 calc(50% - 28px) 0);
 }
 
 /* Chapter pages */
@@ -1519,6 +1909,13 @@ html[data-page="about"] .quote .brand-icon {
   margin-top: 18px;
 }
 
+.event-spot--beside {
+  float: right;
+  width: 92px;
+  height: 92px;
+  margin: 6px 0 10px 18px;
+}
+
 .closing-vine {
   height: 120px;
   width: auto;
@@ -1947,12 +2344,8 @@ html[data-page="about"] .quote .brand-icon {
     padding: 28px 6px 28px 60px;
   }
 
-  .timeline .strand {
-    left: 14px;
-    width: 48px;
-  }
-
   .timeline .bud {
+    left: 38px;
     width: 37px;
     height: 37px;
   }
@@ -2535,15 +2928,4 @@ html[data-page="about"] .quote .brand-icon {
     transform: none;
   }
 
-  .timeline .strand {
-    animation: none;
-  }
-
-  .root-tip {
-    display: none;
-  }
-
-  .root-leaf {
-    transition: none;
-  }
 }

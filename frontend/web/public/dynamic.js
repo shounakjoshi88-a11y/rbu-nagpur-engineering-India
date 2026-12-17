@@ -110,14 +110,18 @@
               ? "hands-on-engineering"
               : "";
       if (spotName) {
-        const spot = element("img", "lively-art event-spot");
+        const spot = element(
+          "img",
+          "lively-art event-spot" + (spotName === "handprints" ? " event-spot--beside" : ""),
+        );
         spot.src = "/art/" + spotName + ".svg";
         spot.alt = "";
         spot.setAttribute("aria-hidden", "true");
         spot.loading = "lazy";
         spot.width = 200;
         spot.height = 200;
-        info.append(spot);
+        if (spotName === "handprints") heading.after(spot);
+        else info.append(spot);
       }
     }
     article.append(info);
