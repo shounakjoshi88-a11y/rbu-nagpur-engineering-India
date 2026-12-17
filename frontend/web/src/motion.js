@@ -79,12 +79,13 @@ function rootsSVG(H, W = 72) {
       const a = rnd() * 7, b = rnd() * 7, pts = [];
       const x = (y) => mid + W * .24 * spread * (.75 * Math.sin(y / 62 + i * 1.26 + Math.sin(y / 210 + a)) + .25 * Math.sin(y / 23 + b));
       for (let y = 0; y <= H - i * 14; y += 5) pts.push([x(y), y]);
-      out += path(pts, w, col);
+      let grp = '<g data-strand>' + path(pts, w, col);
       // a few short side rootlets
       for (let y = 40 + i * 37; y < H - 90; y += 150 + rnd() * 90) {
         const x0 = x(y), dir = x0 > mid ? 1 : -1, len = 9 + rnd() * 10, drop = 22 + rnd() * 20;
-        out += `<path d="M${f(x0)} ${f(y)}q${f(dir * len * .8)} ${f(drop * .25)} ${f(dir * len)} ${f(drop)}" stroke="${col}" stroke-width=".7"/>`;
+        grp += `<path d="M${f(x0)} ${f(y)}q${f(dir * len * .8)} ${f(drop * .25)} ${f(dir * len)} ${f(drop)}" stroke="${col}" stroke-width=".7"/>`;
       }
+      out += grp + '</g>';
     });
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" fill="none" stroke-linecap="round" stroke-linejoin="round">${out}</svg>`;
 }
@@ -109,7 +110,43 @@ function mountRoots(el, width = 96) {
     clip.style.marginLeft = -w / 2 + 'px';
     return w;
   };
-  new ResizeObserver(() => { H = el.clientHeight; clip.innerHTML = rootsSVG(H, layout()); if (still) shown = H; }).observe(el);
+  // Shift each strand sideways so its emergence point (where it crosses the
+  // canopy's bottom edge, svg y=36) lands exactly on a static strand end.
+  // Fractions measured from bough.webp: where its strands end along the width.
+  const alignToCanopy = () => {
+    if (matchMedia('(max-width: 740px)').matches) return;
+    const canopy = document.querySelector('.canopy');
+    const svg = clip.querySelector('svg');
+    if (!canopy || !svg) return;
+    const cr = canopy.getBoundingClientRect();
+    const clipRect = clip.getBoundingClientRect();
+    const fracs = [.4911, .4922, .4957, .5063, .5089];
+    const strands = [...svg.querySelectorAll('g[data-strand]')].map((g) => {
+      const p = g.querySelector('path');
+      try {
+        const len = p.getTotalLength();
+        if (!len) return null;
+        let prev = p.getPointAtLength(0);
+        for (let s = len / 200; s <= len; s += len / 200) {
+          const pt = p.getPointAtLength(s);
+          if (pt.y >= 36) {
+            const t = (36 - prev.y) / Math.max(1e-6, pt.y - prev.y);
+            return { g, x36: prev.x + (pt.x - prev.x) * t };
+          }
+          prev = pt;
+        }
+        return { g, x36: prev.x };
+      } catch {
+        return null;
+      }
+    }).filter(Boolean).sort((a, b) => a.x36 - b.x36);
+    strands.forEach((s, i) => {
+      if (i >= fracs.length) return;
+      const dx = cr.left + fracs[i] * cr.width - (clipRect.left + s.x36);
+      s.g.setAttribute('transform', `translate(${dx.toFixed(1)} 0)`);
+    });
+  };
+  new ResizeObserver(() => { H = el.clientHeight; clip.innerHTML = rootsSVG(H, layout()); alignToCanopy(); if (still) shown = H; }).observe(el);
   requestAnimationFrame(function tick() {
     // the tip follows a point 75% down the screen
     const goal = still ? H : Math.max(0, Math.min(H, innerHeight * .75 - el.getBoundingClientRect().top));
