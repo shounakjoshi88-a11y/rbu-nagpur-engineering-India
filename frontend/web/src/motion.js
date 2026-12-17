@@ -94,8 +94,8 @@ function mountRoots(el, width = 96) {
   const clip = document.createElement('div');
   clip.className = 'roots-clip';
   clip.setAttribute('aria-hidden', 'true');
-  const fade = 'linear-gradient(#000 calc(100% - 60px), transparent)';
-  clip.style.cssText = `position:absolute;top:0;left:50%;z-index:-1;margin-left:${-width / 2}px;width:${width}px;height:0;overflow:hidden;pointer-events:none;-webkit-mask-image:${fade};mask-image:${fade}`;
+  const fade = 'linear-gradient(#000 calc(100% - 28px), transparent)';
+  clip.style.cssText = `position:absolute;top:-36px;left:50%;z-index:-1;margin-left:${-width / 2}px;width:${width}px;height:0;overflow:hidden;pointer-events:none;-webkit-mask-image:${fade};mask-image:${fade}`;
   el.appendChild(clip);
   let H = 0, shown = 0;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -104,6 +104,7 @@ function mountRoots(el, width = 96) {
     const mobile = matchMedia('(max-width: 740px)').matches;
     const w = mobile ? 56 : width;
     clip.style.left = mobile ? '38px' : '50%';
+    clip.style.top = mobile ? '-24px' : '-36px';
     clip.style.width = w + 'px';
     clip.style.marginLeft = -w / 2 + 'px';
     return w;
