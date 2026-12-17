@@ -927,11 +927,26 @@ flip cards lives on the [Team page](https://rbu-nagpur-engineering-india.vercel.
 |---|---|---|
 | <img src="frontend/web/public/media/team/shounak-joshi.webp" width="72" alt="Shounak Joshi" /> | **Shounak Joshi** ([@shounakjoshi88-a11y](https://github.com/shounakjoshi88-a11y)) | Owner: architecture, backend, database, security hardening, Google OAuth domain guard, notifications, deployments, Android app, loading screen and frontend redesigns. Authored PRs #1 and #2 |
 | <img src="frontend/web/public/media/team/arpit-gupta.webp" width="72" alt="Arpit Gupta" /> | **Arpit Gupta** ([@guptajiengineer](https://github.com/guptajiengineer)) | Collaborator: shared his GitHub account and Codex (GPT-6.3 Astra) access, which made PRs #1 and #2 possible |
+| <img src="frontend/web/public/media/team/trisha-thepale.webp" width="72" alt="Trisha Thepale" /> | **Trisha Thepale** ([@trisha10-ui](https://github.com/trisha10-ui)) | Website contributor: PR #3 Open Graph link preview tags, PR #4 floating back-to-top button, PR #6 team page year grouping, social icon links and card styling, and PR #7 updated General Secretary and Associate Secretary positions |
+| <img src="frontend/web/public/media/team/richa-chandak.webp" width="72" alt="Richa Chandak" /> | **Richa Chandak** ([@Richa220106](https://github.com/Richa220106)) | Website contributor: PR #5 Past and Upcoming event options on the Events page, including layout, JavaScript filtering and CSS styling |
 
 > **Note on PR authorship:** PRs #1 and #2 appear under `@guptajiengineer` on GitHub because that
 > is the account they were opened from. The code itself was written by Shounak Joshi, working
 > through Arpit's account using the Codex access Arpit had provided. GitHub's contributor count
 > therefore links those commits to `@guptajiengineer`; the authorship is credited correctly here.
+> PRs #3, #4, #6 and #7 were opened from `@trisha10-ui` by Trisha Thepale. PR #5 was opened from
+> `@Richa220106` by Richa Chandak. Their changes are documented below and in
+> [docs/website.md](docs/website.md#contributor-changes).
+
+### Contributed changes (PRs #3 to #7)
+
+| PR | Contributor | Merged | Change |
+|---|---|---|---|
+| #3 | Trisha Thepale ([@trisha10-ui](https://github.com/trisha10-ui)) | 2026-12-14 | Added Open Graph and Twitter preview metadata to all six public pages: `about.html`, `contact.html`, `events.html`, `index.html`, `join.html` and `team.html` |
+| #4 | Trisha Thepale ([@trisha10-ui](https://github.com/trisha10-ui)) | 2026-12-15 | Added a floating `.to-top` button to the shared footer in `src/components/layout/shell.ts`, scroll reveal and smooth/instant scroll logic in `public/js/site.js`, and styles in `public/site.css`. Kept the existing footer back-to-top link |
+| #5 | Richa Chandak ([@Richa220106](https://github.com/Richa220106)) | 2026-12-15 | Added Past events and Upcoming events options to `events.html`, updated the Events layout in `public/story.css`, and updated `public/dynamic.js` so the event list filters by timeframe |
+| #6 | Trisha Thepale ([@trisha10-ui](https://github.com/trisha10-ui)) | 2026-12-16 | Reorganised `team.html` into Faculty coordinator, Leading positions (3rd year), Coordinators (2nd year), Mentors (4th year) and Alumni; added domain labels, updated office bearers, moved Bhushan Madankar to Alumni, added Instagram and LinkedIn icon links on every card (placeholder `href="#"` pending real URLs), replaced "Get in touch" buttons with social icons, added frosted-glass cards and a rounded detail dialog, and made `dynamic.js` search and filters work across groups while hiding empty groups |
+| #7 | Trisha Thepale ([@trisha10-ui](https://github.com/trisha10-ui)) | 2026-12-17 | Updated `team.html` positions: Aliasgher Husain and Uday Kasare as General Secretary, and Samiksha Shukla and Swanandi Kayarkar as Associate Secretary |
 
 ### Full roster
 
@@ -1014,19 +1029,29 @@ flip cards lives on the [Team page](https://rbu-nagpur-engineering-india.vercel.
 - **2026-12-13 to 2026-12-15:** About, Contact, Team and Join redesigns; mobile root and junction
   fixes; full-width chapter track; events festival SVG; brand assets (PWA icons, manifest, marks,
   Android launchers, adaptive icons, notification icon and 11 splash PNGs); admin overhaul; public
-  image upscaling; PRs #3 to #7 merged. Module 1 theory interactions and embedded tests filled but
-  not submitted.
-- **2026-12-16:** Paper Dash loading screen ported into EI Admin (version 1.3), then rewritten for
-  120 Hz with adaptive resolution (`2d49f13`). Device tokens migration added for FCM push.
-- **2026-12-17:** Google OAuth restricted to `@rbunagpur.in` accounts. Migration 8 applied live:
-  old Gmail owner demoted, `25joshiss_1@rbunagpur.in` seeded as owner, restrictive RLS on all
-  tables and storage, ban system added. Backend domain guard and ban endpoints, admin Google-only
-  PKCE sign-in, Android Custom Tab plus deep link, simplified copy, lower mobile login card and
-  dismissible pending invites shipped (`7fa2440`, `1b0ba44`); Android 1.4 (versionCode 5). Debug
-  APK verified on a Realme RMX5004 running Android 16. Dedicated `EI Admin` Google OAuth client
-  created (Web application, redirect URI only, no JavaScript origins), Supabase Google provider
-  enabled with its client ID and secret, and the authorize endpoint verified to return 302 to
-  Google. Detailed documentation expansion shipped (`3427132`).
+  image upscaling. Module 1 theory interactions and embedded tests filled but not submitted.
+- **2026-12-14:** PR #3 by Trisha Thepale (`@trisha10-ui`): added Open Graph link preview tags to
+  all six public pages.
+- **2026-12-15:** PR #4 by Trisha Thepale (`@trisha10-ui`): added the floating back-to-top button
+  with shared footer markup, scroll-aware JavaScript and CSS. PR #5 by Richa Chandak
+  (`@Richa220106`): added Past and Upcoming event filters to the Events page with matching
+  JavaScript and CSS changes.
+- **2026-12-16:** PR #6 by Trisha Thepale (`@trisha10-ui`): grouped the Team page by year and role
+  group, added social icon links and card styling, moved Bhushan Madankar to Alumni, and updated
+  search and filter handling across groups. Paper Dash loading screen ported into EI Admin
+  (version 1.3), then rewritten for 120 Hz with adaptive resolution (`2d49f13`). Device tokens
+  migration added for FCM push.
+- **2026-12-17:** PR #7 by Trisha Thepale (`@trisha10-ui`): updated Aliasgher Husain and Uday Kasare
+  to General Secretary and Samiksha Shukla and Swanandi Kayarkar to Associate Secretary. Google
+  OAuth restricted to `@rbunagpur.in` accounts. Migration 8 applied live: old Gmail owner demoted,
+  `25joshiss_1@rbunagpur.in` seeded as owner, restrictive RLS on all tables and storage, ban
+  system added. Backend domain guard and ban endpoints, admin Google-only PKCE sign-in, Android
+  Custom Tab plus deep link, simplified copy, lower mobile login card and dismissible pending
+  invites shipped (`7fa2440`, `1b0ba44`); Android 1.4 (versionCode 5). Debug APK verified on a
+  Realme RMX5004 running Android 16. Dedicated `EI Admin` Google OAuth client created (Web
+  application, redirect URI only, no JavaScript origins), Supabase Google provider enabled with
+  its client ID and secret, and the authorize endpoint verified to return 302 to Google. Detailed
+  documentation expansion shipped (`3427132`).
 
 ## Roadmap and open tasks
 

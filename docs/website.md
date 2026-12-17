@@ -54,8 +54,9 @@ local RBU roster.
 - `dynamic.js` fetches published events from Supabase and replaces the visible list with live
   cards when the response is successful and non-empty. Otherwise the static stories remain.
 - Controls: a search input, a category/style select, **Past events** / **Upcoming events**
-  toggles, and **Timeline** / **Gallery** view toggles. Published events have no category column,
-  so the category filter is applied to text values and static data.
+  toggles, and **Timeline** / **Gallery** view toggles. The Past and Upcoming options and their
+  layout and filter logic were contributed in PR #5 by Richa Chandak. Published events have no
+  category column, so the category filter is applied to text values and static data.
 - Events are classified dynamically: a row with `starts_at > now` appears under Upcoming, and
   anything else (including a missing date) appears under Past.
 - Clicking an event opens a native `<dialog>` detail view with the full image and description.
@@ -66,7 +67,14 @@ local RBU roster.
 
 ### Team
 
-- Static team members are grouped in HTML as a fallback directory (`#team-static`).
+- Static team members are grouped in HTML as a fallback directory (`#team-static`). PR #6 by
+  Trisha Thepale reorganized the page into this order: Faculty coordinator, Leading positions
+  (3rd year), Coordinators (2nd year), Mentors (4th year) and Alumni. It also added domain labels
+  from the domain allotment notice, moved Bhushan Madankar to Alumni, replaced "Get in touch"
+  buttons with Instagram and LinkedIn icon links, added frosted-glass card and rounded dialog
+  styling, and made search and filters work across the grouped sections while hiding empty groups.
+- PR #7 by Trisha Thepale updated offices in `team.html`: Aliasgher Husain and Uday Kasare are
+  shown as General Secretary, and Samiksha Shukla and Swanandi Kayarkar as Associate Secretary.
 - `dynamic.js` fetches published team members from Supabase and replaces the list when non-empty.
   Live team cards show photo, name, role, year/branch and social links when the API data carries
   them (the `dynamic.js` row renders name, role title and year/branch meta; static cards carry
@@ -164,8 +172,10 @@ Design rules encoded in the CSS:
 
 - Mobile menu: closes the `<details class="menu">` on outside click, Escape (returning focus to
   the summary) and focus moving outside.
-- Back-to-top button `.to-top`: shown after 600 px of scroll, smooth-scrolls to the top (or
-  instant under reduced motion) and focuses `#main`.
+- Back-to-top button `.to-top`: contributed in PR #4 by Trisha Thepale. The button is rendered by
+  the shared footer in `shell.ts`, shown after 600 px of scroll, smooth-scrolls to the top (or
+  instant under reduced motion), keeps a visible focus outline and focuses `#main`. The existing
+  footer back-to-top link is kept.
 
 ### `public/js/contact.js` (classic, deferred)
 
@@ -340,9 +350,27 @@ rather than as decoration.
 ## SEO and metadata
 
 Each page has a unique `<title>`, `meta description`, Open Graph and Twitter description and the
-shared favicon. The pages are static HTML, so crawlers see full content without executing
+shared favicon. Open Graph and Twitter preview tags were added across all six pages in PR #3 by
+Trisha Thepale. The pages are static HTML, so crawlers see full content without executing
 JavaScript. `og:image` is not currently set on every page; add absolute image URLs if richer
 social cards are wanted.
+
+## Contributor changes
+
+Five merged pull requests from chapter members are part of the public website. This table records
+what each PR changed and which files it touched.
+
+| PR | Contributor | GitHub account | Merged | Summary | Files touched |
+|---|---|---|---|---|---|
+| #3 | Trisha Thepale | `@trisha10-ui` | 2026-12-14 | Added Open Graph and Twitter link-preview metadata to every public page | `index.html`, `about.html`, `events.html`, `team.html`, `contact.html`, `join.html` |
+| #4 | Trisha Thepale | `@trisha10-ui` | 2026-12-15 | Added a floating back-to-top button with scroll reveal, smooth scroll, reduced-motion handling and visible focus styles; kept the footer text link | `src/components/layout/shell.ts`, `public/js/site.js`, `public/site.css` |
+| #5 | Richa Chandak | `@Richa220106` | 2026-12-15 | Added Past events and Upcoming events options to the Events archive and updated layout, filtering and styles | `events.html`, `public/dynamic.js`, `public/story.css` |
+| #6 | Trisha Thepale | `@trisha10-ui` | 2026-12-16 | Regrouped the Team page by year and role, added domain labels and role updates, added Instagram and LinkedIn card links, moved Bhushan Madankar to Alumni, removed "Get in touch" buttons in favour of social icons, added frosted-glass card and rounded dialog styling, and made search/filter work across groups | `team.html`, `public/dynamic.js`, `public/site.css` |
+| #7 | Trisha Thepale | `@trisha10-ui` | 2026-12-17 | Updated team positions: Aliasgher Husain and Uday Kasare as General Secretary, Samiksha Shukla and Swanandi Kayarkar as Associate Secretary | `team.html` |
+
+The PR #6 grouping and social links remain in `team.html`; later changes added `upscale.js` for
+team photos and adjusted the Team hero artwork. Social profile URLs from PR #6 are still
+placeholders awaiting real account links.
 
 ## Security headers and CSP
 

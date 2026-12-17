@@ -19,6 +19,16 @@ Run `npm run art` in this directory to regenerate the seeded banyan illustration
 
 The chapter photography and Vidarbha Vaibhav logo come from the project. The header uses optimized copies of the [Engineering India mark](https://engineering-india-website.rbu-2026.workers.dev/homepage/Engineering%20India%20logo.png) and [Ramdeobaba University logo](https://rbunagpur.in/wp-content/uploads/2025/03/finallogo.png). The favicon is from the chapter site. The self-hosted [Newsreader](https://github.com/google/fonts/tree/main/ofl/newsreader), [Geist](https://github.com/google/fonts/tree/main/ofl/geist) and [Noto Serif Devanagari](https://github.com/google/fonts/tree/main/ofl/notoserifdevanagari) fonts are subset for the site. The Devanagari subset covers the banyan caption and festival motto. Extend it when adding new Devanagari copy. Font and Lucide icon licenses live in `public/fonts/` and `public/assets/`.
 
+## Contributors
+
+Chapter members contributed five merged website PRs. Full details are in the repository README
+and `docs/website.md`.
+
+- **Trisha Thepale (`@trisha10-ui`):** PR #3 Open Graph preview tags, PR #4 floating back-to-top
+  button, PR #6 team page year groups, social icon links and card styling, PR #7 General Secretary
+  and Associate Secretary position updates.
+- **Richa Chandak (`@Richa220106`):** PR #5 Past and Upcoming event options on the Events page.
+
 ## Editorial sources
 
 - The [chapter history](https://engineering-india-website.rbu-2026.workers.dev/about) describes the network’s founding in 2010, eight colleges and 350+ coordinators. Those figures describe the wider organisation. The Team page lists RBU members.
