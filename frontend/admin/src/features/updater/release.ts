@@ -1,0 +1,152 @@
+import { CapacitorHttp } from "@capacitor/core";
+import {
+  APP_RELEASE_PREFIX,
+  APP_RELEASE_REPO,
+  APP_RELEASES_API,
+  UPDATE_CACHE_KEY,
+  UPDATE_CACHE_MS,
+} from "../../config";
+import { isNativeApp } from "../../lib/platform";
+import type { AppUpdate, GitHubRelease } from "../../types";
+import { updaterState } from "./state";
+
+export function getCurrentAppVersion(): string {
+  return updaterState.currentAppVersion;
+}
+
+function normalizedVersion(raw: string): number[] {
+  const parts = String(raw || "")
+    .trim()
+    .replace(/^v/i, "")
+    .split(/[._+-]/)
+    .slice(0, 3)
+    .map((part) => parseInt(part, 10) || 0);
+  while (parts.length < 3) parts.push(0);
+  return parts;
+}
+
+export function compareAppVersions(a: string, b: string): number {
+  const pa = normalizedVersion(a);
+  const pb = normalizedVersion(b);
+  for (let i = 0; i < 3; i++) {
+    if (pa[i] !== pb[i]) return pa[i]! > pb[i]! ? 1 : -1;
+  }
+  return 0;
+}
+
+export async function resolveCurrentVersion(): Promise<string> {
+  if (updaterState.currentVersionResolved) return updaterState.currentAppVersion;
+  if (isNativeApp()) {
+    try {
+      const { App } = await import("@capacitor/app");
+      const info = await App.getInfo();
+      if (info?.version) updaterState.currentAppVersion = info.version;
+    } catch {
+      /* keep the build-time version */
+    }
+  }
+  updaterState.currentVersionResolved = true;
+  return updaterState.currentAppVersion;
+}
+
+function readUpdateCache(): { at: number; update: AppUpdate | null } | null {
+  try {
+    const raw = localStorage.getItem(UPDATE_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { at?: unknown; update?: unknown };
+    if (typeof parsed.at !== "number") return null;
+    if (parsed.update === null) return { at: parsed.at, update: null };
+    if (!parsed.update || typeof parsed.update !== "object") return null;
+    const u = parsed.update as Partial<AppUpdate>;
+    if (
+      typeof u.version !== "string" ||
+      typeof u.tag !== "string" ||
+      typeof u.apkUrl !== "string" ||
+      typeof u.pageUrl !== "string"
+    ) {
+      return null;
+    }
+    return {
+      at: parsed.at,
+      update: {
+        version: u.version,
+        tag: u.tag,
+        notes: typeof u.notes === "string" ? u.notes : "",
+        pageUrl: u.pageUrl,
+        apkUrl: u.apkUrl,
+        apkSize: typeof u.apkSize === "number" ? u.apkSize : 0,
+        publishedAt: typeof u.publishedAt === "string" ? u.publishedAt : "",
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeUpdateCache(update: AppUpdate | null) {
+  try {
+    localStorage.setItem(UPDATE_CACHE_KEY, JSON.stringify({ at: Date.now(), update }));
+  } catch {
+    /* storage may be unavailable */
+  }
+}
+
+async function fetchLatestAppRelease(): Promise<AppUpdate | null> {
+  let status: number;
+  let text: string;
+  if (isNativeApp()) {
+    const r = await CapacitorHttp.request({
+      url: APP_RELEASES_API,
+      method: "GET",
+      headers: {
+        Accept: "application/vnd.github+json",
+        "User-Agent": "EI-Admin-Android",
+      },
+      responseType: "text",
+    });
+    status = r.status;
+    text = typeof r.data === "string" ? r.data : JSON.stringify(r.data ?? "");
+  } else {
+    const r = await fetch(APP_RELEASES_API, {
+      headers: { Accept: "application/vnd.github+json" },
+      cache: "no-store",
+    });
+    status = r.status;
+    text = await r.text();
+  }
+  if (status !== 200) throw new Error(`GitHub releases returned ${status}`);
+  const list = JSON.parse(text) as unknown;
+  if (!Array.isArray(list)) throw new Error("Unexpected releases response");
+  const release = (list as GitHubRelease[]).find((item) => {
+    if (!item || item.draft || item.prerelease) return false;
+    if (typeof item.tag_name !== "string" || !item.tag_name.startsWith(APP_RELEASE_PREFIX)) return false;
+    return (item.assets || []).some((asset) => /\.apk$/i.test(asset?.name || ""));
+  });
+  if (!release || typeof release.tag_name !== "string") return null;
+  const version = release.tag_name.slice(APP_RELEASE_PREFIX.length);
+  if (!version) return null;
+  const asset = (release.assets || []).find((item) => /\.apk$/i.test(item?.name || ""));
+  if (!asset || typeof asset.browser_download_url !== "string") return null;
+  return {
+    version,
+    tag: release.tag_name,
+    notes: typeof release.body === "string" ? release.body : "",
+    pageUrl:
+      typeof release.html_url === "string"
+        ? release.html_url
+        : `https://github.com/${APP_RELEASE_REPO}/releases`,
+    apkUrl: asset.browser_download_url,
+    apkSize: typeof asset.size === "number" ? asset.size : 0,
+    publishedAt: typeof release.published_at === "string" ? release.published_at : "",
+  };
+}
+
+export async function getLatestAppRelease(force: boolean): Promise<AppUpdate | null> {
+  if (!force) {
+    const cached = readUpdateCache();
+    if (cached && Date.now() - cached.at < UPDATE_CACHE_MS) return cached.update;
+  }
+  const latest = await fetchLatestAppRelease();
+  writeUpdateCache(latest);
+  return latest;
+}

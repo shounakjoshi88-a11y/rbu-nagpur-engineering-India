@@ -15,13 +15,18 @@ app through `init.ts`; the screens, features and shared helpers live in their ow
 - `components/ui/` - avatar rendering and icon markup.
 - `features/auth/` - Google OAuth for web and Android, strict `@rbunagpur.in` guard, deep-link
   callback handling and auth event handling.
-- `features/boot/` - Paper Dash loading screen: `index.ts` scene, `painter.ts` background painter,
+- `features/boot/` - Paper Dash loading screen: `index.ts` scene loop, `draw.ts` waves and sprite
+  drawing, `quality.ts` FPS stats and adaptive resolution, `painter.ts` paper-cut background painter,
   `progress.ts` readiness handoff, plus `constants.ts` and `types.ts`.
-- `features/images/` - image decode, crop, resize, WebP compression, upload and field wiring.
+- `features/images/` - image decode, crop, resize, WebP compression, upload and field wiring:
+  `process.ts` pipeline entry, `budgets.ts` size and quality targets, `canvas.ts` decode and scaling,
+  `encode.ts` WebP/JPEG ladder and shrink pass, plus `upload.ts`, `field.ts`, `types.ts` and
+  `index.ts`.
 - `features/notifications/` - heads-up banner, unread badge polling, local notifications and FCM
   registration.
 - `features/updater/` - GitHub release check, update pill, Account update card and native installer
-  handoff.
+  handoff: `index.ts` polling and install flow, `release.ts` release fetch, version compare and
+  cache, `state.ts` shared state, `ui.ts` pill and Account card, and `plugin.ts` Capacitor bridge.
 - `pages/` - one render module per tab and auth screen.
 - `styles/` - ordered stylesheet modules imported by `admin.css`.
 

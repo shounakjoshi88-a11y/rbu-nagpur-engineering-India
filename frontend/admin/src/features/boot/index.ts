@@ -1,6 +1,8 @@
-import { KINDS, LINES, TAU, WAVES, WAVE_COLS, mixRGB, rgb } from "./constants";
+import { KINDS, LINES, TAU, mixRGB, rgb } from "./constants";
+import { drawSprite, paintWave, seaHeight } from "./draw";
 import { createPainter, type PaperPainter } from "./painter";
-import type { Bit, DashEls, Drop, Fish, PaperDashHandle, Pt, RGB, Ring, Sprite } from "./types";
+import { createBootStats, createQualityController } from "./quality";
+import type { Bit, DashEls, Drop, Fish, PaperDashHandle, RGB, Ring, Sprite } from "./types";
 
 export type { PaperDashHandle } from "./types";
 
@@ -152,33 +154,12 @@ export function mountPaperDash(canvas: HTMLCanvasElement, els: DashEls): PaperDa
     });
   }
 
-  // Adaptive quality: hold the panel's refresh rate by trading a little
-  // drawing resolution, never the frame timing.
-  let quality = 0.7;
-  const Q_MIN = 0.45;
-  const Q_MAX = 0.86;
-  let targetMs = 1000 / 60;
-  let deltaAvg = 1000 / 60;
-  let workAvg = 4;
-  let probe: number[] = [];
-  let probeDone = false;
-  let badStreak = 0;
-  let goodStreak = 0;
-  let lastQualityChange = 0;
-  let frameCount = 0;
-  const recent: number[] = [];
-  const stats = {
-    fps: 60,
-    avgMs: 16.7,
-    workMs: 4,
-    quality,
-    refresh: 60,
-    frames: 0,
-    slow: 0,
-    maxMs: 0,
-    qchanges: 0,
-    log: [] as { t: number; ms: number; q: number }[],
-  };
+  const stats = createBootStats();
+  const quality = createQualityController(stats, () => {
+    canvas.width = Math.max(1, Math.round(window.innerWidth * dpr * quality.value));
+    canvas.height = Math.max(1, Math.round(window.innerHeight * dpr * quality.value));
+    buildBackgrounds();
+  });
   (window as unknown as { __EI_BOOT_STATS__?: typeof stats }).__EI_BOOT_STATS__ = stats;
 
   function layout() {
@@ -186,8 +167,8 @@ export function mountPaperDash(canvas: HTMLCanvasElement, els: DashEls): PaperDa
     if (!isFinite(S) || S <= 0) S = 1;
     W = window.innerWidth / S;
     H = window.innerHeight / S;
-    canvas.width = Math.max(1, Math.round(window.innerWidth * dpr * quality));
-    canvas.height = Math.max(1, Math.round(window.innerHeight * dpr * quality));
+    canvas.width = Math.max(1, Math.round(window.innerWidth * dpr * quality.value));
+    canvas.height = Math.max(1, Math.round(window.innerHeight * dpr * quality.value));
     buildBackgrounds();
     if (!spritesBuilt) buildSprites();
   }
@@ -202,16 +183,7 @@ export function mountPaperDash(canvas: HTMLCanvasElement, els: DashEls): PaperDa
   layout();
 
   function sea(i: number, x: number) {
-    const [b, a, l, v] = WAVES[i];
-    const ph = (x / l) * TAU + t * v;
-    const crest = Math.pow((Math.sin(ph + 0.3 * Math.cos(ph) * Math.sign(v)) + 1) / 2, 1.7);
-    let y = H * b + a * 0.7 - a * 2 * crest + a * 0.3 * Math.sin((x / l) * TAU * 0.43 - t * v * 0.8 + i * 2);
-    for (const r of rings) {
-      const d = Math.abs(x - r.x);
-      const e = d - r.age * 180;
-      y += Math.sin(e / 14) * 9 * Math.exp(-Math.abs(e) / 30) * (1 - r.age / 1.6);
-    }
-    return y;
+    return seaHeight(i, x, t, W, H, rings);
   }
 
   function splash(x: number, y: number, n: number) {
@@ -242,64 +214,11 @@ export function mountPaperDash(canvas: HTMLCanvasElement, els: DashEls): PaperDa
   canvas.addEventListener("pointerdown", onPointerDown);
 
   function drawSpr(spr: Sprite, x: number, y: number, sc = 1, rot = 0, flipX = 1, flipY = 1) {
-    g!.save();
-    g!.translate(x, y);
-    if (rot) g!.rotate(rot);
-    g!.scale(sc * flipX, sc * flipY);
-    g!.drawImage(spr.c, -spr.ax, -spr.ay, spr.w, spr.h);
-    g!.restore();
+    drawSprite(g!, spr, x, y, sc, rot, flipX, flipY);
   }
 
   function drawWave(i: number) {
-    const [b, a] = WAVES[i];
-    const col = mixRGB(WAVE_COLS[i][0], WAVE_COLS[i][1], i === 0 ? duskCache : 0);
-    const pts: Pt[] = [];
-    for (let x = -60; x <= W + 64; x += 4) pts.push([x, sea(i, x)]);
-
-    g!.beginPath();
-    pts.forEach(([x, y], n) => (n ? g!.lineTo(x, y) : g!.moveTo(x, y)));
-    g!.lineTo(W + 64, H + 40);
-    g!.lineTo(-60, H + 40);
-    g!.closePath();
-    const grad = g!.createLinearGradient(0, H * b - a * 2, 0, Math.min(H + 30, H * b + Math.max(150, H * 0.26)));
-    grad.addColorStop(0, rgb(mixRGB(col, [255, 243, 224], 0.24)));
-    grad.addColorStop(0.38, rgb(col));
-    grad.addColorStop(1, rgb(mixRGB(col, [70, 20, 10], 0.3)));
-    g!.fillStyle = grad;
-    g!.fill();
-
-    // Lit cut edge along the paper crest.
-    g!.beginPath();
-    pts.forEach(([x, y], n) => (n ? g!.lineTo(x, y) : g!.moveTo(x, y)));
-    g!.strokeStyle = "rgba(255,240,218,.52)";
-    g!.lineWidth = 3.2;
-    g!.lineJoin = "round";
-    g!.stroke();
-
-    // Puff caps on the crest peaks.
-    for (let n = 4; n < pts.length - 4; n++) {
-      const y = pts[n][1];
-      if (
-        y < pts[n - 1][1] &&
-        y <= pts[n + 1][1] &&
-        y < pts[n - 4][1] &&
-        y < pts[n + 4][1] &&
-        y < H * b - a * 0.5
-      ) {
-        const seg = pts.slice(Math.max(0, n - 6), n + 7);
-        const m = seg.length - 1;
-        const th = 4 + i * 1.6;
-        g!.beginPath();
-        seg.forEach(([xx, yy], j) =>
-          j ? g!.lineTo(xx, yy - Math.sin((j / m) * Math.PI) * 2) : g!.moveTo(xx, yy),
-        );
-        for (let j = m; j >= 0; j--) {
-          g!.lineTo(seg[j][0], seg[j][1] + Math.pow(Math.sin((j / m) * Math.PI), 1.5) * th);
-        }
-        g!.fillStyle = "#FFF8EC";
-        g!.fill();
-      }
-    }
+    paintWave(g!, i, W, H, t, duskCache, rings);
   }
 
   function drawFishSpr(spr: Sprite, x: number, y: number, s: number, ang: number, flip: number) {
@@ -362,15 +281,6 @@ export function mountPaperDash(canvas: HTMLCanvasElement, els: DashEls): PaperDa
   }
 
   let duskCache = 0;
-
-  function applyQuality() {
-    stats.qchanges++;
-    recent.length = 0;
-    canvas.width = Math.max(1, Math.round(window.innerWidth * dpr * quality));
-    canvas.height = Math.max(1, Math.round(window.innerHeight * dpr * quality));
-    buildBackgrounds();
-    stats.quality = +quality.toFixed(2);
-  }
 
   function frame(now: number) {
     if (!alive) return;
@@ -618,70 +528,7 @@ export function mountPaperDash(canvas: HTMLCanvasElement, els: DashEls): PaperDa
     // FPS / adaptive resolution bookkeeping.
     const workMs = performance.now() - frameStart;
     if (!document.hidden && realDtMs > 0 && realDtMs < 60) {
-      deltaAvg += (realDtMs - deltaAvg) * 0.06;
-      workAvg += (workMs - workAvg) * 0.06;
-      if (probeDone) {
-        stats.frames++;
-        if (realDtMs > targetMs * 1.45) {
-          stats.slow++;
-          if (stats.log.length < 30) stats.log.push({ t: Math.round(now), ms: +realDtMs.toFixed(1), q: +quality.toFixed(2) });
-        }
-        if (realDtMs > stats.maxMs) stats.maxMs = +realDtMs.toFixed(1);
-        recent.push(realDtMs);
-        if (recent.length > 24) recent.shift();
-      }
-      if (!probeDone) {
-        probe.push(realDtMs);
-        if (probe.length >= 60) {
-          const sorted = probe.slice().sort((a, b) => a - b);
-          const low = sorted[Math.floor(sorted.length * 0.2)];
-          targetMs = low < 12 ? 1000 / 120 : 1000 / 60;
-          probeDone = true;
-          stats.refresh = Math.round(1000 / targetMs);
-        }
-      } else {
-        if (targetMs > 12 && deltaAvg < 11) {
-          // Late proof of a high-refresh panel: adopt 120Hz so the controller
-          // keeps the canvas light enough for it.
-          targetMs = 1000 / 120;
-          stats.refresh = 120;
-        }
-        if (recent.length >= 16 && now - lastQualityChange > 900) {
-          const slowLimit = targetMs * 1.2;
-          let slowCount = 0;
-          for (const ms of recent) if (ms > slowLimit) slowCount++;
-          const slowRatio = slowCount / recent.length;
-          if (slowRatio > 0.3) {
-            badStreak++;
-            goodStreak = 0;
-          } else if (slowRatio === 0 && deltaAvg < targetMs * 1.08 && workAvg < targetMs * 0.42) {
-            goodStreak++;
-            badStreak = 0;
-          } else {
-            badStreak = 0;
-            goodStreak = 0;
-          }
-          if (badStreak > 1 && quality > Q_MIN) {
-            quality = Math.max(Q_MIN, quality - 0.12);
-            badStreak = 0;
-            goodStreak = 0;
-            lastQualityChange = now;
-            applyQuality();
-          } else if (goodStreak > 110 && quality < Q_MAX) {
-            quality = Math.min(Q_MAX, quality + 0.06);
-            badStreak = 0;
-            goodStreak = 0;
-            lastQualityChange = now;
-            applyQuality();
-          }
-        }
-      }
-      if (frameCount++ % 12 === 0) {
-        stats.fps = Math.round(1000 / deltaAvg);
-        stats.avgMs = +deltaAvg.toFixed(2);
-        stats.workMs = +workAvg.toFixed(2);
-        stats.quality = +quality.toFixed(2);
-      }
+      quality.sample(now, realDtMs, workMs);
     }
 
     raf = requestAnimationFrame(frame);
