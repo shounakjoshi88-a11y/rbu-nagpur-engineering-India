@@ -1,8 +1,26 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="288dp" android:height="288dp"
-    android:viewportWidth="288" android:viewportHeight="288">
-    <path android:fillColor="#d97757" android:pathData="M156,103a34,34 0 1,0 68,0a34,34 0 1,0 -68,0"/>
-    <path android:fillColor="#152420" android:pathData="M142.04 102.33 140.54 123.40 142.04 144.32H138.81L133.19 126.33L97.11 125.28V121.38L133.19 120.18L138.81 102.33ZM163.56 102.55 161.01 103.23 146.99 77.35 155.46 79.08H96.81V73.53H148.41L157.71 69.62H158.54ZM148.34 174.40 164.54 148.53 166.86 149.12 159.96 182.20H159.14L149.91 178.00H96.81V172.45H156.59ZM79.49 178.00V175.53L92.24 172.07V79.38L79.49 76.00V73.53H106.34V178.00Z M208.51 175.53V178.00H168.91V175.53L181.66 172.07V79.38L168.91 76.00V73.53H208.51V76.00L195.76 79.38V172.07Z"/>
-    <path android:strokeColor="#152420" android:strokeAlpha="0.42" android:strokeWidth="7"
-        android:strokeLineCap="round" android:pathData="M86,206L202,206"/>
+    android:width="136dp"
+    android:height="136dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Deep ink-green field: the EI Admin mark, drawn edge to edge so the
+         system splash reads as the app tile rather than a floating glyph. -->
+    <path
+        android:fillColor="#152420"
+        android:pathData="M24,0 L84,0 C97.255,0 108,10.745 108,24 L108,84 C108,97.255 97.255,108 84,108 L24,108 C10.745,108 0,97.255 0,84 L0,24 C0,10.745 10.745,0 24,0 Z" />
+    <!-- Terracotta sun -->
+    <path
+        android:fillColor="#D97757"
+        android:pathData="M81.5,36 a10.5,10.5 0 1,0 -21,0 a10.5,10.5 0 1,0 21,0 Z" />
+    <!-- Cream Newsreader EI glyph -->
+    <path
+        android:fillColor="#F6F1E7"
+        android:pathData="M51.47 44.79 51.01 51.26 51.47 57.67H50.48L48.76 52.15L37.69 51.83V50.64L48.76 50.27L50.48 44.79ZM58.07 44.86 57.29 45.07 52.99 37.13 55.59 37.66H37.60V35.96H53.43L56.28 34.77H56.53ZM53.40 66.90 58.37 58.96 59.08 59.14 56.97 69.29H56.72L53.89 68.00H37.60V66.30H55.93ZM32.29 68.00V67.24L36.20 66.18V37.75L32.29 36.72V35.96H40.52V68.00Z M71.71 67.24V68.00H59.57V67.24L63.48 66.18V37.75L59.57 36.72V35.96H71.71V36.72L67.80 37.75V66.18Z" />
+    <!-- Cream hairline underline -->
+    <path
+        android:strokeColor="#F6F1E7"
+        android:strokeAlpha="0.42"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:pathData="M33,78 L75,78" />
 </vector>

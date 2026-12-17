@@ -1830,5 +1830,3 @@ async function init() {
 }
 
 void init();
-
-void init();

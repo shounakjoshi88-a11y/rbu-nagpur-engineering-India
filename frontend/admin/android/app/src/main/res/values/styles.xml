@@ -13,6 +13,7 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <item name="android:windowBackground">@color/splash_background</item>
         <!-- Edge-to-edge with dark icons on the light paper header -->
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
@@ -23,8 +24,8 @@
     </style>
 
     <!-- Launch theme powered by androidx.core:core-splashscreen.
-         Paper field + ink EI monogram; hands off to AppTheme.NoActionBar
-         once the WebView reports first paint (or the 2.6s cap elapses). -->
+         Paper field + ink-green EI Admin tile; hands off on first frame to the
+         WebView boot stage, which repeats the same tile at the same centre. -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/splash_background</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_mark</item>

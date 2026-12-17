@@ -3,11 +3,9 @@ package in.rbu.eiadmin;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.SystemClock;
 import android.view.Display;
 import android.view.Window;
 import android.view.WindowManager;
-import android.webkit.WebView;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.SystemBarStyle;
 import androidx.core.splashscreen.SplashScreen;
@@ -16,21 +14,12 @@ import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
 
-    /** Upper bound for the native splash so a broken WebView can never hang launch. */
-    private static final long SPLASH_MAX_MS = 2600;
-    private static final long SPLASH_POLL_MS = 70;
-
-    private volatile boolean webReady = false;
-    private long startedAt;
-
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        startedAt = SystemClock.uptimeMillis();
-        // Keep the branded paper splash up until the WebView paints its own
-        // matching boot emblem, then hand off seamlessly.
-        SplashScreen splash = SplashScreen.installSplashScreen(this);
-        splash.setKeepOnScreenCondition(
-                () -> !webReady && SystemClock.uptimeMillis() - startedAt < SPLASH_MAX_MS);
+        // Paper field + branded tile splash. It dismisses on the first drawn
+        // frame and hands off to the WebView boot stage, which paints the same
+        // tile at the same centre before revealing the app.
+        SplashScreen.installSplashScreen(this);
 
         super.onCreate(savedInstanceState);
 
@@ -49,7 +38,6 @@ public class MainActivity extends BridgeActivity {
         getWindow().getDecorView().post(this::applyLightSystemBars);
         getWindow().getDecorView().postDelayed(this::applyLightSystemBars, 2000);
         getWindow().getDecorView().postDelayed(this::applyMaxRefreshRate, 1200);
-        watchWebReady();
     }
 
     @Override
@@ -116,41 +104,6 @@ public class MainActivity extends BridgeActivity {
         } catch (Exception ignored) {
             // Refresh-rate hints are best-effort; never disrupt launch.
         }
-    }
-
-    /** Poll (bounded) for the web boot handshake flag set after first paint. */
-    private void watchWebReady() {
-        final WebView webView = getBridge() != null ? getBridge().getWebView() : null;
-        if (webView == null) {
-            webReady = true;
-            return;
-        }
-        final long deadline = startedAt + SPLASH_MAX_MS;
-        final Runnable[] check =
-                new Runnable[1];
-        check[0] =
-                () -> {
-                    if (webReady || SystemClock.uptimeMillis() >= deadline) {
-                        webReady = true;
-                        return;
-                    }
-                    try {
-                        webView.evaluateJavascript(
-                                "window.__EI_READY__ === true",
-                                value -> {
-                                    if ("true".equals(value)) {
-                                        webReady = true;
-                                    } else if (SystemClock.uptimeMillis() < deadline) {
-                                        webView.postDelayed(check[0], SPLASH_POLL_MS);
-                                    } else {
-                                        webReady = true;
-                                    }
-                                });
-                    } catch (Exception e) {
-                        webReady = true;
-                    }
-                };
-        webView.postDelayed(check[0], SPLASH_POLL_MS);
     }
 
     private void applyLightSystemBars() {
