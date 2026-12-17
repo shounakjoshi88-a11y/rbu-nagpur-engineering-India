@@ -53,9 +53,30 @@ export function header(active: string) {
 }
 
 export function footer(active: string) {
+  // The contact page already has a dedicated "Follow the chapter" ledger, so
+  // its footer drops the shared Connect column instead of repeating the links.
+  const connect =
+    active === "contact"
+      ? ""
+      : `<div>
+            <h2>Connect</h2>
+            <a class="social" href="https://www.instagram.com/engineeringindia_rbu/">
+              <svg aria-hidden="true" class="icon brand-icon brand-instagram"><use href="/assets/icons.svg#instagram"></use></svg>
+              Instagram
+            </a>
+            <a class="social" href="https://www.linkedin.com/company/engineeringindia-2047/">
+              <svg aria-hidden="true" class="icon brand-icon brand-linkedin"><use href="/assets/icons.svg#linkedin"></use></svg>
+              LinkedIn
+            </a>
+            <a class="social" href="https://www.youtube.com/@EngineeringIndia_RBU">
+              <svg aria-hidden="true" class="icon brand-icon brand-youtube"><use href="/assets/icons.svg#youtube"></use></svg>
+              YouTube
+            </a>
+          </div>`;
+  const gridClass = active === "contact" ? "foot-grid foot-grid-contact" : "foot-grid";
   return `<footer class="foot">
       <div class="wrap">
-        <div class="foot-grid">
+        <div class="${gridClass}">
           <div>
             <img class="ei" width="1440" height="764" src="/media/chapter.webp" alt="Engineering India" />
             <p>
@@ -71,21 +92,7 @@ export function footer(active: string) {
             <h2>Explore</h2>
             <nav aria-label="Footer">${navigation(active)}</nav>
           </div>
-          <div>
-            <h2>Connect</h2>
-            <a class="social" href="https://www.instagram.com/engineeringindia_rbu/">
-              <svg aria-hidden="true" class="icon brand-icon brand-instagram"><use href="/assets/icons.svg#instagram"></use></svg>
-              Instagram
-            </a>
-            <a class="social" href="https://www.linkedin.com/company/engineeringindia-2047/">
-              <svg aria-hidden="true" class="icon brand-icon brand-linkedin"><use href="/assets/icons.svg#linkedin"></use></svg>
-              LinkedIn
-            </a>
-            <a class="social" href="https://www.youtube.com/@EngineeringIndia_RBU">
-              <svg aria-hidden="true" class="icon brand-icon brand-youtube"><use href="/assets/icons.svg#youtube"></use></svg>
-              YouTube
-            </a>
-          </div>
+          ${connect}
           <div>
             <h2>Get in touch</h2>
             <a href="mailto:engineeringindia@rbu.ac.in">engineeringindia@rbu.ac.in</a>

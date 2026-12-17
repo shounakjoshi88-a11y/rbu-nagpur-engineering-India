@@ -521,6 +521,9 @@ summary::-webkit-details-marker {
   gap: 24px;
   padding-bottom: 32px;
 }
+.foot-grid-contact {
+  grid-template-columns: 1.3fr 1fr 1.2fr;
+}
 .foot img {
   margin-bottom: 20px;
   background: var(--paper);
