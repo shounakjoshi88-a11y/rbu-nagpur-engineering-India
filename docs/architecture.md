@@ -92,6 +92,9 @@ flowchart TB
 ### Admin PWA (`frontend/admin`)
 
 - Single-page TypeScript app built by Vite 8 with `target: "es2017"` for older Android WebViews.
+- In-app updates: checks the public GitHub Releases API for the newest `android-v*` release with an
+  APK, compares `versionName`, and surfaces a bottom update pill, a one-time local notification and
+  an Account version card. On Android the native updater downloads and opens the package installer.
 - No UI framework: `src/main.ts` renders HTML strings with escaping, wires DOM events and calls the
   Fastify API with `fetch` plus the current Supabase access token.
 - `src/boot.ts` implements the Paper Dash loading screen on a 2D canvas with pre-rendered sprites
@@ -105,13 +108,16 @@ flowchart TB
 ### Android app (`frontend/admin/android`)
 
 - Capacitor 9 wrapper around the same admin build, app ID `in.rbu.eiadmin`, name EI Admin.
-- Native plugins: Camera (gallery picker), App (deep links and launch URL), Browser (OAuth Custom
-  Tab), LocalNotifications, PushNotifications, Core.
-- `MainActivity.java` configures edge-to-edge system bars with explicit light style and requests the
-  highest supported display refresh rate.
+- Native plugins: Camera (gallery picker), App (deep links, launch URL and app state), Browser
+  (OAuth Custom Tab), LocalNotifications, PushNotifications, Core, plus the local `AppUpdater`
+  plugin (`AppUpdaterPlugin.java`) that downloads release APKs from GitHub Releases and opens
+  Android's package installer.
+- `MainActivity.java` registers `AppUpdaterPlugin`, configures edge-to-edge system bars with
+  explicit light style and requests the highest supported display refresh rate.
 - `AndroidManifest.xml` registers the `in.rbu.eiadmin://auth-callback` deep link, FCM defaults and
-  required permissions.
-- Current version: 1.6 (versionCode 7). minSdk 26, target 36, compile 37.
+  required permissions, including `REQUEST_INSTALL_PACKAGES` for in-app updates.
+- Current version: 1.8 (versionCode 9). minSdk 26, target 36, compile 37. Releases are published
+  on GitHub Releases as `android-v<versionName>` tags with the signed APK attached.
 
 ### API (`backend`)
 

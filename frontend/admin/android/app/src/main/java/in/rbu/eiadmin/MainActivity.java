@@ -22,6 +22,10 @@ public class MainActivity extends BridgeActivity {
         // the app.
         SplashScreen.installSplashScreen(this);
 
+        // Local Capacitor plugin: downloads release APKs from GitHub Releases
+        // and opens Android's package installer from inside the app.
+        registerPlugin(AppUpdaterPlugin.class);
+
         super.onCreate(savedInstanceState);
 
         // Explicit light style: dark icons on transparent bars over the light

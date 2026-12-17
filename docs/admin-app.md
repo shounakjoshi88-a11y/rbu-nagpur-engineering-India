@@ -349,8 +349,9 @@ new unread notification and `document.visibilityState` is not `visible`, `fireLo
 schedules a local notification using the monochrome `ic_stat_ei` small icon, terracotta icon color
 `#92432e`, the notification title and body, and `autoCancel: true`. A numeric notification ID is
 derived from the first 8 hex characters of the notification UUID. Tapping it opens the
-Notifications tab via the `localNotificationActionPerformed` listener. While the app is visible in
-the foreground, the in-app heads-up banner is shown instead.
+Notifications tab via the `localNotificationActionPerformed` listener. Local update notifications
+carry `extra.updateTag` and open the Account tab instead. While the app is visible in the
+foreground, the in-app heads-up banner is shown instead.
 
 ### 4. FCM push (Android, background and closed app)
 
@@ -414,12 +415,46 @@ Time, Actor email, Action as a pill and Subject type. It is labelled as the late
 across submissions, approvals and accounts. Common action names are listed in
 [api.md](api.md#audit-actions-written-by-the-api).
 
+## In-app updates
+
+The app version is injected at build time from `android/app/build.gradle` `versionName`
+(`__APP_VERSION__` in `vite.config.ts`) and confirmed on Android through `App.getInfo()`. The
+updater state lives in `src/main.ts` (`checkForAppUpdate`, `renderUpdatePill`,
+`refreshAccountUpdateCard`, `startUpdateInstall`, `handleUpdaterResume`) and talks to the local
+`AppUpdater` Capacitor plugin defined in `AppUpdaterPlugin.java`.
+
+- **Source:** the newest non-draft, non-prerelease GitHub Release tagged `android-v<version>` with
+  an `.apk` asset. The request goes to GitHub's public releases API and is cached in
+  `localStorage` (`ei_update_cache_v1`) for 10 minutes.
+- **Triggers:** after sign-in, on returning to the foreground and every 30 minutes while visible.
+  A failed background check is silent; **Check for updates** in Account forces a fresh check and
+  shows errors.
+- **Pill:** on Android, when the release version is newer than the installed version, `#update-pill`
+  is fixed above the bottom edge on every tab except Account. It shows the version, a progress bar
+  while downloading and actions for Install, Retry, Settings or Installer. Dismissal is stored in
+  `sessionStorage` (`ei_update_dismissed_v1`) for the current session.
+- **Local notification:** the first time a newer release tag is seen on Android, a local
+  notification on channel `approvals` says `EI Admin <version> is ready to install`. Tapping it
+  opens the Account tab. The last announced tag is stored in `ei_update_notified_v1`.
+- **Account card:** shows `EI Admin <version>`, Android app or Web admin, either the latest-version
+  message or the release card with notes, size, date, progress and status. On Android the primary
+  action downloads and opens the installer through the native plugin; on the web it opens the APK
+  URL in a new tab.
+- **Flow controls:** the native plugin streams to `cacheDir/updates/ei-admin-<version>.apk`, emits
+  progress events, and accepts only HTTPS assets on this repository's GitHub Releases path and
+  redirects to GitHub release hosts. If **Install unknown apps** is off, it opens that settings
+  screen and the app retries after the user returns and grants access.
+- **CSP:** `connect-src` in `frontend/admin/vercel.json` allows `https://api.github.com` for the
+  web build. Native builds use `CapacitorHttp`, which does not depend on WebView CORS or CSP.
+
 ## Account tab
 
 - Shows the Google profile photo (or initials fallback), full name, email and role. The photo URL
   is read from the Supabase session `user_metadata` (`avatar_url` or `picture`), accepted only
   over HTTPS from `*.googleusercontent.com`, and falls back to initials on any error. No extra
   database column or API call is needed.
+- Shows the **App version** card with the current version, latest-version or update card and the
+  **Check for updates** button.
 - Allows editing the display name through `PATCH /me` and saves with optimistic feedback.
 - **Log out** calls `supabase.auth.signOut({ scope: "local" })`, clears the in-memory profile,
   last-rendered tab and flash state, resets the tab to Submit and returns to the login screen.
@@ -473,7 +508,7 @@ default-src 'self'; script-src 'self'; script-src-attr 'none';
 style-src 'self' 'unsafe-inline';
 img-src 'self' data: blob: https://oyqaczokmcryycxbwjia.supabase.co https://*.googleusercontent.com;
 connect-src 'self' https://oyqaczokmcryycxbwjia.supabase.co
-  https://rbu-nagpur-api.vercel.app http://127.0.0.1:* http://localhost:*;
+  https://rbu-nagpur-api.vercel.app https://api.github.com http://127.0.0.1:* http://localhost:*;
 frame-ancestors 'none'; base-uri 'self'; form-action 'self';
 object-src 'none'; worker-src 'none'
 ```
@@ -488,6 +523,7 @@ Notes:
   URLs before upload and compresses via canvas. `https://*.googleusercontent.com` allows Google
   account profile photos in the top bar and Account card. The Android WebView loads the same
   photo without a CSP header restriction because its assets are served locally.
+- `connect-src` includes `https://api.github.com` for the web update check.
 - `script-src 'self'` with `script-src-attr 'none'` means no inline script and no inline event
   handlers. All UI rendering in `main.ts` escapes user data with `esc()`.
 - No Google Fonts origin is needed because fonts are self-hosted.
@@ -530,6 +566,9 @@ Manual test checklist:
 10. Owner bans the admin with a reason. The admin is signed out on the next request and sees the
     reason. Unban restores access.
 11. Android app closed: an approval request arrives as a system notification banner.
+12. Publish a higher `android-v*` GitHub Release while an older build is installed: the update pill
+    and Account card appear, Install downloads the APK, the installer opens (granting unknown-source
+    install once if asked), and after installing the app reports the latest version.
 
 ## Known limitations
 

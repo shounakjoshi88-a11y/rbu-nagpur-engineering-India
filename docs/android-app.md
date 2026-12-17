@@ -3,14 +3,14 @@
 The Android app is the installable native wrapper around the admin PWA. It uses Capacitor 9 to
 run the built `frontend/admin/dist` bundle inside a WebView and adds native capabilities: Chrome
 Custom Tabs for Google sign-in, app deep links, camera/gallery selection, local notifications,
-FCM push notifications, a branded splash screen, edge-to-edge system bars and a maximum refresh
-rate request.
+FCM push notifications, an in-app update downloader, a branded splash screen, edge-to-edge system
+bars and a maximum refresh rate request.
 
 | Item | Value |
 |---|---|
 | App name | `EI Admin` |
 | Application ID / namespace | `in.rbu.eiadmin` |
-| Version | `1.6` (versionCode `7`) |
+| Version | `1.8` (versionCode `9`) |
 | minSdk | 26 (Android 8.0) |
 | targetSdk | 36 (Android 16) |
 | compileSdk | 37 |
@@ -32,12 +32,15 @@ frontend/admin/
     settings.gradle              Includes :app and capacitor.settings.gradle
     variables.gradle             SDK and AndroidX versions
     gradle.properties            org.gradle.jvmargs=-Xmx1536m, android.useAndroidX=true
+    keystore.properties          Local signing config (gitignored)
     app/
       build.gradle               App config, versionCode/versionName, signing, Google Services
       google-services.json       Firebase config for ei-admin-c3781, package in.rbu.eiadmin
       src/main/
         AndroidManifest.xml
         java/in/rbu/eiadmin/MainActivity.java
+        java/in/rbu/eiadmin/AppUpdaterPlugin.java
+                                 Local Capacitor plugin: APK download and package installer
         res/
           values/styles.xml      AppTheme, NoActionBar, NoActionBarLaunch (Theme.SplashScreen)
           values/strings.xml     app_name, title_activity_main, package_name, custom_url_scheme
@@ -118,12 +121,13 @@ Key entries:
   - `com.google.firebase.messaging.default_notification_color` = `@color/notification_accent`
   - `com.google.firebase.messaging.default_notification_channel_id` = `approvals`
 - A `FileProvider` with authority `${applicationId}.fileprovider` and `file_paths.xml` for camera
-  or file capture if needed.
+  or file capture and for sharing the downloaded update APK with Android's package installer.
 - Permissions:
   - `android.permission.INTERNET`
   - `android.permission.POST_NOTIFICATIONS` (Android 13+ notification permission)
   - `android.permission.VIBRATE`
   - `android.permission.WAKE_LOCK`
+  - `android.permission.REQUEST_INSTALL_PACKAGES` (in-app update installer handoff)
 
 Firebase Messaging and the push plugin contribute their own manifest entries through manifest
 merging.
@@ -131,6 +135,8 @@ merging.
 ## MainActivity
 
 `MainActivity` extends `com.getcapacitor.BridgeActivity` and overrides `onCreate` and `onResume`.
+It also registers the local `AppUpdaterPlugin` with `registerPlugin(AppUpdaterPlugin.class)`
+before `super.onCreate(savedInstanceState)`.
 
 ### Launch sequence
 
@@ -141,7 +147,8 @@ merging.
    - `postSplashScreenTheme` `@style/AppTheme.NoActionBar`
    The splash dismisses on the first drawn frame and hands off to the WebView Paper Dash boot
    stage, which starts on the same paper tone.
-2. `super.onCreate(savedInstanceState)` initializes Capacitor.
+2. `registerPlugin(AppUpdaterPlugin.class)` exposes the native updater to the WebView, then
+   `super.onCreate(savedInstanceState)` initializes Capacitor.
 3. Edge-to-edge:
    ```java
    EdgeToEdge.enable(
@@ -230,7 +237,8 @@ configuration:
   same subject.
 - `@capacitor/push-notifications` registers the device token with
   `POST /devices { token, platform }`.
-- Notification taps open the Notifications tab in the app.
+- Notification taps open the Notifications tab in the app. Local update notifications open the
+  Account tab instead so the version card and install action are visible.
 
 The backend needs `FCM_SERVICE_ACCOUNT` (the Firebase service account JSON for project
 `ei-admin-c3781`) to actually send pushes. Without it, `/notifications` rows and in-app heads-up
@@ -240,6 +248,41 @@ still work, but closed-app delivery does not. See [deployment.md](deployment.md#
 is applied only when that file exists and is non-empty. It is safe to commit this file (it is a
 public client configuration), but the Firebase **service account private key** must never be
 committed.
+
+## In-app updates
+
+Distributed builds are published as GitHub Releases on
+`shounakjoshi88-a11y/rbu-nagpur-engineering-India`, using tags of the form
+`android-v<version>` (for example `android-v1.8`) with the signed APK attached as a release asset.
+Draft releases, prereleases, tags without the `android-v` prefix and releases without an `.apk`
+asset are ignored.
+
+How the app checks and updates:
+
+1. `vite.config.ts` reads `versionName` from `android/app/build.gradle` and injects it as
+   `__APP_VERSION__`. On Android, `App.getInfo()` confirms the installed `versionName` at runtime.
+2. On sign-in, on returning to the foreground and every 30 minutes while visible, the admin app
+   requests `https://api.github.com/repos/.../releases?per_page=15`. Native builds use
+   `CapacitorHttp`; web builds use `fetch` and the admin CSP allows `https://api.github.com`.
+   Results are cached in `localStorage` (`ei_update_cache_v1`) for 10 minutes, and the Account tab
+   offers **Check for updates** to force a fresh check.
+3. Versions are compared numerically (`1.10` is newer than `1.9`). When a newer release exists, a
+   fixed bottom update pill appears on every tab except Account and a local notification on channel
+   `approvals` announces `EI Admin <version> is ready to install` once per release tag. Dismissing
+   the pill is remembered per session; the Account card still shows the update.
+4. Tapping **Install** calls the native `AppUpdater.downloadAndInstall({ url, version })` plugin.
+   `AppUpdaterPlugin.java` accepts only HTTPS asset URLs on `github.com` under this repository's
+   `/releases/download/` path and redirects only to GitHub release hosts. It streams the APK to
+   `cacheDir/updates/ei-admin-<version>.apk`, emits `downloadProgress` percentages, then opens
+   Android's package installer through the `FileProvider` URI. If the device does not yet allow
+   installs from EI Admin, the plugin opens the **Install unknown apps** settings screen for the
+   app; when the user returns, the app re-checks the permission and restarts the download.
+5. On the web build there is no native installer: the update card offers **Download APK**, which
+   opens the release asset URL in a new tab.
+
+Because the update check runs after sign-in, a user only sees the update pill once they open the
+admin app. The release installer verifies the APK signature against the installed app, so every
+distributed build must be signed with the same keystore (see [Release build](#release-build)).
 
 ## Build prerequisites on this machine
 
@@ -321,56 +364,67 @@ Useful checks after install:
 
 ## Release build
 
-Debug builds use the debug keystore with SHA-1
-`41:5A:50:D4:FA:B0:C5:64:3D:58:06:5F:E6:18:EC:D0:14:E2:CD:85`. That fingerprint is registered in
-the Firebase project for FCM on debug installs.
+The distributed APK is signed with the beta keystore at `C:\Users\shoun\ei-admin-beta.jks`
+(alias `androiddebugkey`, store and key password `android`). It is a copy of the original debug
+keystore, so its certificate SHA-1 is
+`41:5A:50:D4:FA:B0:C5:64:3D:58:06:5F:E6:18:EC:D0:14:E2:CD:85`. This is deliberate:
 
-For a release APK or AAB:
+- It keeps the upgrade path from the debug-signed 1.5, 1.6 and 1.7 installs already on the Owner's
+  phone, so `adb install -r` and the in-app updater can replace them without an uninstall.
+- The same SHA-1 is already registered in Firebase project `ei-admin-c3781` for FCM, so release
+  builds receive push notifications without changing `google-services.json`.
+- It is a beta signing key, not a Play Store key. Keep a secure backup of
+  `C:\Users\shoun\ei-admin-beta.jks` and the passwords. If this key is lost or replaced with a new
+  release keystore, the package signature changes, users must uninstall the old app before
+  installing the new one, and the new keystore's SHA-1 must be added to Firebase before FCM works.
 
-1. Create a release keystore outside the repository (never commit it):
-   ```powershell
-   keytool -genkeypair -v -keystore "$env:USERPROFILE\ei-admin-release.jks" `
-     -alias eiadmin -keyalg RSA -keysize 2048 -validity 10000
-   ```
-2. Add signing config through `android/keystore.properties` (gitignored) or environment
-   variables, and reference it from `app/build.gradle`:
-   ```gradle
-   def keystorePropsFile = rootProject.file("keystore.properties")
-   def keystoreProps = new Properties()
-   if (keystorePropsFile.exists()) {
-       keystoreProps.load(new FileInputStream(keystorePropsFile))
-   }
-   android {
-       signingConfigs {
-           release {
-               if (keystorePropsFile.exists()) {
-                   storeFile file(keystoreProps["storeFile"])
-                   storePassword keystoreProps["storePassword"]
-                   keyAlias keystoreProps["keyAlias"]
-                   keyPassword keystoreProps["keyPassword"]
-               }
-           }
-       }
-       buildTypes {
-           release {
-               signingConfig signingConfigs.release
-               minifyEnabled true
-               proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
-           }
-       }
-   }
-   ```
-3. Add `keystore.properties`, `*.jks` and `*.keystore` to `.gitignore`.
-4. Print the release SHA-1 and SHA-256:
-   ```powershell
-   keytool -list -v -keystore "$env:USERPROFILE\ei-admin-release.jks" -alias eiadmin
-   ```
-5. Add both fingerprints to the Firebase Android app for package `in.rbu.eiadmin` (Project Settings
-   > Your apps > Add fingerprint). FCM will not deliver to a release build whose signing
-   fingerprint is missing.
-6. Download the refreshed `google-services.json` into `frontend/admin/android/app/`.
-7. Build `assembleRelease` or `bundleRelease` with the same bounded Gradle flags.
-8. Increment `versionCode` and `versionName` in `app/build.gradle` for every distributed build.
+Signing wiring in `android/app/build.gradle` reads `android/keystore.properties` (gitignored):
+
+```properties
+storeFile=C:/Users/shoun/ei-admin-beta.jks
+storePassword=android
+keyAlias=androiddebugkey
+keyPassword=android
+```
+
+```gradle
+def keystorePropsFile = rootProject.file("keystore.properties")
+def keystoreProps = new Properties()
+if (keystorePropsFile.exists()) {
+    keystoreProps.load(new FileInputStream(keystorePropsFile))
+}
+```
+
+The `release` build type uses `signingConfigs.release` when that file exists and keeps
+`minifyEnabled true`. `.gitignore` excludes `keystore.properties`, `*.jks` and `*.keystore`.
+Never commit the keystore or its properties.
+
+Build and publish a release:
+
+```powershell
+cd D:\Q_project\projects\rbu-nagpur-engineering-India
+# 1. Bump versionCode and versionName in frontend/admin/android/app/build.gradle, commit and push.
+# 2. Build, verify the push, and create the GitHub Release with the APK attached:
+pwsh -File scripts\release-android.ps1 -Notes "What changed in this release."
+```
+
+`scripts/release-android.ps1` builds the admin web bundle with the production API URL, runs
+`npx cap sync android`, runs `gradlew.bat assembleRelease` with the bounded memory flags, copies
+the APK to `EI-Admin.apk` in the repository root (gitignored), checks that local `HEAD` matches
+`origin/main`, and runs `gh release create android-v<versionName> <apk>`. It refuses to overwrite
+an existing release for the same version. To publish an already built APK without rebuilding, pass
+`-SkipBuild`. Use `-Prerelease` only for a test build that existing apps should ignore.
+
+Release output: `frontend/admin/android/app/build/outputs/apk/release/app-release.apk`.
+Verify signature and version before publishing:
+
+```powershell
+& "D:\Android\Sdk\build-tools\36.0.0\apksigner.bat" verify --print-certs `
+  frontend\admin\android\app\build\outputs\apk\release\app-release.apk
+& "D:\Android\Sdk\build-tools\36.0.0\aapt2.exe" dump badging `
+  frontend\admin\android\app\build\outputs\apk\release\app-release.apk |
+  Select-String "package:|versionCode"
+```
 
 Release minification is enabled (`minifyEnabled true`). Capacitor and its plugins ship consumer
 ProGuard rules; if a release-only crash appears after shrinking, inspect `mapping.txt` under
@@ -381,12 +435,15 @@ ProGuard rules; if a release-only crash appears after shrinking, inspect `mappin
 Current values in `frontend/admin/android/app/build.gradle`:
 
 ```gradle
-versionCode 7
-versionName "1.6"
+versionCode 9
+versionName "1.8"
 ```
 
-Match the web app version when behavior changes. The PWA `manifest.webmanifest` does not carry a
-version; the Android version is the release identifier for the installable app.
+Increment both for every distributed build and publish a new `android-v<versionName>` GitHub
+Release. `versionName` drives the in-app update comparison and is injected into the web bundle at
+build time by `vite.config.ts`; `versionCode` is Android's install-time upgrade check. The PWA
+`manifest.webmanifest` does not carry a version; the Android version is the release identifier for
+the installable app.
 
 ## Android troubleshooting
 
@@ -399,7 +456,10 @@ version; the Android version is the release identifier for the installable app.
 | Status bar icons white or invisible in dark mode | Auto system bar style followed dark mode | `MainActivity` uses explicit `SystemBarStyle.light`; confirm latest APK is installed |
 | Animation stuck at 60 Hz | Display mode not selected on resume | `applyMaxRefreshRate()` runs on create and resume; check `dumpsys display` for active mode |
 | Push not received when app closed | Missing `FCM_SERVICE_ACCOUNT`, missing release SHA-1 in Firebase, or notifications disabled | Configure backend key, add fingerprint, download new `google-services.json`, rebuild, grant notification permission |
-| Play Protect warns on debug APK | Debug-signed app from outside Play | Expected for debug builds; use a release build for distribution |
+| Play Protect warns on sideloaded APK | App installed from outside Play | Expected for sideloaded beta builds; tap More details, then Install anyway |
+| Update pill does not appear | No `android-v*` release with an APK, or cached check is under 10 minutes old | Publish a release with a higher `versionName`, then tap Check for updates in Account |
+| Update download says permission required | Android has not allowed installs from EI Admin yet | Tap Settings on the pill, enable Install unknown apps for EI Admin, then return to the app |
+| Update fails with signature error in installer | New APK signed with a different keystore than the installed app | Use the same beta keystore, or uninstall the old app once and reinstall |
 | App cannot reach local API over HTTP | Android blocks cleartext or wrong host | `cleartext: true` and network security config permit it; on a physical device use `adb reverse tcp:3100 tcp:3100` and `http://127.0.0.1:3100` |
 
 ## Build resource budget

@@ -285,18 +285,35 @@ times out each request after 10 seconds, caps fan-out at 20 device tokens, and d
 FCM reports as `UNREGISTERED` or `INVALID_ARGUMENT`. Push failures are logged and never fail the
 API call.
 
-## Android artifact
+## Android artifact and releases
 
-The Android app is not distributed through Play. Build a debug or signed release APK as described
-in [android-app.md](android-app.md#build-steps) and share the APK file. Distribution notes:
+The Android app is not distributed through Play. Builds are published in the GitHub repository's
+Releases section at
+`https://github.com/shounakjoshi88-a11y/rbu-nagpur-engineering-India/releases`, tagged
+`android-v<versionName>` (for example `android-v1.8`) with the signed APK attached.
 
-- Debug APK: `frontend/admin/android/app/build/outputs/apk/debug/app-debug.apk`. Convenience copy
-  at `EI-Admin.apk` in the repository root.
-- Bump `versionCode` and `versionName` in `frontend/admin/android/app/build.gradle` for every
-  distributed build. Current: `versionCode 7`, `versionName "1.6"`.
-- Play Protect may warn on sideloaded debug builds. Use a release build signed with your own
-  keystore for a cleaner install.
+Distribution and update notes:
+
+- Build output: `frontend/admin/android/app/build/outputs/apk/release/app-release.apk`. Convenience
+  copy at `EI-Admin.apk` in the repository root (gitignored).
+- Current published version: `versionCode 9`, `versionName "1.8"`.
+- The release is signed with the beta keystore `C:\Users\shoun\ei-admin-beta.jks` through the
+  gitignored `frontend/admin/android/keystore.properties`. Its SHA-1 is the same as the registered
+  debug fingerprint (`41:5A:50:D4:FA:B0:C5:64:3D:58:06:5F:E6:18:EC:D0:14:E2:CD:85`), so it keeps
+  the upgrade path from debug 1.5, 1.6 and 1.7 installs and works with the existing Firebase
+  `google-services.json`. Back up the keystore and passwords; never commit them.
+- Bump `versionCode` and `versionName` in `frontend/admin/android/app/build.gradle`, commit and push,
+  then run `pwsh -File scripts\release-android.ps1 -Notes "..."` from the repository root. The
+  script rebuilds web and Android, checks that local `HEAD` equals `origin/main`, and creates the
+  GitHub Release. It refuses to replace an existing tag.
+- Installed apps check GitHub Releases for the newest `android-v*` release. When it is newer than
+  the installed `versionName`, Android users get a bottom update pill and local notification with
+  an Install action that downloads the APK and opens the package installer. Web admin users see the
+  release in the Account tab and can download the APK in a new tab.
+- Play Protect may warn on sideloaded builds. Tap **More details**, then **Install anyway**.
 - Only install the EI Admin app on the Owner's phone; do not touch other apps or device settings.
+- A draft or prerelease GitHub Release is ignored by the in-app updater, which allows testing a
+  build before promoting it to latest.
 
 ## Release runbook
 
@@ -315,8 +332,9 @@ in [android-app.md](android-app.md#build-steps) and share the APK file. Distribu
    - `GET https://rbu-nagpur-api.vercel.app/` returns the endpoint list, not 500.
    - Website pages load with CSP headers intact (browser devtools console has no CSP errors).
    - Admin app loads, shows the updated UI and completes Google sign-in.
-6. For Android changes: build admin bundle with production API URL, `npx cap sync android`,
-   Gradle build, install, and test on the device.
+6. For Android changes: bump the version, build admin bundle with production API URL,
+   `npx cap sync android`, build and test the release on the device, then publish the GitHub
+   Release with `scripts/release-android.ps1` (or `-SkipBuild` after a verified local build).
 
 ### Rollback
 
@@ -325,8 +343,10 @@ in [android-app.md](android-app.md#build-steps) and share the APK file. Distribu
   hosting layer within seconds.
 - For database changes, Vercel rollback alone is not enough. Apply a new corrective migration
   that restores the previous behavior; never edit an applied migration.
-- For an Android regression, reinstall the previous APK. Because the app version is single-task
-  and local storage is WebView storage, clearing app data resets the local session if needed.
+- For an Android regression in-app updates cannot downgrade `versionCode`. Publish a new higher
+  version with the fix, or have the Owner uninstall and install the previous APK manually if the
+  app cannot start. The app is single-task and local storage is WebView storage, so clearing app
+  data resets the local session if needed.
 
 ## Cost model
 

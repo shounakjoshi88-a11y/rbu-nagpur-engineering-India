@@ -5,8 +5,10 @@ team profiles and candidates; submissions go to the Owner for approval. Owner-on
 approvals, invites, roles, bans and the audit log.
 
 - Web/PWA: `https://rbu-nagpur-admin.vercel.app`
-- Android app: `in.rbu.eiadmin`, version 1.6 (versionCode 7), Capacitor 9 wrapper in `android/`
-- Sign-in: Google only through Supabase Auth (PKCE), strict `@rbunagpur.in` accounts
+- Android app: `in.rbu.eiadmin`, version 1.8 (versionCode 9), Capacitor 9 wrapper in `android/`
+- Android releases: GitHub Releases tagged `android-v<version>` with the signed APK attached
+- In-app updates: version pill, local notification, Account version card and native APK installer
+- Sign-in: Google only through Supabase Auth (PKCE), strict `@rbu-nagpur.in` accounts
 
 ## Commands
 
@@ -19,8 +21,14 @@ npm run build                 # tsc --noEmit && vite build
 
 Set `VITE_API_URL = "https://rbu-nagpur-api.vercel.app"` before any production or Android build.
 
-Android build, OAuth deep link, notifications and release signing:
+Android build, OAuth deep link, notifications, in-app updates and release signing:
 [../../docs/android-app.md](../../docs/android-app.md).
 
-App screens, image pipeline, Paper Dash boot and notifications:
+App screens, image pipeline, Paper Dash boot, notifications and update UI:
 [../../docs/admin-app.md](../../docs/admin-app.md).
+
+Publish a release from the repository root after bumping the version and pushing:
+
+```powershell
+pwsh -File scripts\release-android.ps1 -Notes "What changed in this release."
+```

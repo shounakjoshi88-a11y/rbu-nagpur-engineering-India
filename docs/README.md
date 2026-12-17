@@ -50,7 +50,8 @@ If you are new to the project, read in this order:
 | GitHub repository | `shounakjoshi88-a11y/rbu-nagpur-engineering-India` |
 | Supabase project | `oyqaczokmcryycxbwjia` (`ap-south-1`, Free plan) |
 | Firebase project | `ei-admin-c3781` (Spark plan, FCM only) |
-| Android app ID | `in.rbu.eiadmin` (EI Admin, version 1.6, versionCode 7) |
+| Android app ID | `in.rbu.eiadmin` (EI Admin, version 1.8, versionCode 9) |
+| Android releases | `https://github.com/shounakjoshi88-a11y/rbu-nagpur-engineering-India/releases` (`android-v*` tags) |
 | Owner account | `25joshiss_1@rbunagpur.in` (bootstrapped through `owner_emails`) |
 | Allowed email domain | `rbunagpur.in` only |
 | Running cost | $0/month on free tiers |
@@ -69,6 +70,9 @@ If you are new to the project, read in this order:
   square, with thumbnails) and lightly enhanced client-side on display.
 - Notifications exist as in-app rows, an in-app heads-up banner, Android local notifications while
   the app is alive, and FCM HTTP v1 notification messages for background or closed-app delivery.
+- Android updates are published as GitHub Releases (`android-v<version>` with the signed APK).
+  Installed apps check for newer releases and offer a bottom update pill, local notification and
+  in-app download and installer handoff; the Account tab shows the current version and update card.
 - The admin app boots through the Paper Dash paper-boat loading stage with adaptive rendering for
   60 Hz and 120 Hz displays.
 

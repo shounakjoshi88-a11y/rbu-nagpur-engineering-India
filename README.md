@@ -579,7 +579,7 @@ dependency: plain DOM rendering with careful escaping and event wiring.
 | **Submit new** | Admin and Owner (other roles see "Admin access needed") | Segmented forms for Event, Team profile and Candidate, with image dropzone, compression preview, past-event toggle for dates and inline validation. Posts exist in the API for content management |
 | **My submissions** | All signed-in staff | Lists the user's events, team profiles and candidates with status chips, edit/resubmit/withdraw controls, and withdraws pending items to draft |
 | **Notifications** | All signed-in users | Unread and read notification list with icons per type, unread badge and mark-read actions |
-| **Account** | All signed-in users | Profile card with Google profile photo and initials fallback, role explanation, display name edit, Google account info and local sign-out |
+| **Account** | All signed-in users | Profile card with Google profile photo and initials fallback, role explanation, display name edit, Google account info, app version with update check/download and local sign-out |
 | **Approvals** | Owner only | Pending queue enriched with subject title, description, image, venue and dates; Approve or Reject with optional comment; decision history filter |
 | **Accounts** | Owner only | Invite form (email, full name, role) producing a single-use link with copy and share actions; pending invites with revoke; account table with role selector, Save, Ban (prompt for reason) and Unban, plus status chips |
 | **Audit log** | Owner only | Latest 100 actions with time, actor email, action pill and subject type |
@@ -598,6 +598,22 @@ Behavioral details:
 - Reduced-motion preferences disable non-essential animations.
 - The PWA manifest defines name `EI Admin - Engineering India RBU Nagpur`, short name `EI Admin`,
   standalone display, paper theme `#faf9f5` and 192/512/maskable icons.
+- The Account tab shows the current app version and a **Check for updates** button. On Android,
+  newer GitHub Releases also surface as a bottom update pill on every other tab plus a one-time
+  local notification, with a Download and install action that runs inside the app.
+
+### In-app updates
+
+Android releases are published on GitHub Releases as `android-v<versionName>` tags with the
+signed APK attached. The admin app checks the latest non-prerelease release after sign-in, on
+returning to the foreground and every 30 minutes (cached for 10 minutes), compares `versionName`
+numerically, and offers the update. On Android, the local `AppUpdater` Capacitor plugin downloads
+the APK into app cache, shows progress, asks for the **Install unknown apps** permission when
+needed, and opens Android's package installer through the app's FileProvider. The installed app
+stays on the same beta signing key (SHA-1
+`41:5A:50:D4:FA:B0:C5:64:3D:58:06:5F:E6:18:EC:D0:14:E2:CD:85`) so updates install over older
+builds and FCM keeps working. See [docs/android-app.md](docs/android-app.md#in-app-updates) and
+[docs/deployment.md](docs/deployment.md#android-artifact).
 
 ### Paper Dash boot sequence
 
@@ -630,7 +646,8 @@ stage:
 ### Android app facts
 
 - App ID `in.rbu.eiadmin`, app name `EI Admin`, namespace `in.rbu.eiadmin`.
-- Version: `versionCode 7`, `versionName "1.6"`.
+- Version: `versionCode 9`, `versionName "1.8"`. Published at
+  `https://github.com/shounakjoshi88-a11y/rbu-nagpur-engineering-India/releases`.
 - `minSdkVersion 26` (Android 8.0), `targetSdkVersion 36`, `compileSdkVersion 37`.
 - Tested end-to-end on Android 9 (API 28) and Android 16 (API 36, Realme RMX5004, 1080x2400,
   120 Hz). Install and test builds only into the EI Admin app on the user's phone.
@@ -643,7 +660,8 @@ stage:
 - Vite build target is `es2017` for older Android WebViews.
 - Deep-link intent filter in `AndroidManifest.xml`:
   `scheme="in.rbu.eiadmin"`, `host="auth-callback"` with `VIEW`, `DEFAULT` and `BROWSABLE`.
-- Manifest permissions: `INTERNET`, `POST_NOTIFICATIONS`, `VIBRATE`, `WAKE_LOCK`.
+- Manifest permissions: `INTERNET`, `POST_NOTIFICATIONS`, `VIBRATE`, `WAKE_LOCK`,
+  `REQUEST_INSTALL_PACKAGES`.
 - FCM defaults: notification icon `@drawable/ic_stat_ei`, accent `@color/notification_accent`
   (`#92432e`), default channel `approvals`.
 - Brand assets: adaptive launcher icons, round icons, splash PNGs for all densities and both
@@ -664,11 +682,19 @@ cd android
   "-Pkotlin.compiler.execution.strategy=in-process"
 ```
 
-The debug APK is at `frontend/admin/android/app/build/outputs/apk/debug/app-debug.apk`. Copy it to
-the repository root as `EI-Admin.apk` for out-of-band sharing; that filename is gitignored. A
-release build needs a signing keystore and `minifyEnabled true` is already configured with ProGuard
-defaults. See [docs/deployment.md](docs/deployment.md) for release signing and Firebase SHA-1
-registration.
+The debug APK is at `frontend/admin/android/app/build/outputs/apk/debug/app-debug.apk`. The
+distributed signed release is built and published to GitHub Releases with:
+
+```powershell
+pwsh -File scripts\release-android.ps1 -Notes "What changed in this release."
+```
+
+The script builds the web bundle and release APK, copies `EI-Admin.apk` at the repository root
+(gitignored), verifies the push state and creates the `android-v<versionName>` release with the APK
+attached. Release minification is enabled with ProGuard defaults; the beta keystore and
+`android/keystore.properties` stay out of git. See
+[docs/android-app.md](docs/android-app.md#release-build) and
+[docs/deployment.md](docs/deployment.md#android-artifact) for signing and verification.
 
 ## Tech stack and languages
 
@@ -1047,12 +1073,17 @@ flip cards lives on the [Team page](https://rbu-nagpur-engineering-india.vercel.
   `25joshiss_1@rbunagpur.in` seeded as owner, restrictive RLS on all tables and storage, ban
   system added. Backend domain guard and ban endpoints, admin Google-only PKCE sign-in, Android
   Custom Tab plus deep link, simplified copy, lower mobile login card and dismissible pending
-  invites shipped (`7fa2440`, `1b0ba44`); Android 1.6 (versionCode 7) adds the signed-in user's
-Google profile photo to the top bar and Account card. Debug APK verified on a
+    invites shipped (`7fa2440`, `1b0ba44`); Android 1.6 (versionCode 7) adds the signed-in user's
+  Google profile photo to the top bar and Account card. Debug APK verified on a
   Realme RMX5004 running Android 16. Dedicated `EI Admin` Google OAuth client created (Web
   application, redirect URI only, no JavaScript origins), Supabase Google provider enabled with
   its client ID and secret, and the authorize endpoint verified to return 302 to Google. Detailed
-  documentation expansion shipped (`3427132`).
+  documentation expansion shipped (`3427132`). Android API calls switched to Capacitor native HTTP
+  to bypass WebView CORS preflight (`f5d1df2`), profile photo support shipped (`931f58b`), and the
+  API CORS allowlist fixed for `PATCH` and `DELETE` (`2e0feb8`). Android 1.8 (versionCode 9) adds
+  GitHub Releases distribution and the in-app update system (update pill, local notification,
+  Account version card, native APK downloader and package installer handoff), signed with the
+  beta keystore that preserves the upgrade path and Firebase SHA-1.
 
 ## Roadmap and open tasks
 

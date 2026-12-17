@@ -164,6 +164,27 @@ battery optimization for the app, backend `/devices` rows for the account, `FCM_
 in Vercel, Firebase SHA-1 fingerprint for the installed APK, and the Vercel API logs for FCM
 errors.
 
+### Publish an Android update
+
+1. Change the admin app or Android project as needed.
+2. Bump `versionCode` and `versionName` in `frontend/admin/android/app/build.gradle`.
+3. Update docs and commit on `main`, then push.
+4. From the repository root run:
+   ```powershell
+   pwsh -File scripts\release-android.ps1 -Notes "What changed in this release."
+   ```
+   The script builds the web bundle, syncs Capacitor, builds the signed release APK with the beta
+   keystore, copies it to `EI-Admin.apk` (gitignored), checks that `HEAD` matches `origin/main`,
+   and publishes a GitHub Release tagged `android-v<versionName>` with the APK attached.
+5. Signed-in users on older builds see an update pill and local notification, or can open
+   **Account > App version > Check for updates**. **Download and install** runs the download in
+   the app and opens Android's installer. If the phone has not allowed installs from EI Admin yet,
+   tap **Settings** on the pill, enable **Install unknown apps** for EI Admin, and return.
+
+To test without offering the update to everyone, publish with `-Prerelease`; installed apps ignore
+prereleases. Delete the prerelease asset or create a normal release with a higher version when
+ready.
+
 ## Account management (Owner)
 
 ### Change a role
@@ -351,6 +372,20 @@ All services are on free tiers. Watch these limits:
 6. Check the API logs for FCM error text; `UNREGISTERED` tokens are deleted automatically so the
    app re-registers on next launch.
 
+### Android update problems
+
+- **No update shown:** confirm a non-draft, non-prerelease GitHub Release exists with a tag like
+  `android-v1.8` and an attached `.apk`. The check is cached for 10 minutes; tap
+  **Account > Check for updates**. Make sure the release `versionName` is higher than the installed
+  one (`adb shell dumpsys package in.rbu.eiadmin | Select-String "versionName|versionCode"`).
+- **Download does not start or asks for permission:** on Android 8+ enable **Install unknown apps**
+  for EI Admin from the settings screen the pill opens. Check the phone's connection to GitHub.
+- **Installer says app not installed or signature mismatch:** the APK was signed with a different
+  keystore than the installed app. Rebuild with `C:\Users\shoun\ei-admin-beta.jks` or uninstall the
+  old app once before installing.
+- **GitHub API rate limit on web:** the unauthenticated releases API allows 60 requests per hour
+  per IP; cached checks keep normal usage well below that. Use **Check for updates** sparingly.
+
 ### Suspected secret exposure
 
 - If the Google client secret was exposed: rotate it in Google Cloud and update Supabase
@@ -409,6 +444,8 @@ All services are on free tiers. Watch these limits:
 | Change role, ban, unban, revoke invite | Admin app > Accounts |
 | Audit trail | Admin app > Audit |
 | Update own display name | Admin app > Account |
+| Check for app update | Admin app > Account > App version |
+| Publish an Android update | Bump version, push, run `scripts/release-android.ps1` |
 | Owner bootstrap SQL | [authentication.md](authentication.md#owner-bootstrap-and-recovery) |
 | API endpoints | [api.md](api.md) |
 | Database queries | [database.md](database.md#common-database-tasks) |

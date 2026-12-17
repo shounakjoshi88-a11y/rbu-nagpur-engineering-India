@@ -12,3 +12,6 @@ npm-debug.log*
 resources/*.pdf
 EI-Admin.apk
 google-services.json
+keystore.properties
+*.jks
+*.keystore
