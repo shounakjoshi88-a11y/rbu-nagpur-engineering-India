@@ -117,7 +117,7 @@ flowchart TB
 
 - Fastify 5 + TypeScript, deployed as a single Vercel serverless function (`api/index.ts`) with
   `maxDuration: 60`. Every path is rewritten to `/api/index`.
-- Plugins: Helmet, rate limit (global 300/minute), CORS (allowlist from `ADMIN_ORIGIN`).
+- Plugins: Helmet, rate limit (global 300/minute), CORS (origin allowlist from `ADMIN_ORIGIN`; methods `GET`, `HEAD`, `POST`, `PATCH`, `DELETE`, `OPTIONS`).
 - Fastify logger redacts `req.headers.authorization`; body limit is 256 KB; `trustProxy` comes from
   `TRUST_PROXY`.
 - Error handler: 4xx errors return `{ "error": message }`; 5xx errors return only

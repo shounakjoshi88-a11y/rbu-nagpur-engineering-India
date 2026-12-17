@@ -22,7 +22,12 @@ export async function buildApp() {
 
   await app.register(helmet);
   await app.register(rateLimit, { global: true, max: 300, timeWindow: "1 minute" });
-  await app.register(cors, { origin: env.adminOrigin });
+  await app.register(cors, {
+    origin: env.adminOrigin,
+    // @fastify/cors defaults to GET,HEAD,POST only; the admin app also sends
+    // PATCH and DELETE for approvals, account edits and removals.
+    methods: ["GET", "HEAD", "POST", "PATCH", "DELETE", "OPTIONS"],
+  });
 
   app.setErrorHandler((err, req, reply) => {
     const e = err as Error & { statusCode?: number };

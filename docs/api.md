@@ -49,7 +49,7 @@ Failure responses before a handler runs:
 | Body limit | 256 KB JSON |
 | Rate limit | Global 300 requests per minute per IP (`@fastify/rate-limit`) |
 | Targeted limits | Invite create 20/min, invite accept 10/min, ban and unban 30/min |
-| CORS | Allowlist from `ADMIN_ORIGIN` (comma-separated) |
+| CORS | Origin allowlist from `ADMIN_ORIGIN` (comma-separated); methods `GET`, `HEAD`, `POST`, `PATCH`, `DELETE`, `OPTIONS` |
 | Helmet | Security headers enabled globally |
 | Logging | Fastify logger with `req.headers.authorization` redacted |
 | Error handling | 4xx errors return `{ "error": message }`. 5xx errors log the full error and return `{ "error": "Internal server error" }` |
