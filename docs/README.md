@@ -50,7 +50,7 @@ If you are new to the project, read in this order:
 | GitHub repository | `shounakjoshi88-a11y/rbu-nagpur-engineering-India` |
 | Supabase project | `oyqaczokmcryycxbwjia` (`ap-south-1`, Free plan) |
 | Firebase project | `ei-admin-c3781` (Spark plan, FCM only) |
-| Android app ID | `in.rbu.eiadmin` (EI Admin, version 1.5, versionCode 6) |
+| Android app ID | `in.rbu.eiadmin` (EI Admin, version 1.6, versionCode 7) |
 | Owner account | `25joshiss_1@rbunagpur.in` (bootstrapped through `owner_emails`) |
 | Allowed email domain | `rbunagpur.in` only |
 | Running cost | $0/month on free tiers |

@@ -630,7 +630,7 @@ stage:
 ### Android app facts
 
 - App ID `in.rbu.eiadmin`, app name `EI Admin`, namespace `in.rbu.eiadmin`.
-- Version: `versionCode 6`, `versionName "1.5"`.
+- Version: `versionCode 7`, `versionName "1.6"`.
 - `minSdkVersion 26` (Android 8.0), `targetSdkVersion 36`, `compileSdkVersion 37`.
 - Tested end-to-end on Android 9 (API 28) and Android 16 (API 36, Realme RMX5004, 1080x2400,
   120 Hz). Install and test builds only into the EI Admin app on the user's phone.
@@ -1047,7 +1047,7 @@ flip cards lives on the [Team page](https://rbu-nagpur-engineering-india.vercel.
   `25joshiss_1@rbunagpur.in` seeded as owner, restrictive RLS on all tables and storage, ban
   system added. Backend domain guard and ban endpoints, admin Google-only PKCE sign-in, Android
   Custom Tab plus deep link, simplified copy, lower mobile login card and dismissible pending
-  invites shipped (`7fa2440`, `1b0ba44`); Android 1.5 (versionCode 6) adds the signed-in user's
+  invites shipped (`7fa2440`, `1b0ba44`); Android 1.6 (versionCode 7) adds the signed-in user's
 Google profile photo to the top bar and Account card. Debug APK verified on a
   Realme RMX5004 running Android 16. Dedicated `EI Admin` Google OAuth client created (Web
   application, redirect URI only, no JavaScript origins), Supabase Google provider enabled with

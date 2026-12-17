@@ -10,7 +10,7 @@ rate request.
 |---|---|
 | App name | `EI Admin` |
 | Application ID / namespace | `in.rbu.eiadmin` |
-| Version | `1.5` (versionCode `6`) |
+| Version | `1.6` (versionCode `7`) |
 | minSdk | 26 (Android 8.0) |
 | targetSdk | 36 (Android 16) |
 | compileSdk | 37 |
@@ -86,6 +86,12 @@ const config: CapacitorConfig = {
 `network_security_config.xml` file also permits cleartext traffic globally for this reason. If
 the local HTTP backend is no longer needed, both `cleartext` and the network security config can
 be tightened; that is safe because all production endpoints are HTTPS.
+
+The `api()` helper in `src/main.ts` sends admin API requests through Capacitor's native
+`CapacitorHttp.request` on Android instead of the WebView `fetch`. The WebView origin is
+`http://localhost`, so browser CORS preflight applies to `PATCH` and `DELETE`; native HTTP sends
+the same `Authorization` bearer token without a preflight. Supabase client calls, image uploads
+and Google sign-in stay on the normal web `fetch` path.
 
 ## AndroidManifest
 
@@ -375,8 +381,8 @@ ProGuard rules; if a release-only crash appears after shrinking, inspect `mappin
 Current values in `frontend/admin/android/app/build.gradle`:
 
 ```gradle
-versionCode 6
-versionName "1.5"
+versionCode 7
+versionName "1.6"
 ```
 
 Match the web app version when behavior changes. The PWA `manifest.webmanifest` does not carry a

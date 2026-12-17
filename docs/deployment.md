@@ -293,7 +293,7 @@ in [android-app.md](android-app.md#build-steps) and share the APK file. Distribu
 - Debug APK: `frontend/admin/android/app/build/outputs/apk/debug/app-debug.apk`. Convenience copy
   at `EI-Admin.apk` in the repository root.
 - Bump `versionCode` and `versionName` in `frontend/admin/android/app/build.gradle` for every
-  distributed build. Current: `versionCode 6`, `versionName "1.5"`.
+  distributed build. Current: `versionCode 7`, `versionName "1.6"`.
 - Play Protect may warn on sideloaded debug builds. Use a release build signed with your own
   keystore for a cleaner install.
 - Only install the EI Admin app on the Owner's phone; do not touch other apps or device settings.
