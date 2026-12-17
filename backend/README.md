@@ -30,8 +30,9 @@ npm start                     # tsx src/server.ts
 - `src/middleware/auth.ts` - JWT verification with `auth.getUser(token)`, strict `@rbunagpur.in`
   domain check, `api_identity()` RPC check for allowed and not banned, role guards (`staffOnly`,
   `ownerOnly`)
-- `src/modules/` - route slices: `public`, `content` (events, posts, team members), `juniors`,
-  `approvals`, `users` (accounts, invites, bans, roles), `audit`, `notifications`, `devices`
+- `src/modules/` - route slices: `public.ts`, `content/` (events, posts, team members),
+  `juniors.ts`, `approvals/`, `users/` (profile, account admin, invites), `auth/` (invite
+  acceptance), `audit.ts`, `notifications.ts`, `devices.ts`
 - `src/services/supabase.ts` - anon and user-scoped Supabase clients
 - `src/services/notify.ts` - inserts notification rows and triggers push fan-out
 - `src/services/push.ts` - FCM HTTP v1 sender using `FCM_SERVICE_ACCOUNT`

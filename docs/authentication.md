@@ -103,7 +103,7 @@ When the provider is enabled and configured, the endpoint responds with HTTP 302
 
 ## Web sign-in flow (admin PWA)
 
-`frontend/admin/src/main.ts` creates the Supabase client with:
+`frontend/admin/src/lib/supabase.ts` creates the Supabase client with:
 
 ```ts
 createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {

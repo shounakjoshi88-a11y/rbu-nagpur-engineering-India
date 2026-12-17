@@ -5,10 +5,11 @@ import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import { env } from "./config/env.js";
 import { publicRoutes } from "./modules/public.js";
-import { registerContent } from "./modules/content.js";
+import { contentRoutes } from "./modules/content/index.js";
 import { juniorRoutes } from "./modules/juniors.js";
-import { approvalRoutes } from "./modules/approvals.js";
-import { userRoutes } from "./modules/users.js";
+import { approvalRoutes } from "./modules/approvals/index.js";
+import { userRoutes } from "./modules/users/index.js";
+import { authRoutes } from "./modules/auth/index.js";
 import { auditRoutes } from "./modules/audit.js";
 import { notificationRoutes } from "./modules/notifications.js";
 import { deviceRoutes } from "./modules/devices.js";
@@ -46,38 +47,12 @@ export async function buildApp() {
 
   await publicRoutes(app);
 
-  registerContent(app, {
-    path: "events",
-    table: "events",
-    subjectType: "event",
-    titleField: "title",
-    fields: ["title", "slug", "description", "venue", "starts_at", "ends_at", "image_url", "image_thumb_url"],
-    requiredFields: ["starts_at"],
-    orderBy: "starts_at",
-    orderAsc: false,
-  });
-  registerContent(app, {
-    path: "posts",
-    table: "posts",
-    subjectType: "post",
-    titleField: "title",
-    fields: ["title", "slug", "excerpt", "body", "image_url", "image_thumb_url"],
-    orderBy: "created_at",
-    orderAsc: false,
-  });
-  registerContent(app, {
-    path: "team-members",
-    table: "team_members",
-    subjectType: "team_member",
-    titleField: "name",
-    fields: ["name", "role_title", "year", "branch", "photo_url", "photo_thumb_url", "email", "linkedin_url", "instagram_url", "sort_order"],
-    orderBy: "sort_order",
-    orderAsc: true,
-  });
+  contentRoutes(app);
 
   await juniorRoutes(app);
   await approvalRoutes(app);
   await userRoutes(app);
+  await authRoutes(app);
   await auditRoutes(app);
   await notificationRoutes(app);
   await deviceRoutes(app);

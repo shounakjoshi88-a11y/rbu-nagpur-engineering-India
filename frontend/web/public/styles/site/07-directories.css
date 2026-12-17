@@ -1,0 +1,241 @@
+/* Directories and reader */
+.directory {
+  padding-block: clamp(44px, 5vw, 80px) var(--space);
+}
+.directory .lead {
+  max-width: 65ch;
+}
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 36px 0 32px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+.tools label {
+  position: relative;
+  flex: 1;
+  max-width: 420px;
+}
+.tools .icon {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+}
+input,
+select,
+textarea {
+  background: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  min-height: 48px;
+  width: 100%;
+  line-height: 1.4;
+}
+.tools input {
+  padding-left: 48px;
+}
+.tools select {
+  width: auto;
+  max-width: 34%;
+}
+.tools span {
+  margin-left: auto;
+  font-size: 0.94rem;
+}
+.grid article {
+  position: relative;
+}
+.grid article h2 {
+  font-size: clamp(1.4rem, 1.8vw, 1.8rem);
+  letter-spacing: -0.025em;
+  line-height: 1.18;
+}
+.info button {
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  letter-spacing: inherit;
+  text-wrap: balance;
+}
+.info button:after {
+  position: absolute;
+  content: "";
+  inset: 0;
+  border-radius: 2px;
+}
+.info button:focus-visible {
+  outline: none;
+}
+.info button:focus-visible:after {
+  outline: 3px solid var(--accent);
+  outline-offset: 6px;
+}
+.info .icon {
+  position: absolute;
+  right: 0;
+}
+.events .info,
+.team .info {
+  padding-right: 28px;
+}
+
+.grid .info .icon {
+  margin-top: 4px;
+}
+.where,
+.role {
+  margin-top: 8px;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+.story {
+  margin-top: 16px;
+}
+.story ul {
+  padding-left: 18px;
+  margin-top: 16px;
+}
+.story li + li {
+  margin-top: 8px;
+}
+.event-placeholder,
+.portrait {
+  display: grid;
+  place-items: center;
+  background: var(--wash);
+  color: var(--ink);
+}
+.event-placeholder .icon {
+  width: 60px;
+  height: 60px;
+  stroke-width: 1.2;
+}
+.team {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.portrait {
+  font: 500 3rem var(--serif);
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 2px;
+  margin-bottom: 18px;
+}
+.portrait img {
+  object-fit: cover;
+  object-position: center 30%;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+.team article h2 {
+  font-size: clamp(1.24rem, 1.65vw, 1.55rem);
+}
+.role {
+  font-weight: 650;
+  color: var(--ink);
+}
+.team .where {
+  font-size: 0.88rem;
+}
+.mentor {
+  display: flex;
+  align-items: center;
+  gap: 6%;
+  max-width: 930px;
+}
+.mentor img {
+  width: 30%;
+  border-radius: 2px;
+  aspect-ratio: 4/5;
+  object-fit: cover;
+}
+.mentor .text-link {
+  margin-top: 16px;
+}
+.committee {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 6%;
+}
+.committee div {
+  padding: 18px 0;
+  border-top: 1px solid var(--line);
+}
+.committee b,
+.committee span {
+  display: block;
+}
+.committee b {
+  font-size: 1.1rem;
+  color: var(--ink);
+}
+.empty {
+  text-align: center;
+  padding-block: 48px;
+}
+.empty p {
+  margin: 12px auto 24px;
+}
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+dialog {
+  background: var(--paper);
+  border: none;
+  border-radius: 2px;
+  width: min(660px, 92%);
+  padding: 0;
+  max-height: 88dvh;
+  color: var(--copy);
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  background: rgb(20 20 19 / 50%);
+}
+.close {
+  float: right;
+  position: sticky;
+  top: 12px;
+  margin: 12px 12px -60px 0;
+  z-index: 1;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+.detail > img {
+  width: 100%;
+  max-height: 48dvh;
+  object-fit: contain;
+  background: var(--wash);
+}
+.detail > .event-placeholder {
+  display: none;
+}
+.detail .info {
+  padding: clamp(24px, 4vw, 42px);
+}
+.detail h2 {
+  font-size: clamp(2rem, 4vw, 2.7rem);
+}
+.detail .meta {
+  margin-bottom: 14px;
+}
+.detail .portrait {
+  margin: 28px auto 0;
+  width: min(52%, 240px);
+}
+.detail .btn {
+  margin-top: 24px;
+}
+.detail:has(.portrait) {
+  text-align: center;
+}
+.detail .where {
+  font-weight: 600;
+}
+.detail .published {
+  white-space: pre-line;
+}

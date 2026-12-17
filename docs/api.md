@@ -112,7 +112,7 @@ routes, but the responses are identical in shape and RLS scope.
 
 ## Content routes
 
-Three tables share one generic route module (`backend/src/modules/content.ts`):
+Three tables share the generic content module (`backend/src/modules/content/`):
 
 | Path | Table | Subject type | Title field | Order | Required field |
 |---|---|---|---|---|---|

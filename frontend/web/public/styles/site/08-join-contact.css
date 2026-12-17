@@ -1,0 +1,366 @@
+/* Join & contact */
+.steps {
+  counter-reset: step;
+}
+.steps li {
+  counter-increment: step;
+}
+.steps li:before {
+  content: counter(step, decimal-leading-zero);
+  font: italic 500 2.4rem var(--serif);
+  color: var(--accent);
+  display: block;
+  margin-bottom: 18px;
+}
+.jobs > div {
+  border-top: 1px solid var(--line);
+  padding-top: 28px;
+}
+.jobs .icon,
+.channels .icon {
+  width: 32px;
+  height: 32px;
+  margin-bottom: 18px;
+  color: var(--accent);
+}
+.contact {
+  align-items: start;
+}
+.channels {
+  margin-top: 32px;
+}
+.channels > div {
+  display: flex;
+  gap: 20px;
+  padding-block: 18px;
+  border-top: 1px solid var(--line);
+}
+.channels h3 {
+  font:
+    700 1.05rem "Geist",
+    sans-serif;
+  letter-spacing: 0;
+  margin-bottom: 6px;
+}
+.channels a {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+}
+.channels .icon {
+  width: 24px;
+  height: 24px;
+}
+.channels .social .icon {
+  width: 16px;
+  margin: 0;
+}
+.socials {
+  gap: 20px;
+}
+#contact-form {
+  background: var(--wash);
+  border-radius: 2px;
+  padding: clamp(22px, 3.5vw, 56px);
+  border: 1px solid var(--line);
+}
+#contact-form h2 {
+  font-size: 2.25rem;
+  margin-bottom: 26px;
+}
+.field {
+  margin-bottom: 20px;
+}
+.field label {
+  display: block;
+  color: var(--ink);
+  font-size: 0.94rem;
+  font-weight: 650;
+  margin-bottom: 8px;
+}
+textarea {
+  resize: vertical;
+  min-height: 148px;
+}
+.note {
+  font-size: 0.9rem;
+  margin-top: 14px;
+}
+.is-error {
+  color: var(--accent);
+}
+@media (hover: hover) {
+  a:hover,
+  .grid article:has(button:hover) h2,
+  .highlights a:hover h3 {
+    color: var(--accent);
+  }
+  .btn:hover {
+    opacity: 0.88;
+  }
+  .close:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+  .foot a:hover {
+    color: var(--accent);
+  }
+}
+@media (max-width: 1150px) {
+  .numbers dl > div {
+    padding-left: 6.6vw;
+  }
+  .numbers .icon {
+    left: 2.4vw;
+  }
+  .desktop {
+    margin: 0;
+    gap: 22px;
+  }
+  .foot-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 1000px) {
+  .desktop {
+    display: none;
+  }
+  .bar {
+    min-height: 64px;
+    gap: 12px;
+  }
+  .brand {
+    font-size: 1.22rem;
+    gap: 8px;
+  }
+  .nav-join {
+    margin-left: auto;
+    padding: 10px 15px;
+    font-size: 0.9rem;
+    gap: 8px;
+    min-height: 44px;
+  }
+  .menu {
+    display: block;
+  }
+  .team {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .grid {
+    gap: 32px 20px;
+  }
+  .numbers dt {
+    font-size: 0.78rem;
+  }
+  .numbers dl > div {
+    padding-left: 6vw;
+  }
+  .numbers .icon {
+    left: 1.5vw;
+  }
+  .numbers dl > div:first-child {
+    padding-left: 46px;
+  }
+  .split,
+  .contact {
+    gap: 32px;
+  }
+  .contact {
+    grid-template-columns: 1fr 1.2fr;
+  }
+}
+@media (max-width: 800px) {
+  .grid,
+  .team {
+    grid-template-columns: 1fr 1fr;
+  }
+  .split,
+  .contact {
+    grid-template-columns: 1fr;
+  }
+  .split img {
+    aspect-ratio: 1.65;
+  }
+  .intro {
+    padding-block: 48px;
+  }
+  .numbers dl {
+    grid-template-columns: 1fr 1fr;
+    gap: 24px 0;
+  }
+  .numbers dl > div,
+  .numbers dl > div:first-child {
+    padding-left: 52px;
+  }
+  .numbers dl > div:nth-child(3) {
+    border: none;
+  }
+  .numbers dl > div:nth-child(even) {
+    padding-left: 68px;
+  }
+  .numbers .icon {
+    left: 0;
+  }
+  .numbers dl > div:nth-child(even) .icon {
+    left: 22px;
+  }
+  .numbers dt {
+    font-size: 0.875rem;
+  }
+  .tools {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .tools label {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .tools select {
+    max-width: 65%;
+    min-width: 42%;
+  }
+  .foot-grid {
+    gap: 28px 16px;
+  }
+  .foot nav {
+    display: flex;
+    flex-direction: column;
+  }
+}
+@media (max-width: 600px) {
+  @font-face {
+    font-family: "Noto Serif Devanagari";
+    src: url("/fonts/devanagari.woff2") format("woff2");
+    font-weight: 500;
+    font-display: swap;
+  }
+  :lang(mr),
+  :lang(sa) {
+    font-family: "Noto Serif Devanagari", serif;
+    font-weight: 500;
+  }
+  :root {
+    --gutter: max(18px, 5vw, env(safe-area-inset-left), env(safe-area-inset-right));
+  }
+  .bar {
+    gap: 6px;
+  }
+  .brand {
+    font-size: clamp(0.97rem, 4.6vw, 1.28rem);
+    gap: 6px;
+  }
+  .nav-join {
+    padding: 10px 12px;
+    gap: 6px;
+  }
+  .nav-join .icon {
+    width: 16px;
+  }
+  .btn:not(.nav-join) {
+    width: 100%;
+  }
+  .numbers dl > div,
+  .numbers dl > div:first-child {
+    padding: 0 8px 0 0;
+  }
+  .numbers dl > div:nth-child(even) {
+    padding-left: 18px;
+  }
+  .numbers .icon {
+    left: auto !important;
+    right: 16px;
+    top: 16px;
+    width: 26px;
+  }
+  .numbers dt {
+    font-size: 0.8rem;
+  }
+  .grid,
+  .committee {
+    grid-template-columns: 1fr;
+  }
+  .spread {
+    gap: 12px;
+  }
+  .highlights,
+  .steps,
+  .jobs,
+  .committee {
+    margin-top: 26px;
+  }
+  .team article {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .team .portrait {
+    width: 26%;
+    max-width: 110px;
+    flex: none;
+    margin: 0;
+    font-size: 1.7rem;
+  }
+  .team .where,
+  .team .role {
+    margin-top: 4px;
+  }
+  .team .info {
+    padding-right: 14px;
+  }
+  .team .info .icon {
+    width: 16px;
+  }
+  .team .role {
+    font-size: 0.88rem;
+  }
+  .mentor {
+    flex-direction: column;
+    align-items: start;
+    gap: 24px;
+  }
+  .mentor img {
+    width: 48%;
+  }
+  .foot-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .foot-grid > div:first-child,
+  .foot-grid > div:last-child {
+    grid-column: 1/-1;
+  }
+  .base {
+    font-size: 0.8rem;
+  }
+  .foot nav {
+    display: grid;
+  }
+  .channels > div {
+    gap: 14px;
+  }
+  .steps li:before {
+    margin-bottom: 10px;
+  }
+}
+@media (max-width: 380px) {
+  .nav-join .icon,
+  .numbers .icon {
+    display: none;
+  }
+  .tools select {
+    max-width: 60%;
+  }
+  .foot nav {
+    display: flex;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .top {
+    position: static;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
+

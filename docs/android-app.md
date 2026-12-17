@@ -90,7 +90,7 @@ const config: CapacitorConfig = {
 the local HTTP backend is no longer needed, both `cleartext` and the network security config can
 be tightened; that is safe because all production endpoints are HTTPS.
 
-The `api()` helper in `src/main.ts` sends admin API requests through Capacitor's native
+The `api()` helper in `src/lib/api.ts` sends admin API requests through Capacitor's native
 `CapacitorHttp.request` on Android instead of the WebView `fetch`. The WebView origin is
 `http://localhost`, so browser CORS preflight applies to `PATCH` and `DELETE`; native HTTP sends
 the same `Authorization` bearer token without a preflight. Supabase client calls, image uploads
@@ -203,7 +203,7 @@ These assets match the PWA icons in `frontend/admin/public/`.
 The Android OAuth flow is described in detail in
 [authentication.md](authentication.md#android-sign-in-flow-ei-admin-app). Native pieces:
 
-1. `startGoogleSignIn()` in `src/main.ts` sees `Capacitor.isNativePlatform()`, requests the
+1. `startGoogleSignIn()` in `src/features/auth/index.ts` sees `Capacitor.isNativePlatform()`, requests the
    Supabase OAuth URL with `skipBrowserRedirect: true` and
    `redirectTo: "in.rbu.eiadmin://auth-callback"`, then opens it in a Chrome Custom Tab with
    `Browser.open({ url })`.
@@ -223,7 +223,7 @@ check the manifest filter, the Supabase redirect allowlist and installed version
 
 ## Local notifications and push
 
-The JS side lives in `src/main.ts` (see [admin-app.md](admin-app.md#notifications)). Native
+The JS side lives in `src/features/notifications/` (see [admin-app.md](admin-app.md#notifications)). Native
 configuration:
 
 - Both `LocalNotifications.createChannel` and `PushNotifications.createChannel` create channel

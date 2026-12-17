@@ -1,0 +1,96 @@
+/* Login and invite acceptance screens. */
+/* ---------- login / invite screens ---------- */
+html.is-auth .top {
+  display: none;
+}
+@media (max-width: 760px) {
+  html.is-auth main {
+    padding-top: calc(clamp(64px, 11vh, 120px) + env(safe-area-inset-top, 0px));
+  }
+  html.is-auth .login {
+    margin-top: 0;
+  }
+}
+.login {
+  max-width: 920px;
+  margin: 4vh auto 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1.04fr 0.96fr;
+  overflow: hidden;
+  border-radius: 22px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: 0 30px 70px rgb(20 20 19 / 0.11);
+}
+.login:after {
+  display: none;
+  content: none;
+}
+.login--single {
+  max-width: 520px;
+  grid-template-columns: 1fr;
+}
+.login__intro {
+  position: relative;
+  padding: clamp(28px, 4.4vw, 52px);
+  background:
+    radial-gradient(420px 300px at 8% 4%, rgb(217 119 87 / 0.16), transparent 68%),
+    var(--paper);
+  overflow: hidden;
+}
+.login__intro::after {
+  content: "";
+  position: absolute;
+  right: -52px;
+  bottom: -66px;
+  width: 230px;
+  height: 230px;
+  border-radius: 50%;
+  border: 42px solid rgb(146 67 46 / 0.07);
+  pointer-events: none;
+}
+.login--single .login__intro::after {
+  display: none;
+}
+.login__mark {
+  display: block;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  margin-bottom: 24px;
+  box-shadow: 0 14px 28px rgb(21 36 32 / 0.22);
+}
+.login__intro h1 {
+  position: relative;
+  z-index: 1;
+  font-size: clamp(2.15rem, 4vw, 2.9rem);
+  margin-bottom: 12px;
+}
+.login__intro .muted {
+  position: relative;
+  z-index: 1;
+  margin-bottom: 0;
+  max-width: 34ch;
+}
+.login__form {
+  padding: clamp(28px, 4.4vw, 52px);
+  background: var(--surface);
+  border-left: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.login--single .login__form {
+  border-left: 0;
+  border-top: 1px solid var(--line);
+}
+.login__form .btn {
+  width: 100%;
+}
+.login__note {
+  margin: 16px 0 0;
+  text-align: center;
+  font-size: 0.83rem;
+}
+

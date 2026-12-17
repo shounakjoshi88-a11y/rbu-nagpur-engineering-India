@@ -85,6 +85,8 @@ flowchart TB
   (`public/dynamic.js`), motion and scroll-driven roots (`src/motion.js`), optional leaf animation
   with Three.js (`src/wind.js`), image upscaling (`public/upscale.js`) and optional theme scripts
   (`public/theme-flag.js`, `public/tree-bg.js`).
+- `public/site.css` is a small entry sheet that imports ordered modules from
+  `public/styles/site/`, keeping the shared styles readable without changing the page links.
 - No client secret. The publishable key in `public/site-config.js` is safe to expose because RLS
   limits the `anon` role to published rows and public image reads.
 - Hosted at `https://rbu-nagpur-engineering-india.vercel.app` with a strict CSP header.
@@ -95,11 +97,11 @@ flowchart TB
 - In-app updates: checks the public GitHub Releases API for the newest `android-v*` release with an
   APK, compares `versionName`, and surfaces a bottom update pill, a one-time local notification and
   an Account version card. On Android the native updater downloads and opens the package installer.
-- No UI framework: `src/main.ts` renders HTML strings with escaping, wires DOM events and calls the
-  Fastify API with `fetch` plus the current Supabase access token.
-- `src/boot.ts` implements the Paper Dash loading screen on a 2D canvas with pre-rendered sprites
-  and an adaptive quality controller.
-- `src/images.ts` implements the client-side image pipeline.
+- No UI framework: page modules under `src/pages/` render HTML strings with escaping, wire DOM
+  events and call the Fastify API through `src/lib/api.ts` with the current Supabase access token.
+- `src/features/boot/` implements the Paper Dash loading screen on a 2D canvas with pre-rendered
+  sprites and an adaptive quality controller.
+- `src/features/images/` implements the client-side image pipeline.
 - Supabase JS is initialized with `flowType: "pkce"`, `detectSessionInUrl: true`,
   `persistSession: true` and `autoRefreshToken: true`.
 - Hosted at `https://rbu-nagpur-admin.vercel.app` and packaged into the Android app with Capacitor.
@@ -128,8 +130,9 @@ flowchart TB
   `TRUST_PROXY`.
 - Error handler: 4xx errors return `{ "error": message }`; 5xx errors return only
   `{ "error": "Internal server error" }` while the full error is logged server-side.
-- Modules register routes: `public.ts`, `content.ts` (three tables), `juniors.ts`, `approvals.ts`,
-  `users.ts`, `audit.ts`, `notifications.ts`, `devices.ts`.
+- Modules register routes: `public.ts`, `content/` (the three content tables and their presets),
+  `juniors.ts`, `approvals/` (owner queue and decisions), `users/` (profile, account admin and
+  invites), `auth/` (invite acceptance), `audit.ts`, `notifications.ts` and `devices.ts`.
 - Services: Supabase clients (`anonClient`, `userClient`), audit + optional deploy hook, notify
   (in-app rows plus FCM fan-out), push (FCM HTTP v1 with RS256 service-account JWT).
 - Middleware: `authenticate` verifies the JWT, enforces the domain, calls `api_identity`, checks

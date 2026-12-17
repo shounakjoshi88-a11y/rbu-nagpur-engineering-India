@@ -31,6 +31,8 @@ Classic deferred scripts and styles are served straight from `frontend/web/publi
   detail dialog
 - `public/upscale.js` - client-side image enhancement capped by pixel budget and LRU cache
 - `public/site-config.js` - Supabase project URL and publishable key
+- `public/site.css` - entry sheet that imports the ordered stylesheet modules in
+  `public/styles/site/`
 
 See [../../../docs/website.md](../../../docs/website.md) for the full page, script, artwork and CSP
 reference.

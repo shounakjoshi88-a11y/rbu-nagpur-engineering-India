@@ -336,7 +336,7 @@ in [docs/database.md](docs/database.md).
   `lower(trim(email)) ~ '^[^@[:space:]]+@rbunagpur\.in$'`, so an address must contain exactly one
   local part and the institutional domain.
 - `ALLOWED_EMAIL_DOMAINS` in `backend/src/middleware/auth.ts` and `ALLOWED_DOMAIN` in
-  `frontend/admin/src/main.ts` both hold `rbunagpur.in`. The database function is the authority.
+  `frontend/admin/src/config.ts` both hold `rbunagpur.in`. The database function is the authority.
 - A `BEFORE INSERT OR UPDATE` trigger on `auth.users` rejects new accounts from any other domain
   and blocks changing an account's email to a non-institutional address.
 - The database has no password provider UI in EI Admin. Sign-in is Google OAuth only.
@@ -466,7 +466,7 @@ Setup requirements for closed-app push:
 
 ### Upload path (admin app)
 
-`frontend/admin/src/images.ts` runs entirely in the browser or WebView:
+`frontend/admin/src/features/images/` runs entirely in the browser or WebView:
 
 1. Decode with EXIF orientation using `createImageBitmap(file, { imageOrientation: "from-image" })`,
    with an `<img>` fallback for older WebViews.
@@ -568,9 +568,11 @@ Detailed page and script notes are in [docs/website.md](docs/website.md).
 
 ## Admin app and Android app
 
-`frontend/admin` is one mobile-first TypeScript single-page app (`src/main.ts` plus `src/boot.ts`
-and `src/images.ts`) that builds to a PWA and wraps into the Android app. It has no framework
-dependency: plain DOM rendering with careful escaping and event wiring.
+`frontend/admin` is one mobile-first TypeScript single-page app that builds to a PWA and wraps into
+the Android app. `src/main.ts` boots `src/init.ts`, which starts the app, wires auth and the
+updater, then hands off to the shell router; screens live in `src/pages/` and behaviour in
+`src/features/`. It has no framework dependency: plain DOM rendering with careful escaping and
+event wiring.
 
 ### Screens and tabs
 
@@ -621,7 +623,7 @@ On launch the app hides the interface with `html.is-booting` and shows the Paper
 stage:
 
 - A paper boat sails across paper waves toward a lighthouse island, drawn on a canvas by
-  `src/boot.ts` (ported from the Paper Dash v6 design).
+  `src/features/boot/` (ported from the Paper Dash v6 design).
 - Header lockup: round EI mark, "EI Admin" and "Engineering India · RBU Nagpur", with a title
   ("Setting sail"), a rotating line of EI humour and a percentage progress bar.
 - Progress is driven by real readiness: `startBootProgress()` eases from 7% toward 92% while the
@@ -714,7 +716,7 @@ attached. Release minification is enabled with ProGuard defaults; the beta keyst
 | **TypeScript** | Admin app (`frontend/admin/src`), Fastify backend (`backend/src`), Vite configs and the shared site shell generator (`frontend/web/src/components/layout/shell.ts`) |
 | **JavaScript** | Public site interactivity: timeline motion with growing roots (`src/motion.js`), dynamic Supabase feeds (`public/dynamic.js`), mobile navigation (`public/js/site.js`), image upscaling (`public/upscale.js`), theme experiments (`public/theme-flag.js`, `public/tree-bg.js`), Three.js leaf projection (`src/wind.js`) |
 | **HTML5** | The six public pages (Home, About, Events, Team, Contact, Join us) plus the `/butterfly/` experiment |
-| **CSS3** | Editorial design system (`site.css`, `story.css`), admin app styles (`admin.css`), generated-art presentation |
+| **CSS3** | Editorial design system (`site.css` with `styles/site/` modules, `story.css`), admin app styles (`admin.css` with `styles/` modules), generated-art presentation |
 | **SQL** | Postgres schema, Row Level Security policies, triggers, RPCs and storage policies (`supabase/migrations/`) |
 | **Java** | Capacitor Android shell under `frontend/admin/android/`, including `MainActivity.java` system-bar and refresh-rate logic |
 
@@ -745,7 +747,7 @@ backend/                      Fastify 5 + TypeScript API
   src/config/env.ts           env loading (SUPABASE_URL, SUPABASE_ANON_KEY, ADMIN_ORIGIN, FCM_SERVICE_ACCOUNT, ...)
   src/middleware/auth.ts      authenticate (JWT + domain + identity + ban), requireRole, staffOnly, ownerOnly
   src/services/               supabase clients (anon / user JWT), audit + deploy hook, notify, push (FCM HTTP v1)
-  src/modules/                public.ts, content.ts, juniors.ts, approvals.ts, users.ts,
+  src/modules/                public.ts, content/, juniors.ts, approvals/, users/, auth/,
                               notifications.ts, devices.ts, audit.ts
   src/utils/http.ts           error mapping, validation helpers, slugify, constants
   api/index.ts                Vercel serverless entry
@@ -757,15 +759,21 @@ frontend/
     src/motion.js, src/wind.js       growing-root timeline, deferred Three.js leaves
     public/js/                       site.js, contact.js, index.js
     public/dynamic.js, upscale.js    live Supabase directory, client-side image enhancement
+    public/site.css, styles/site/    public site stylesheet entry and ordered modules
     public/theme-flag.js, tree-bg.js dot-matrix art experiments
     public/art/, public/media/       SVG artwork and photography
     public/butterfly/                standalone Three.js experiment
     scripts/illustrate.mjs           seeded banyan artwork generator
   admin/                      admin PWA + Android app
-    src/main.ts               full app: OAuth, tabs, forms, approvals, accounts, bans, notifications
-    src/boot.ts               Paper Dash boot animation with adaptive refresh controller
-    src/images.ts             client image compression and upload pipeline
-    src/admin.css             admin visual system
+    src/main.ts, src/init.ts  entry point and startup wiring
+    src/config.ts, state.ts   env constants, shared mutable state
+    src/router.ts             renderer registry (pages register through the shell)
+    src/features/             auth, boot (Paper Dash), images, notifications, updater
+    src/pages/                one render module per tab and auth screen
+    src/components/           layout shell/topbar and UI avatar/icons
+    src/lib/                  API client, DOM/format helpers, platform check, Supabase client
+    src/types/                shared TypeScript types
+    src/admin.css, styles/    admin visual system (entry sheet plus ordered modules)
     public/                   icons, marks, fonts, manifest, banyan art
     android/                  Capacitor Android project (MainActivity, manifest, resources)
     capacitor.config.ts, vercel.json, vite.config.ts

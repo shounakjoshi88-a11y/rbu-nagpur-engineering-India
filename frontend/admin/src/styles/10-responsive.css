@@ -1,0 +1,260 @@
+/* Responsive refinements. */
+/* ---------- responsive refinements ---------- */
+@media (max-width: 900px) {
+  main:has(.tabs) {
+    display: block;
+  }
+  .tabs {
+    position: sticky;
+    top: calc(64px + env(safe-area-inset-top));
+    z-index: 4;
+    flex-direction: row;
+    gap: 4px;
+    margin: 0 calc(-1 * var(--gutter)) 20px;
+    padding: 8px var(--gutter);
+    background: color-mix(in srgb, var(--wash) 92%, transparent);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    scroll-padding-inline: var(--gutter);
+  }
+  .tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .tab {
+    min-height: 42px;
+    padding: 8px 12px;
+    font-size: 0.9rem;
+    background: color-mix(in srgb, var(--paper) 70%, transparent);
+    border: 1px solid transparent;
+  }
+  .tab svg {
+    width: 18px;
+    height: 18px;
+  }
+  .login {
+    max-width: 560px;
+    grid-template-columns: 1fr;
+    margin-top: 10px;
+  }
+  .login__intro {
+    padding: 28px 26px 22px;
+  }
+  .login__mark {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    margin-bottom: 18px;
+  }
+  .login__intro h1 {
+    font-size: clamp(1.9rem, 6vw, 2.4rem);
+  }
+  .login__form {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    padding: 24px 26px 28px;
+  }
+  .login__intro::after {
+    width: 160px;
+    height: 160px;
+    border-width: 28px;
+    right: -44px;
+    bottom: -58px;
+  }
+}
+@media (max-width: 640px) {
+  .top__row {
+    min-height: 62px;
+  }
+  .brand__mark {
+    width: 38px !important;
+    height: 38px !important;
+    border-radius: 50%;
+  }
+  .brand {
+    font-size: clamp(1.05rem, 4.8vw, 1.24rem);
+    gap: 9px;
+  }
+  .brand__text {
+    line-height: 1.02;
+  }
+  .brand small {
+    font-size: 0.5rem;
+    letter-spacing: 0.1em;
+    margin-top: 4px;
+    max-width: 58vw;
+  }
+  .iconbtn,
+  .avatar {
+    width: 42px;
+    height: 42px;
+  }
+  main {
+    padding-top: 18px;
+  }
+  .tabs {
+    top: calc(62px + env(safe-area-inset-top));
+  }
+  h1 {
+    font-size: 2.1rem;
+  }
+  .types {
+    gap: 3px;
+    padding: 4px;
+  }
+  .types button {
+    padding: 7px 10px;
+    min-height: 44px;
+    font-size: 0.86rem;
+  }
+  .types button svg {
+    width: 16px;
+    height: 16px;
+  }
+  .btn {
+    width: 100%;
+  }
+  .btn--sm,
+  .btnrow .btn,
+  .datefix__row .btn,
+  .invitebox .btn,
+  .dropzone .btn {
+    width: auto;
+  }
+  .btnrow .btn {
+    flex: 1 1 140px;
+  }
+  .approval__actions .btn {
+    flex: 1 1 150px;
+  }
+  .formcard__foot .btn {
+    width: 100%;
+  }
+  .formcard__foot {
+    display: flex;
+  }
+  .dropzone {
+    padding: 12px;
+    gap: 11px;
+  }
+  .dropzone__copy {
+    flex: 1 1 100%;
+    order: 3;
+  }
+  .dropzone img {
+    width: 66px;
+    height: 66px;
+  }
+  .dropzone img[hidden] + .dropzone__copy {
+    flex-basis: auto;
+    order: 0;
+  }
+  .dropzone [data-pick] {
+    margin-left: auto;
+  }
+  .login {
+    border-radius: 18px;
+  }
+  .login__intro,
+  .login__form {
+    padding-inline: 20px;
+  }
+  .profilecard {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .profilecard .rolebadge {
+    justify-self: start;
+    grid-column: 2;
+  }
+  .logoutcard .btn {
+    width: 100%;
+  }
+  .tablecard {
+    padding: 8px 16px;
+  }
+  .tablecard table,
+  .tablecard tbody,
+  .tablecard tr,
+  .tablecard td {
+    display: block;
+  }
+  .tablecard thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .tablecard tr {
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .tablecard tr:last-child {
+    border-bottom: 0;
+  }
+  .tablecard td {
+    display: grid;
+    grid-template-columns: 74px minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    padding: 4px 0;
+    border: 0;
+  }
+  .tablecard td::before {
+    content: attr(data-label);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .tablecard td:not([data-label]) {
+    display: block;
+    padding-top: 8px;
+  }
+  .tablecard td:first-child {
+    padding-top: 8px;
+    font-weight: 650;
+  }
+  .tablecard td:not([data-label]) .btn {
+    width: 100%;
+  }
+  .tablecard td[data-label="Email"] {
+    word-break: break-word;
+  }
+}
+@media (max-width: 380px) {
+  .brand small {
+    display: none;
+  }
+  .types button svg {
+    display: none;
+  }
+  .boot__lockup {
+    gap: 10px;
+  }
+  .boot__mark {
+    width: 52px;
+    height: 52px;
+  }
+  .boot__word b {
+    font-size: 1.36rem;
+  }
+  .boot__word small {
+    font-size: 0.52rem;
+    letter-spacing: 0.12em;
+  }
+  .boot__head p {
+    font-size: 0.95rem;
+  }
+  .heads-up__title {
+    font-size: 0.9rem;
+  }
+  .heads-up__text {
+    font-size: 0.8rem;
+  }
+}
+

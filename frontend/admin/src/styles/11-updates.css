@@ -1,0 +1,253 @@
+/* App update pill and account update card. */
+/* ---------- app update pill + account update card ---------- */
+.updatepill {
+  position: fixed;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 75;
+  width: min(460px, calc(100vw - 20px));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 8px 12px;
+  border-radius: 999px;
+  background: var(--mark-ink);
+  color: var(--paper);
+  border: 1px solid rgb(255 255 255 / 0.12);
+  box-shadow:
+    0 18px 38px rgb(21 36 32 / 0.34),
+    0 2px 0 rgb(255 255 255 / 0.08) inset;
+  overflow: hidden;
+  animation: updatePillIn 0.55s var(--spring) both;
+}
+.updatepill[hidden] {
+  display: none;
+}
+@keyframes updatePillIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 22px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+.updatepill__badge {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--sun);
+  color: var(--mark-ink);
+}
+.updatepill__badge svg {
+  width: 19px;
+  height: 19px;
+}
+.updatepill__text {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.18;
+}
+.updatepill__text b {
+  font-size: 0.86rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.updatepill__text small {
+  font-size: 0.7rem;
+  color: color-mix(in srgb, var(--paper) 72%, transparent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.updatepill__btn {
+  flex: none;
+  min-height: 38px;
+  padding: 8px 15px;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--mark-ink);
+  font-weight: 700;
+  font-size: 0.82rem;
+  border: 0;
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.12);
+  transition:
+    background-color 0.16s,
+    color 0.16s,
+    transform 0.25s var(--spring),
+    opacity 0.16s;
+}
+.updatepill__btn:active:not(:disabled) {
+  transform: scale(0.95);
+  opacity: 0.9;
+}
+.updatepill__close {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: color-mix(in srgb, var(--paper) 66%, transparent);
+  background: transparent;
+  border: 0;
+  transition:
+    background-color 0.16s,
+    color 0.16s;
+}
+.updatepill__close:active {
+  transform: scale(0.92);
+  opacity: 1;
+}
+.updatepill__bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgb(255 255 255 / 0.12);
+}
+.updatepill__bar i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--sun);
+  transition: width 0.25s ease;
+}
+@media (hover: hover) {
+  .updatepill__btn:hover {
+    background: var(--sun);
+    color: var(--mark-ink);
+    transform: translateY(-1px);
+  }
+  .updatepill__close:hover {
+    background: rgb(255 255 255 / 0.12);
+    color: var(--paper);
+  }
+}
+html.has-update-pill main {
+  padding-bottom: calc(132px + env(safe-area-inset-bottom, 0px));
+}
+.updatecard {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--sun) 36%, var(--line));
+  background: color-mix(in srgb, var(--sun) 8%, var(--paper));
+}
+.updatecard__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+}
+.updatecard__ver {
+  font-weight: 720;
+  font-size: 0.94rem;
+  color: var(--ink);
+}
+.updatecard__meta {
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+.updatecard__notes {
+  margin: 8px 0 0;
+  white-space: pre-line;
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.updatecard__note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+#app-update-body .updatecard__note {
+  margin-bottom: 14px;
+}
+#app-update-note {
+  margin-top: 10px;
+  color: var(--error);
+}
+.updatecard__note--err {
+  margin-top: 10px;
+  color: var(--error);
+}
+.updatecard__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.updatecard__actions .btn {
+  min-height: 42px;
+}
+.updatecard__progress {
+  margin-top: 10px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+.updatecard__progress i {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.25s ease;
+}
+@media (max-width: 400px) {
+  .updatepill {
+    gap: 8px;
+    padding-left: 9px;
+  }
+  .updatepill__badge {
+    width: 32px;
+    height: 32px;
+  }
+  .updatepill__btn {
+    padding-inline: 12px;
+  }
+  .updatepill__text small {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #boot,
+  html.is-ready .brand__mark,
+  .tabbody > *,
+  .tabs .tab,
+  .login,
+  .skeleton-list span,
+  .spinner,
+  #heads-up.show .heads-up__card,
+  #heads-up.show .heads-up__bar,
+  .updatepill {
+    animation: none !important;
+  }
+  .boot__head p,
+  #heads-up,
+  button {
+    transition: none !important;
+  }
+  .heads-up__bar {
+    display: none;
+  }
+}

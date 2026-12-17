@@ -1,0 +1,120 @@
+/* Network and chapter sections */
+.numbers,
+.foot {
+  background: var(--paper);
+  color: var(--light);
+}
+.numbers dl {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding-block: clamp(28px, 2.65vw, 44px);
+}
+.numbers dl > div {
+  display: flex;
+  flex-direction: column-reverse;
+  position: relative;
+  padding-left: clamp(60px, 9vw, 145px);
+  gap: 4px;
+}
+.numbers dl > div + div {
+  border-left: 1px solid var(--rule);
+}
+.numbers dl > div:first-child {
+  padding-left: 66px;
+}
+.numbers .icon {
+  position: absolute;
+  left: clamp(12px, 4.4vw, 78px);
+  top: 50%;
+  transform: translateY(-50%);
+  width: clamp(32px, 3vw, 46px);
+  height: auto;
+  aspect-ratio: 1;
+  stroke-width: 1.4;
+  color: var(--accent);
+}
+.numbers dl > div:first-child .icon {
+  left: 0;
+}
+.numbers dd {
+  font: 525 clamp(1.8rem, 2.8vw, 2.8rem)/1.1 var(--serif);
+  letter-spacing: -0.04em;
+  color: var(--ink);
+}
+.numbers dt {
+  font-size: clamp(0.8rem, 1.1vw, 1rem);
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 44px 26px;
+}
+.highlights,
+.jobs,
+.steps,
+.committee {
+  margin-top: 40px;
+}
+.highlights a {
+  text-decoration: none;
+}
+.highlights img,
+.events article > img,
+.event-placeholder {
+  width: 100%;
+  aspect-ratio: 1.52;
+  object-fit: cover;
+  border-radius: 2px;
+}
+.highlights h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.highlights .meta,
+.events .meta {
+  display: block;
+  margin: 20px 0 10px;
+}
+.split,
+.contact {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: clamp(32px, 7vw, 112px);
+}
+.split img {
+  aspect-ratio: 1.42;
+  object-fit: cover;
+  border-radius: 2px;
+  width: 100%;
+}
+.split p:not(.label) {
+  font-size: 1.08rem;
+}
+.split .btn,
+.split .text-link {
+  margin-top: 24px;
+}
+.steps {
+  list-style: none;
+  padding: 0;
+}
+.intro {
+  padding-block: var(--space);
+  gap: 5%;
+}
+.intro img {
+  aspect-ratio: 1.25;
+}
+.quote {
+  text-align: center;
+}
+.quote p {
+  margin: 20px auto 0;
+}
+.closing {
+  background: var(--wash);
+  padding-block: clamp(46px, 5vw, 82px);
+}

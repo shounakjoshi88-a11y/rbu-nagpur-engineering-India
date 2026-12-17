@@ -138,9 +138,11 @@ WebP exports are committed, so serving the site needs no canvas library.
 
 ## Styles
 
-- `public/site.css`: `@font-face` declarations, typography, layout primitives, forms, buttons,
-  header, footer and shared components. It defines Geist for UI text, Newsreader for display and
-  italic headlines, and Noto Serif Devanagari for Devanagari copy.
+- `public/site.css`: a small entry sheet that imports ordered modules from `public/styles/site/`
+  (`01-fonts.css` to `10-utilities.css`). Together they hold the `@font-face` declarations,
+  typography, layout primitives, forms, buttons, header, footer and shared components. They
+  define Geist for UI text, Newsreader for display and italic headlines, and Noto Serif
+  Devanagari for Devanagari copy.
 - `public/story.css`: illustrated page openings, banyan timeline, root strands, gallery controls,
   motion and page-specific layout. It includes the `.chapter-track` styles and the `--rail`
   variable used to align mobile roots and medallions. Do not remove or force-relocate
@@ -268,7 +270,7 @@ or archive depends on them.
 ## Fonts
 
 All fonts are self-hosted and subset, so the site needs no Google Fonts request at runtime. The
-`@font-face` rules at the top of `public/site.css` map:
+`@font-face` rules in `public/styles/site/01-fonts.css` (imported by `public/site.css`) map:
 
 | File | Family in CSS | Weights / style | License file |
 |---|---|---|---|

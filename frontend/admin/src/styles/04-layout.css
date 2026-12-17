@@ -1,0 +1,258 @@
+/* Header, brand, navigation and buttons. */
+/* ---------- header / brand ---------- */
+.top {
+  background: color-mix(in srgb, var(--paper) 94%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom-color: color-mix(in srgb, var(--line) 80%, transparent);
+}
+.top__row {
+  min-height: 70px;
+  gap: 12px;
+}
+.brand {
+  gap: 11px;
+  min-width: 0;
+  align-items: center;
+}
+.brand__mark {
+  flex: none;
+  width: 42px !important;
+  height: 42px !important;
+  border-radius: 50%;
+  box-shadow: 0 6px 16px rgb(21 36 32 / 0.22);
+  mix-blend-mode: normal !important;
+}
+html.is-ready .brand__mark {
+  animation: brandIn 0.62s var(--spring) both;
+}
+.brand__text {
+  display: block;
+  min-width: 0;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+.brand small {
+  color: var(--muted);
+  font-size: 0.58rem;
+  letter-spacing: 0.13em;
+  margin-top: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@keyframes brandIn {
+  from {
+    opacity: 0;
+    transform: scale(0.8) rotate(-4deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.iconbtn,
+.avatar {
+  width: 44px;
+  height: 44px;
+  background: var(--paper);
+  border-color: var(--line);
+  transition:
+    transform 0.32s var(--spring),
+    background-color 0.16s,
+    border-color 0.16s,
+    box-shadow 0.2s;
+}
+.iconbtn {
+  box-shadow: 0 2px 0 rgb(20 20 19 / 0.04);
+}
+.iconbtn__badge {
+  display: none;
+  place-items: center;
+  right: -3px;
+  top: -4px;
+  min-width: 20px;
+  height: 20px;
+  padding-inline: 5px;
+  font-size: 11px;
+  font-weight: 760;
+  border: 2px solid var(--paper);
+  box-sizing: content-box;
+  background: var(--accent);
+  line-height: 1;
+}
+.avatar {
+  font-family: Geist, sans-serif;
+  font-weight: 760;
+  letter-spacing: 0.01em;
+  background: var(--mark-ink);
+  border-color: var(--mark-ink);
+  color: var(--paper);
+  padding: 0;
+  overflow: hidden;
+}
+.avatar-img,
+.profilecard__avatar img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  border-radius: inherit;
+}
+.avatar-fallback {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+.avatar-fallback[hidden] {
+  display: none;
+}
+
+/* ---------- main / nav ---------- */
+main {
+  padding-block: 34px calc(64px + env(safe-area-inset-bottom));
+}
+.tabbody {
+  min-width: 0;
+}
+.tabs {
+  gap: 4px;
+}
+.tab {
+  gap: 12px;
+  justify-content: flex-start;
+  border-radius: 12px;
+  color: var(--muted);
+  min-height: 46px;
+  padding: 9px 13px;
+  position: relative;
+}
+.tab svg {
+  flex: none;
+  opacity: 0.9;
+}
+.tab[aria-current] {
+  background: var(--mark-ink);
+  color: var(--paper);
+  border-color: var(--mark-ink);
+  box-shadow: 0 10px 22px rgb(21 36 32 / 0.18);
+}
+.tab__dot {
+  margin-left: auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--sun);
+  flex: none;
+  box-shadow: 0 0 0 3px rgb(217 119 87 / 0.22);
+}
+.tab[aria-current] .tab__dot {
+  box-shadow: 0 0 0 3px rgb(255 255 255 / 0.18);
+}
+
+/* ---------- buttons ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 999px;
+  padding-inline: 22px;
+  background: var(--mark-ink);
+  border-color: var(--mark-ink);
+  color: var(--paper);
+  box-shadow: 0 6px 16px rgb(21 36 32 / 0.14), 0 1px 0 rgb(255 255 255 / 0.14) inset;
+}
+.btn svg,
+.types button svg {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.btn--lg {
+  min-height: 52px;
+  font-size: 1rem;
+  padding-inline: 26px;
+}
+.btn--google .google-g {
+  display: block;
+  flex: none;
+  fill: initial;
+  stroke: none;
+}
+.btn--ghost {
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--border);
+  box-shadow: 0 2px 0 rgb(20 20 19 / 0.05);
+}
+.btn--danger,
+.btn[data-decide="rejected"] {
+  color: var(--error);
+  border-color: color-mix(in srgb, var(--error) 38%, var(--border));
+}
+.btn--danger[data-armed] {
+  background: var(--danger);
+  border-color: var(--error);
+  color: var(--error);
+}
+.btn:active:not(:disabled),
+.iconbtn:active:not(:disabled),
+.avatar:active:not(:disabled),
+.tab:active:not(:disabled),
+.types button:active:not(:disabled),
+.passwrap__btn:active:not(:disabled) {
+  transform: scale(0.95);
+  opacity: 0.9;
+}
+@media (hover: hover) {
+  .btn--ghost:hover {
+    background: var(--wash);
+    color: var(--ink);
+    border-color: var(--ink);
+  }
+  .btn--danger:hover {
+    background: var(--danger);
+    color: var(--error);
+    border-color: var(--error);
+  }
+  .btn--primary:hover,
+  .btn:not(.btn--ghost):hover {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .iconbtn:hover,
+  .avatar:hover {
+    background: var(--paper);
+    color: var(--ink);
+    border-color: var(--ink);
+    transform: translateY(-1px);
+  }
+  .avatar:hover {
+    background: var(--mark-ink);
+    color: var(--paper);
+  }
+}
+.btn:disabled {
+  opacity: 0.72;
+  cursor: progress;
+}
+.spinner {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+

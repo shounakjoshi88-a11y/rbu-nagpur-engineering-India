@@ -47,7 +47,7 @@ There is no `SUPABASE_SERVICE_ROLE_KEY` variable anywhere. Never add one.
 |---|---|---|---|
 | `VITE_API_URL` | Yes in production | `http://127.0.0.1:3100` | `https://rbu-nagpur-api.vercel.app` |
 | `VITE_SUPABASE_URL` | No | `https://oyqaczokmcryycxbwjia.supabase.co` | leave unset |
-| `VITE_SUPABASE_ANON_KEY` | No | publishable key fallback in `src/main.ts` | leave unset |
+| `VITE_SUPABASE_ANON_KEY` | No | publishable key fallback in `src/config.ts` | leave unset |
 
 `VITE_*` values are compiled into the client bundle. They must contain only public values
 (project URL and publishable key). Never put the Google client secret, Firebase service account or
@@ -114,7 +114,7 @@ If the Supabase project ref ever changes, update all of these together:
 1. `frontend/web/public/site-config.js`
 2. `frontend/web/vercel.json` CSP (`img-src`, `connect-src`)
 3. `frontend/admin/vercel.json` CSP (`img-src`, `connect-src`)
-4. `frontend/admin/src/main.ts` fallback `SUPABASE_URL` and `SUPABASE_ANON_KEY`
+4. `frontend/admin/src/config.ts` fallback `SUPABASE_URL` and `SUPABASE_ANON_KEY`
 5. Image URL CHECK constraints in a new migration (they pin the current project host)
 6. Backend `SUPABASE_URL` and `SUPABASE_ANON_KEY`
 7. `frontend/web/public/dynamic.js` uses `SITE_CONFIG`, so it follows `site-config.js`

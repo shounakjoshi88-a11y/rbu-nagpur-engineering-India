@@ -7,18 +7,26 @@ signed-in work happens here.
 
 ## Source layout
 
-| File | Role |
+| File or folder | Role |
 |---|---|
 | `index.html` | Shell: boot canvas and lockup, top header, `<main id="app">`, manifest and icon links |
-| `src/main.ts` | Entire app: Supabase client, auth flows, routing by tab, all render functions, notifications, image wiring |
-| `src/boot.ts` | Paper Dash loading screen: canvas scene, renderer, progress API |
-| `src/images.ts` | Client-side image decode, crop, resize, WebP compression and upload |
-| `src/admin.css` | Styles for boot, login, header, tabs, cards, forms, dialog, heads-up banner, responsive layout |
+| `src/main.ts`, `src/init.ts` | Entry point and startup: session check, auth callback cleanup, first render and boot handoff |
+| `src/config.ts`, `src/state.ts`, `src/router.ts`, `src/types/` | Configuration, shared mutable state, renderer registry and shared types |
+| `src/lib/` | API client, DOM and formatting helpers, platform check and Supabase client |
+| `src/components/layout/` | App shell and top bar |
+| `src/components/ui/` | Avatar rendering and icon markup |
+| `src/features/auth/` | Google OAuth for web and Android, domain guard, deep links and auth events |
+| `src/features/boot/` | Paper Dash loading screen: scene, painter, progress handoff, constants and types |
+| `src/features/images/` | Client-side image decode, crop, resize, WebP compression and upload |
+| `src/features/notifications/` | Heads-up banner, badge polling, local notifications and FCM registration |
+| `src/features/updater/` | GitHub release check, update pill, Account update card and native installer |
+| `src/pages/` | One render module per tab and auth screen |
+| `src/admin.css`, `src/styles/` | Stylesheet entry and the ordered style modules it imports |
 | `vite.config.ts` | Vite config with `build.target: "es2017"` for older Android WebViews |
 | `public/` | `mark.svg`, `mark-round.svg`, `favicon.png`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `manifest.webmanifest`, `icons.svg`, reference images and fonts |
 
-There are no separate feature folders inside `src/`. The whole app is deliberately one module plus
-the boot animation and image pipeline.
+The source is split by responsibility instead of keeping one large module. Page modules render the
+screens, feature modules own their state and timers, and the shell wires the router.
 
 ## Environment and configuration
 
@@ -220,8 +228,8 @@ Fields: full name, email, phone, college, year, branch, interests.
 
 ## Image pipeline
 
-`frontend/admin/src/images.ts` compresses photos in the browser or WebView before upload. Nothing
-leaves the device uncompressed.
+`frontend/admin/src/features/images/` compresses photos in the browser or WebView before upload.
+Nothing leaves the device uncompressed.
 
 ### Steps
 
@@ -419,7 +427,7 @@ across submissions, approvals and accounts. Common action names are listed in
 
 The app version is injected at build time from `android/app/build.gradle` `versionName`
 (`__APP_VERSION__` in `vite.config.ts`) and confirmed on Android through `App.getInfo()`. The
-updater state lives in `src/main.ts` (`checkForAppUpdate`, `renderUpdatePill`,
+updater state lives in `src/features/updater/index.ts` (`checkForAppUpdate`, `renderUpdatePill`,
 `refreshAccountUpdateCard`, `startUpdateInstall`, `handleUpdaterResume`) and talks to the local
 `AppUpdater` Capacitor plugin defined in `AppUpdaterPlugin.java`.
 
@@ -525,7 +533,7 @@ Notes:
   photo without a CSP header restriction because its assets are served locally.
 - `connect-src` includes `https://api.github.com` for the web update check.
 - `script-src 'self'` with `script-src-attr 'none'` means no inline script and no inline event
-  handlers. All UI rendering in `main.ts` escapes user data with `esc()`.
+  handlers. All UI rendering in `src/pages/` and shared modules escapes user data with `esc()`.
 - No Google Fonts origin is needed because fonts are self-hosted.
 - `worker-src 'none'` means image processing happens on the main thread; the pipeline is
   intentionally bounded and sequential.
