@@ -521,8 +521,17 @@ summary::-webkit-details-marker {
   gap: 24px;
   padding-bottom: 32px;
 }
-.foot-grid-contact {
-  grid-template-columns: 1.3fr 1fr 1.2fr;
+html[data-page="contact"] #reach,
+html[data-page="contact"] #contact-form,
+html[data-page="contact"] #visit {
+  scroll-margin-top: 104px;
+}
+@media (max-width: 1000px) {
+  html[data-page="contact"] #reach,
+  html[data-page="contact"] #contact-form,
+  html[data-page="contact"] #visit {
+    scroll-margin-top: 84px;
+  }
 }
 .foot img {
   margin-bottom: 20px;

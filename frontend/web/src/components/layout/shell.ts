@@ -54,10 +54,16 @@ export function header(active: string) {
 
 export function footer(active: string) {
   // The contact page already has a dedicated "Follow the chapter" ledger, so
-  // its footer drops the shared Connect column instead of repeating the links.
-  const connect =
+  // its footer swaps the shared Connect column for in-page shortcuts instead
+  // of repeating the same three social links.
+  const thirdColumn =
     active === "contact"
-      ? ""
+      ? `<div>
+            <h2>On this page</h2>
+            <a href="#reach">Ways to reach us</a>
+            <a href="#contact-form">Write to us</a>
+            <a href="#visit">Campus address</a>
+          </div>`
       : `<div>
             <h2>Connect</h2>
             <a class="social" href="https://www.instagram.com/engineeringindia_rbu/">
@@ -73,10 +79,9 @@ export function footer(active: string) {
               YouTube
             </a>
           </div>`;
-  const gridClass = active === "contact" ? "foot-grid foot-grid-contact" : "foot-grid";
   return `<footer class="foot">
       <div class="wrap">
-        <div class="${gridClass}">
+        <div class="foot-grid">
           <div>
             <img class="ei" width="1440" height="764" src="/media/chapter.webp" alt="Engineering India" />
             <p>
@@ -92,7 +97,7 @@ export function footer(active: string) {
             <h2>Explore</h2>
             <nav aria-label="Footer">${navigation(active)}</nav>
           </div>
-          ${connect}
+          ${thirdColumn}
           <div>
             <h2>Get in touch</h2>
             <a href="mailto:engineeringindia@rbu.ac.in">engineeringindia@rbu.ac.in</a>
