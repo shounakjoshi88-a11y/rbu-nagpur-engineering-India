@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Paper stays the status/navigation bar tint (light surfaces). -->
     <color name="ic_launcher_background">#FAF9F5</color>
+    <!-- Deep ink-green field behind the adaptive launcher mark. -->
+    <color name="launcher_background">#152420</color>
+    <color name="splash_background">#FAF9F5</color>
     <color name="notification_accent">#92432E</color>
 </resources>

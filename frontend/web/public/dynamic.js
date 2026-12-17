@@ -138,6 +138,11 @@
     if (img) {
       img.loading = "eager";
       img.removeAttribute("srcset");
+      // If the card photo was already enhanced for its small slot, start the
+      // dialog copy from the original source so it gets its own larger pass.
+      if (window.EI_UPSCALE && typeof window.EI_UPSCALE.restore === "function") {
+        window.EI_UPSCALE.restore(img);
+      }
     }
     detail.replaceChildren(media, copy);
     dialog.showModal();

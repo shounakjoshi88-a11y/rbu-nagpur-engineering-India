@@ -1,6 +1,7 @@
 import { createClient, type Session } from "@supabase/supabase-js";
 import { Capacitor } from "@capacitor/core";
 import { Camera, CameraResultType, CameraSource } from "@capacitor/camera";
+import { processImage, uploadProcessed, type ImageKind, type ProcessedImage } from "./images";
 
 const SUPABASE_URL =
   import.meta.env.VITE_SUPABASE_URL || "https://oyqaczokmcryycxbwjia.supabase.co";
@@ -17,9 +18,11 @@ interface Profile {
   role: "owner" | "admin" | "user";
 }
 
+type Tab = "submit" | "mine" | "notifications" | "account" | "approvals" | "users" | "audit";
+
 let session: Session | null = null;
 let profile: Profile | null = null;
-let tab: "submit" | "mine" | "notifications" | "account" | "approvals" | "users" | "audit" = "submit";
+let tab: Tab = "submit";
 let submissionType = "event";
 let notifTimer: number | undefined;
 let lastUnreadCount = -1;
@@ -29,12 +32,23 @@ let headsUpTimer: number | undefined;
 let localNotifReady = false;
 let inviteFlow = false;
 let flash: { kind: "ok" | "err"; text: string } | null = null;
+let visibilityBound = false;
+let tabRender = 0;
+let bootFinished = false;
 
 const app = document.getElementById("app")!;
 const topActions = document.getElementById("top-actions")!;
 
 function viewEl(): HTMLElement {
   return document.getElementById("tab-body") || app;
+}
+
+function prefersReduced(): boolean {
+  try {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  } catch {
+    return false;
+  }
 }
 
 function esc(s: unknown): string {
@@ -113,23 +127,83 @@ function hideHeadsUp() {
   document.getElementById("heads-up")?.classList.remove("show");
 }
 
-function showHeadsUp(n: NotifRow) {
+function buildHeadsUp() {
   let el = document.getElementById("heads-up");
-  if (!el) {
-    el = document.createElement("div");
-    el.id = "heads-up";
-    el.innerHTML = `<button type="button" class="heads-up__card" id="heads-up-card"><img src="/chapter.webp" alt="" class="heads-up__logo"><span class="heads-up__body"><span class="heads-up__title"></span><span class="heads-up__text"></span></span><span class="heads-up__close" aria-hidden="true">×</span></button>`;
-    document.body.appendChild(el);
-    el.querySelector("#heads-up-card")?.addEventListener("click", () => {
+  if (el) return el;
+  el = document.createElement("div");
+  el.id = "heads-up";
+  el.setAttribute("aria-live", "polite");
+  el.innerHTML = `<div class="heads-up__card" id="heads-up-card">
+      <span class="heads-up__glow" aria-hidden="true"></span>
+      <span class="heads-up__mark"><img src="/mark.svg" alt="" width="42" height="42"></span>
+      <span class="heads-up__body">
+        <span class="heads-up__meta"><span class="heads-up__app">EI Admin</span><span class="heads-up__dot" aria-hidden="true"></span><span class="heads-up__when">now</span></span>
+        <span class="heads-up__title"></span>
+        <span class="heads-up__text"></span>
+      </span>
+      <button type="button" class="heads-up__close" aria-label="Dismiss notification"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      <span class="heads-up__bar" aria-hidden="true"></span>
+    </div>`;
+  document.body.appendChild(el);
+  const card = el.querySelector<HTMLElement>("#heads-up-card")!;
+  card.addEventListener("click", (ev) => {
+    if ((ev.target as HTMLElement).closest(".heads-up__close")) {
+      ev.stopPropagation();
       hideHeadsUp();
-      tab = "notifications";
-      renderMain();
-    });
-  }
+      return;
+    }
+    hideHeadsUp();
+    tab = "notifications";
+    flash = null;
+    void renderMain();
+  });
+  // Swipe up to tuck the banner away, like a system heads-up.
+  let startY = 0;
+  let dragging = false;
+  card.addEventListener("pointerdown", (ev) => {
+    if ((ev.target as HTMLElement).closest(".heads-up__close")) return;
+    dragging = true;
+    startY = ev.clientY;
+    card.classList.add("is-dragging");
+    try {
+      card.setPointerCapture(ev.pointerId);
+    } catch {
+      /* older WebView */
+    }
+  });
+  card.addEventListener("pointermove", (ev) => {
+    if (!dragging) return;
+    const dy = Math.min(0, ev.clientY - startY);
+    if (dy < 0) card.style.transform = `translateY(${Math.max(-96, dy)}px)`;
+  });
+  const endDrag = (ev: PointerEvent) => {
+    if (!dragging) return;
+    dragging = false;
+    card.classList.remove("is-dragging");
+    const dy = ev.clientY - startY;
+    card.style.transform = "";
+    if (dy < -26) hideHeadsUp();
+  };
+  card.addEventListener("pointerup", endDrag);
+  card.addEventListener("pointercancel", endDrag);
+  return el;
+}
+
+function showHeadsUp(n: NotifRow) {
+  const el = buildHeadsUp();
   const titleEl = el.querySelector(".heads-up__title");
   const textEl = el.querySelector(".heads-up__text");
+  const whenEl = el.querySelector(".heads-up__when");
+  const card = el.querySelector<HTMLElement>(".heads-up__card");
   if (titleEl) titleEl.textContent = n.title;
-  if (textEl) textEl.textContent = n.body || "";
+  if (textEl) textEl.textContent = n.body || "Tap to open your notifications.";
+  if (whenEl) whenEl.textContent = timeAgo(n.created_at) || "now";
+  if (card) {
+    card.dataset.kind = notifKind(n).cls;
+  }
+  // Restart the entrance + progress animation each time a banner appears.
+  el.classList.remove("show");
+  void el.offsetWidth;
   el.classList.add("show");
   window.clearTimeout(headsUpTimer);
   headsUpTimer = window.setTimeout(hideHeadsUp, 6000);
@@ -145,13 +219,18 @@ async function ensureLocalNotifications(): Promise<boolean> {
     await LocalNotifications.createChannel({
       id: "approvals",
       name: "Approvals & updates",
-      description: "Approval requests and decisions",
+      description: "Approval requests, decisions and account updates",
       importance: 5,
       visibility: 1,
+      vibration: true,
+      lights: true,
+      lightColor: "#92432e",
+      sound: "default",
     });
     await LocalNotifications.addListener("localNotificationActionPerformed", () => {
       tab = "notifications";
-      renderMain();
+      flash = null;
+      void renderMain();
     });
     localNotifReady = true;
     return true;
@@ -174,6 +253,9 @@ async function fireLocalNotification(n: NotifRow) {
           body: n.body || "",
           channelId: "approvals",
           autoCancel: true,
+          smallIcon: "ic_stat_ei",
+          iconColor: "#92432e",
+          sound: "default",
           extra: { notifId: n.id },
         },
       ],
@@ -196,9 +278,13 @@ async function setupPushNotifications() {
     await PushNotifications.createChannel({
       id: "approvals",
       name: "Approvals & updates",
-      description: "Approval requests and decisions",
+      description: "Approval requests, decisions and account updates",
       importance: 5,
       visibility: 1,
+      vibration: true,
+      lights: true,
+      lightColor: "#92432e",
+      sound: "default",
     });
     await PushNotifications.addListener("registration", async (token) => {
       try {
@@ -211,12 +297,12 @@ async function setupPushNotifications() {
       console.error("Push registration error:", err.error);
     });
     await PushNotifications.addListener("pushNotificationReceived", () => {
-      hideHeadsUp();
       void refreshNotifBadge();
     });
     await PushNotifications.addListener("pushNotificationActionPerformed", () => {
       tab = "notifications";
-      renderMain();
+      flash = null;
+      void renderMain();
     });
     await PushNotifications.register();
   } catch (e) {
@@ -230,8 +316,10 @@ async function refreshNotifBadge() {
   try {
     const r = await api<{ count: number }>("/notifications/unread-count");
     const count = r.body.count;
-    el.textContent = String(count);
-    el.style.display = count > 0 ? "block" : "none";
+    el.textContent = count > 99 ? "99+" : String(count);
+    el.style.display = count > 0 ? "grid" : "none";
+    const dot = document.getElementById("tab-notif-dot");
+    if (dot) dot.hidden = count === 0;
     if (!notifSeeded) {
       try {
         const list = await api<{ data: NotifRow[] }>("/notifications?unread=1");
@@ -271,12 +359,20 @@ function initialsFor(p: Profile): string {
 
 function startNotifPolling() {
   if (notifTimer) window.clearInterval(notifTimer);
+  if (!visibilityBound) {
+    visibilityBound = true;
+    // Pause polling while the app is in the background; catch up the moment
+    // the admin returns instead of waiting for the next 25s tick.
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && session) void refreshNotifBadge();
+    });
+  }
   void ensureLocalNotifications();
   void setupPushNotifications();
   void refreshNotifBadge();
   notifTimer = window.setInterval(() => {
-    if (session) void refreshNotifBadge();
-  }, 30000);
+    if (session && !document.hidden) void refreshNotifBadge();
+  }, 25000);
 }
 
 function renderTop() {
@@ -305,41 +401,128 @@ function renderTop() {
   startNotifPolling();
 }
 
+/* ---------------- shared UI helpers ---------------- */
+
+/** Toggle password visibility for every `.passwrap` on the page. */
+function wirePasswordToggles(root: ParentNode = document) {
+  root.querySelectorAll<HTMLButtonElement>("[data-toggle-pass]").forEach((btn) => {
+    btn.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      const input = document.getElementById(btn.getAttribute("data-toggle-pass") || "") as HTMLInputElement | null;
+      if (!input) return;
+      const show = input.type === "password";
+      input.type = show ? "text" : "password";
+      btn.setAttribute("aria-pressed", String(show));
+      btn.setAttribute("aria-label", show ? "Hide password" : "Show password");
+      btn.innerHTML = `<svg width="20" height="20" aria-hidden="true"><use href="/icons.svg#${show ? "eye-off" : "eye"}"></use></svg>`;
+    });
+  });
+}
+
+/** Set a submit button into a spinner/disabled state (or restore it). */
+function setBusy(btn: HTMLButtonElement | null, on: boolean, busyLabel?: string) {
+  if (!btn) return;
+  if (on) {
+    if (!btn.dataset.label) btn.dataset.label = btn.innerHTML;
+    btn.disabled = true;
+    btn.classList.add("is-busy");
+    btn.innerHTML = `<span class="spinner" aria-hidden="true"></span><span>${esc(busyLabel || "Sending…")}</span>`;
+  } else {
+    btn.disabled = false;
+    btn.classList.remove("is-busy");
+    if (btn.dataset.label) {
+      btn.innerHTML = btn.dataset.label;
+      delete btn.dataset.label;
+    }
+  }
+}
+
+function safeNextUrl(raw: string | null): string | null {
+  if (!raw) return null;
+  try {
+    const url = new URL(raw, location.origin);
+    if (url.origin !== location.origin) return null;
+    return url.pathname + url.search + url.hash;
+  } catch {
+    return null;
+  }
+}
+
+async function copyText(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    /* fall through to the legacy path */
+  }
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand("copy");
+    ta.remove();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
 /* ---------------- login ---------------- */
 
 function renderLogin() {
   renderTop();
   app.innerHTML = `
     <div class="login">
-      <h1>Welcome back</h1>
-      ${flashHtml()}
-      <p class="muted">Sign in to manage your chapter’s events, team and submissions.</p>
-      <form id="login-form">
+      <div class="login__intro">
+        <img class="login__mark" src="/mark.svg" width="60" height="60" alt="" />
+        <span class="eyebrow">Engineering India · RBU Nagpur</span>
+        <h1>Welcome back</h1>
+        ${flashHtml()}
+        <p class="muted">Sign in to manage your chapter’s events, team and submissions.</p>
+      </div>
+      <form id="login-form" class="login__form" novalidate>
         <div class="field"><label for="li-email">Email address</label>
-          <input id="li-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" required></div>
+          <input id="li-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="you@example.com" required></div>
         <div class="field"><label for="li-pass">Password</label>
-          <input id="li-pass" name="password" type="password" autocomplete="current-password" required></div>
-        <button class="btn" type="submit" style="width:100%">Sign in</button>
+          <div class="passwrap">
+            <input id="li-pass" name="password" type="password" autocomplete="current-password" placeholder="Your password" required>
+            <button class="passwrap__btn" type="button" data-toggle-pass="li-pass" aria-label="Show password" aria-pressed="false"><svg width="20" height="20" aria-hidden="true"><use href="/icons.svg#eye"></use></svg></button>
+          </div>
+        </div>
+        <button class="btn btn--lg" type="submit">Sign in</button>
+        <p class="muted login__note">Only invited admins and owners can sign in here. The public website needs no account.</p>
       </form>
     </div>`;
-  document.getElementById("login-form")?.addEventListener("submit", async (e) => {
+  wirePasswordToggles(app);
+  const form = document.getElementById("login-form") as HTMLFormElement | null;
+  form?.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const fd = new FormData(e.target as HTMLFormElement);
-    const { error } = await supabase.auth.signInWithPassword({
-      email: String(fd.get("email") || ""),
-      password: String(fd.get("password") || ""),
-    });
+    const btn = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+    const fd = new FormData(form);
+    const email = String(fd.get("email") || "").trim();
+    const password = String(fd.get("password") || "");
+    if (!email || !password) {
+      setFlash("err", "Enter your email and password.");
+      renderLogin();
+      return;
+    }
+    setBusy(btn, true, "Signing in…");
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) {
+      setBusy(btn, false);
       setFlash("err", error.message);
       renderLogin();
     }
   });
 }
 
-/* ---------------- image pipeline ----------------
-   Browser-side: decode -> resize (high-quality smoothing) -> WebP ~0.82
-   (near-lossless at display sizes; EXIF dropped by re-encoding) -> upload
-   full + thumbnail to Supabase Storage. Only URLs are stored in the DB. */
+/* ---------------- image pipeline ---------------- */
 
 function fmtBytes(n: number): string {
   if (n < 1024) return `${n} B`;
@@ -347,172 +530,132 @@ function fmtBytes(n: number): string {
   return `${(n / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function canvasBlob(canvas: HTMLCanvasElement, type: string, quality: number): Promise<Blob | null> {
-  return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
-}
-
-interface ProcessedImage { blob: Blob; thumb: Blob }
-
-interface LoadedImage {
-  src: CanvasImageSource;
-  width: number;
-  height: number;
-  close: () => void;
-}
-
-async function loadBitmap(file: File): Promise<LoadedImage> {
-  try {
-    const bmp = await createImageBitmap(file);
-    return { src: bmp, width: bmp.width, height: bmp.height, close: () => bmp.close() };
-  } catch {
-    // Older WebViews: fall back to <img> decoding via object URL.
-    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const url = URL.createObjectURL(file);
-      const el = new Image();
-      el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error("The source image could not be decoded."));
-      el.src = url;
-    });
-    return { src: img, width: img.naturalWidth, height: img.naturalHeight, close: () => {} };
-  }
-}
-
-async function processImage(file: File, max: number, square: boolean): Promise<ProcessedImage> {
-  const bmp = await loadBitmap(file);
-  try {
-    const draw = (maxDim: number): HTMLCanvasElement => {
-      let sw = bmp.width, sh = bmp.height, sx = 0, sy = 0;
-      if (square) {
-        const side = Math.min(sw, sh);
-        sx = (sw - side) / 2;
-        sy = (sh - side) / 2;
-        sw = side; sh = side;
-      }
-      const scale = Math.min(1, maxDim / Math.max(sw, sh));
-      const w = Math.max(1, Math.round(sw * scale));
-      const h = Math.max(1, Math.round(sh * scale));
-      const canvas = document.createElement("canvas");
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext("2d")!;
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(bmp.src, sx, sy, sw, sh, 0, 0, w, h);
-      return canvas;
-    };
-    const main = draw(max);
-    const blob =
-      (await canvasBlob(main, "image/webp", 0.82)) ||
-      (await canvasBlob(main, "image/jpeg", 0.85));
-    if (!blob) throw new Error("Could not encode image");
-    const thumbCanvas = draw(square ? 240 : 480);
-    const thumb =
-      (await canvasBlob(thumbCanvas, "image/webp", 0.8)) ||
-      (await canvasBlob(thumbCanvas, "image/jpeg", 0.82)) ||
-      blob;
-    return { blob, thumb };
-  } finally {
-    bmp.close();
-  }
-}
-
-async function uploadProcessed(kind: string, img: ProcessedImage): Promise<{ url: string; thumbUrl: string }> {
-  const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  const base = `${profile!.id}/${kind}/${stamp}`;
-  const ext = (b: Blob) => (b.type.includes("webp") ? "webp" : "jpg");
-  const mainPath = `${base}.${ext(img.blob)}`;
-  const thumbPath = `${base}-thumb.${ext(img.thumb)}`;
-  const up1 = await supabase.storage.from("content-images").upload(mainPath, img.blob, {
-    contentType: img.blob.type,
-    upsert: false,
-  });
-  if (up1.error) throw new Error(up1.error.message);
-  const up2 = await supabase.storage.from("content-images").upload(thumbPath, img.thumb, {
-    contentType: img.thumb.type,
-    upsert: false,
-  });
-  if (up2.error) throw new Error(up2.error.message);
-  const bucket = supabase.storage.from("content-images");
-  return {
-    url: bucket.getPublicUrl(mainPath).data.publicUrl,
-    thumbUrl: bucket.getPublicUrl(thumbPath).data.publicUrl,
-  };
-}
+type ImageController = { busy: () => boolean };
 
 function wireImage(
   fileId: string, urlId: string, thumbId: string, previewId: string, sizeId: string,
-  max: number, square: boolean, kind: string
+  kind: ImageKind,
 ) {
   const fileEl = document.getElementById(fileId) as HTMLInputElement | null;
-  if (!fileEl) return;
+  const urlEl = document.getElementById(urlId) as HTMLInputElement | null;
+  const thumbEl = document.getElementById(thumbId) as HTMLInputElement | null;
+  const preview = document.getElementById(previewId) as HTMLImageElement | null;
+  const sizeEl = document.getElementById(sizeId);
+  const form = fileEl?.closest("form");
+  const trigger = fileEl?.closest<HTMLElement>(".dropzone")?.querySelector<HTMLButtonElement>("[data-pick]");
+  const controller: ImageController = { busy: () => form?.dataset.uploading === "1" };
+  if (!fileEl) return controller;
+
+  let previewUrl = "";
+  let runId = 0;
+
+  const setState = (state: "idle" | "working" | "done" | "error", message: string) => {
+    if (sizeEl) {
+      sizeEl.textContent = message;
+      sizeEl.dataset.state = state;
+    }
+    if (form) {
+      if (state === "working") form.dataset.uploading = "1";
+      if (state === "idle" || state === "done" || state === "error") delete form.dataset.uploading;
+    }
+    if (trigger) {
+      trigger.disabled = state === "working";
+      trigger.textContent = state === "working" ? "Uploading…" : state === "done" ? "Replace photo" : "Choose photo";
+    }
+    const zone = fileEl.closest<HTMLElement>(".dropzone");
+    if (zone) {
+      zone.dataset.state = state;
+    }
+  };
 
   const handle = async (file: File) => {
-    const urlEl = document.getElementById(urlId) as HTMLInputElement | null;
-    const thumbEl = document.getElementById(thumbId) as HTMLInputElement | null;
-    const preview = document.getElementById(previewId) as HTMLImageElement | null;
-    const sizeEl = document.getElementById(sizeId);
+    const myRun = ++runId;
+    if (urlEl) urlEl.value = "";
+    if (thumbEl) thumbEl.value = "";
     if (preview) {
-      preview.src = URL.createObjectURL(file);
-      preview.style.display = "block";
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      previewUrl = URL.createObjectURL(file);
+      preview.src = previewUrl;
+      preview.hidden = false;
     }
-    if (sizeEl) sizeEl.textContent = "Compressing…";
+    setState("working", "Compressing on your device…");
     try {
-      const processed = await processImage(file, max, square);
-      const { url, thumbUrl } = await uploadProcessed(kind, processed);
+      const processed: ProcessedImage = await processImage(file, kind);
+      if (myRun !== runId) return;
+      setState("working", `Uploading ${fmtBytes(processed.blob.size)} + thumbnail in parallel…`);
+      const { url, thumbUrl } = await uploadProcessed(supabase, profile!.id, kind, processed);
+      if (myRun !== runId) return;
       if (urlEl) urlEl.value = url;
       if (thumbEl) thumbEl.value = thumbUrl;
-      if (sizeEl) {
-        sizeEl.textContent = `Original ${fmtBytes(file.size)} → compressed ${fmtBytes(processed.blob.size)} (thumbnail ${fmtBytes(processed.thumb.size)})`;
-      }
+      const saved = processed.originalBytes > 0
+        ? Math.max(0, Math.round((1 - (processed.blob.size + processed.thumb.size) / processed.originalBytes) * 100))
+        : 0;
+      setState(
+        "done",
+        `Ready · ${fmtBytes(processed.originalBytes)} → ${fmtBytes(processed.blob.size)} + ${fmtBytes(processed.thumb.size)} thumb · ${processed.width}×${processed.height}${saved > 0 ? ` · ${saved}% smaller` : ""}`,
+      );
     } catch (err) {
-      if (sizeEl) sizeEl.textContent = err instanceof Error ? err.message : "Upload failed";
+      if (myRun !== runId) return;
+      if (urlEl) urlEl.value = "";
+      if (thumbEl) thumbEl.value = "";
+      setState("error", err instanceof Error ? err.message : "Upload failed");
+    }
+  };
+
+  const pickNative = async () => {
+    if (form?.dataset.uploading === "1") return;
+    try {
+      const photo = await Camera.getPhoto({
+        source: CameraSource.Photos,
+        resultType: CameraResultType.Base64,
+        quality: 92,
+        width: 2400,
+        correctOrientation: true,
+        allowEditing: false,
+      });
+      if (!photo.base64String) return;
+      const bin = atob(photo.base64String);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      if (bytes.byteLength > 20 * 1024 * 1024) {
+        setState("error", `File too large (${fmtBytes(bytes.byteLength)}). Max 20 MB before compression.`);
+        return;
+      }
+      const format = (photo.format || "jpeg").toLowerCase();
+      const mime = format === "png" ? "image/png" : format === "webp" ? "image/webp" : "image/jpeg";
+      const file = new File([bytes], `photo.${format === "jpeg" ? "jpg" : format}`, { type: mime });
+      await handle(file);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Photo pick failed";
+      if (!/cancel/i.test(msg)) setState("error", msg);
     }
   };
 
   if (Capacitor.isNativePlatform()) {
     // Native gallery pick via Camera plugin: returns base64 bytes we own,
     // avoiding SAF file-input quirks on older Android WebViews.
-    fileEl.addEventListener("click", async (e) => {
-      e.preventDefault();
-      const sizeEl = document.getElementById(sizeId);
-      try {
-        const photo = await Camera.getPhoto({
-          source: CameraSource.Photos,
-          resultType: CameraResultType.Base64,
-          quality: 90,
-          allowEditing: false,
-        });
-        if (!photo.base64String) return;
-        const bin = atob(photo.base64String);
-        const bytes = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        if (bytes.byteLength > 20 * 1024 * 1024) {
-          if (sizeEl) sizeEl.textContent = `File too large (${fmtBytes(bytes.byteLength)}). Max 20 MB before compression.`;
-          return;
-        }
-        const format = (photo.format || "jpeg").toLowerCase();
-        const mime = format === "png" ? "image/png" : format === "webp" ? "image/webp" : "image/jpeg";
-        const file = new File([bytes], `photo.${format === "jpeg" ? "jpg" : format}`, { type: mime });
-        await handle(file);
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : "Photo pick failed";
-        if (!/cancel/i.test(msg) && sizeEl) sizeEl.textContent = msg;
-      }
-    });
-    return;
+    if (trigger) trigger.addEventListener("click", () => void pickNative());
+    else
+      fileEl.addEventListener("click", (e) => {
+        e.preventDefault();
+        void pickNative();
+      });
+    return controller;
   }
 
+  if (trigger) trigger.addEventListener("click", () => fileEl.click());
   fileEl.addEventListener("change", async () => {
     const file = fileEl.files?.[0];
     if (!file) return;
     if (file.size > 20 * 1024 * 1024) {
-      const sizeEl0 = document.getElementById(sizeId);
-      if (sizeEl0) sizeEl0.textContent = `File too large (${fmtBytes(file.size)}). Max 20 MB before compression.`;
+      setState("error", `File too large (${fmtBytes(file.size)}). Max 20 MB before compression.`);
       fileEl.value = "";
       return;
     }
     await handle(file);
+    fileEl.value = "";
   });
+  return controller;
 }
 
 function fmtEventDate(iso: unknown): string {
@@ -541,9 +684,9 @@ function toLocalInputValue(iso: unknown): string {
 
 function renderSubmit() {
   const staff = profile && profile.role !== "user";
-  let html = `<h1>New submission</h1>${flashHtml()}`;
+  let html = `<div class="pagehead"><span class="eyebrow">Submit</span><h1>New submission</h1><p class="muted">Send an event, team profile or candidate to the owner for approval.</p></div>${flashHtml()}`;
   if (!staff) {
-    html += `<div class="card"><p>Your account does not have admin access yet.</p>
+    html += `<div class="card emptycard"><span class="emptycard__icon"><svg width="26" height="26" aria-hidden="true"><use href="/icons.svg#lock"></use></svg></span><h2>Admin access needed</h2><p>Your account does not have admin access yet.</p>
       <p class="muted">Ask the owner to grant you the admin role. Once granted, you can submit events,
       team profiles and candidate registrations — everything goes to the owner for approval before it appears on the website.</p></div>`;
     viewEl().innerHTML = html;
@@ -551,61 +694,72 @@ function renderSubmit() {
   }
   html += `
   <div class="types" role="group" aria-label="Submission type">
-    <button type="button" data-type="event" aria-controls="form-event">Event</button>
-    <button type="button" data-type="team" aria-controls="form-team">Team profile</button>
-    <button type="button" data-type="junior" aria-controls="form-junior">Candidate</button>
+    <button type="button" data-type="event" aria-controls="form-event"><svg width="18" height="18" aria-hidden="true"><use href="/icons.svg#square-pen"></use></svg>Event</button>
+    <button type="button" data-type="team" aria-controls="form-team"><svg width="18" height="18" aria-hidden="true"><use href="/icons.svg#users-round"></use></svg>Team profile</button>
+    <button type="button" data-type="junior" aria-controls="form-junior"><svg width="18" height="18" aria-hidden="true"><use href="/icons.svg#circle-user-round"></use></svg>Candidate</button>
   </div>
-  <form class="card" id="form-event">
-    <h3>New event</h3>
-    <div class="field"><label for="ev-title">Event title *</label><input id="ev-title" name="title" required></div>
-    <div class="field"><label class="checkrow" for="ev-past"><input type="checkbox" id="ev-past"> This is a past event (already happened)</label></div>
+  <form class="card formcard" id="form-event" novalidate>
+    <div class="formcard__head"><h3>New event</h3><span class="hintpill">Goes live after owner approval</span></div>
+    <div class="field"><label for="ev-title">Event title *</label><input id="ev-title" name="title" required maxlength="200" placeholder="e.g. Abhyudaya 2026"></div>
+    <div class="field"><label class="checkrow switchrow" for="ev-past"><input type="checkbox" id="ev-past"><span>This is a past event <small>already happened — unlocks dates back to 2020</small></span></label></div>
     <div class="field"><label for="ev-date">Starts at *</label><input id="ev-date" name="starts_at" type="datetime-local" required min="2020-01-01T00:00"></div>
     <div class="field"><label for="ev-ends">Ends at (optional)</label><input id="ev-ends" name="ends_at" type="datetime-local" min="2020-01-01T00:00"></div>
-    <p class="muted" id="ev-classify">Pick a start date so the event lands in the right section.</p>
-    <p class="muted">Past dates are fine for events that already happened (e.g. fixing a wrong year/month). Future start dates appear under Upcoming events on the website once approved; past dates appear under Past events.</p>
-    <div class="field"><label for="ev-venue">Venue</label><input id="ev-venue" name="venue"></div>
-    <div class="field"><label for="ev-file">Photo — compressed automatically</label>
-      <input id="ev-file" type="file" accept="image/*">
-      <img id="ev-preview" alt="Event photo preview" style="display:none;width:100%;height:140px;object-fit:cover;border-radius:6px">
-      <span class="muted" id="ev-size"></span></div>
-    <div class="field"><label for="ev-image">Image URL</label><input id="ev-image" name="image_url" type="url" placeholder="Filled after upload (our storage only)">
-      <input type="hidden" name="image_thumb_url" id="ev-thumb"></div>
-    <div class="field"><label for="ev-desc">Description</label><textarea id="ev-desc" name="description"></textarea></div>
-    <button class="btn" type="submit">Submit for approval</button>
+    <p class="classify" id="ev-classify" aria-live="polite">Pick a start date so the event lands in the right section.</p>
+    <div class="field"><label for="ev-venue">Venue</label><input id="ev-venue" name="venue" placeholder="e.g. RBU Auditorium"></div>
+    <div class="field">
+      <span class="field__label">Photo <small>optional · compressed on your device</small></span>
+      <div class="dropzone" data-state="idle">
+        <img id="ev-preview" alt="Event photo preview" hidden>
+        <span class="dropzone__copy"><b>Add an event photo</b><small>Wide photos work best · JPEG, PNG or WebP · max 20 MB</small></span>
+        <button class="btn btn--ghost btn--sm" type="button" data-pick>Choose photo</button>
+        <input id="ev-file" class="visually-hidden" type="file" accept="image/*">
+      </div>
+      <span class="uploadnote" id="ev-size" role="status">No photo chosen yet.</span>
+      <input id="ev-image" name="image_url" type="hidden">
+      <input type="hidden" name="image_thumb_url" id="ev-thumb">
+    </div>
+    <div class="field"><label for="ev-desc">Description</label><textarea id="ev-desc" name="description" placeholder="What happened, who took part, what's next…"></textarea></div>
+    <div class="formcard__foot"><button class="btn btn--lg" type="submit"><svg width="18" height="18" aria-hidden="true"><use href="/icons.svg#send"></use></svg>Submit for approval</button></div>
   </form>
 
-  <form class="card" id="form-team">
-    <h3>New team profile</h3>
-    <div class="field"><label for="tm-name">Full name *</label><input id="tm-name" name="name" required></div>
+  <form class="card formcard" id="form-team" hidden novalidate>
+    <div class="formcard__head"><h3>New team profile</h3><span class="hintpill">Appears on the Team page once approved</span></div>
+    <div class="field"><label for="tm-name">Full name *</label><input id="tm-name" name="name" required maxlength="200" placeholder="e.g. Varad Aranke"></div>
     <div class="field"><label for="tm-role">Role *</label><input id="tm-role" name="role_title" placeholder="Coordinator" required></div>
     <div class="field"><label for="tm-year">Year</label><input id="tm-year" name="year" placeholder="2nd Year"></div>
     <div class="field"><label for="tm-branch">Branch</label><input id="tm-branch" name="branch" placeholder="CSE"></div>
-    <div class="field"><label for="tm-file">Photo — compressed automatically (square crop)</label>
-      <input id="tm-file" type="file" accept="image/*">
-      <img id="tm-preview" alt="Team photo preview" style="display:none;width:112px;height:112px;object-fit:cover;border-radius:50%">
-      <span class="muted" id="tm-size"></span></div>
-    <div class="field"><label for="tm-photo">Photo URL</label><input id="tm-photo" name="photo_url" type="url" placeholder="Filled after upload (our storage only)">
-      <input type="hidden" name="photo_thumb_url" id="tm-thumb"></div>
-    <div class="field"><label for="tm-email">Email</label><input id="tm-email" name="email" type="email" inputmode="email" autocapitalize="none" spellcheck="false"></div>
-    <button class="btn" type="submit">Submit for approval</button>
+    <div class="field">
+      <span class="field__label">Photo <small>optional · centre square crop · compressed on your device</small></span>
+      <div class="dropzone dropzone--portrait" data-state="idle">
+        <img id="tm-preview" alt="Team photo preview" hidden>
+        <span class="dropzone__copy"><b>Add a portrait</b><small>Square crop is centred automatically · JPEG, PNG or WebP · max 20 MB</small></span>
+        <button class="btn btn--ghost btn--sm" type="button" data-pick>Choose photo</button>
+        <input id="tm-file" class="visually-hidden" type="file" accept="image/*">
+      </div>
+      <span class="uploadnote" id="tm-size" role="status">No photo chosen yet.</span>
+      <input id="tm-photo" name="photo_url" type="hidden">
+      <input type="hidden" name="photo_thumb_url" id="tm-thumb">
+    </div>
+    <div class="field"><label for="tm-email">Email</label><input id="tm-email" name="email" type="email" inputmode="email" autocapitalize="none" spellcheck="false" placeholder="name@example.com"></div>
+    <div class="formcard__foot"><button class="btn btn--lg" type="submit"><svg width="18" height="18" aria-hidden="true"><use href="/icons.svg#send"></use></svg>Submit for approval</button></div>
   </form>
 
-  <form class="card" id="form-junior">
-    <h3>Register a candidate (junior)</h3>
-    <p class="muted">Registered candidates go to the owner. On approval, a draft team profile is created automatically.</p>
-    <div class="field"><label for="jr-name">Full name *</label><input id="jr-name" name="full_name" required></div>
+  <form class="card formcard" id="form-junior" hidden novalidate>
+    <div class="formcard__head"><h3>Register a candidate</h3><span class="hintpill">Owner reviews, then drafts a team profile</span></div>
+    <p class="muted formcard__lead">Registered candidates go to the owner. On approval, a draft team profile is created automatically.</p>
+    <div class="field"><label for="jr-name">Full name *</label><input id="jr-name" name="full_name" required maxlength="200"></div>
     <div class="field"><label for="jr-email">Email *</label><input id="jr-email" name="email" type="email" inputmode="email" autocapitalize="none" spellcheck="false" required></div>
     <div class="field"><label for="jr-phone">Phone</label><input id="jr-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel"></div>
     <div class="field"><label for="jr-college">College</label><input id="jr-college" name="college"></div>
     <div class="field"><label for="jr-year">Year</label><input id="jr-year" name="year" placeholder="1st Year"></div>
     <div class="field"><label for="jr-branch">Branch</label><input id="jr-branch" name="branch" placeholder="CSE"></div>
-    <div class="field"><label for="jr-interests">Interests</label><textarea id="jr-interests" name="interests"></textarea></div>
-    <button class="btn" type="submit">Register candidate</button>
+    <div class="field"><label for="jr-interests">Interests</label><textarea id="jr-interests" name="interests" placeholder="Domains, skills or committees they are interested in"></textarea></div>
+    <div class="formcard__foot"><button class="btn btn--lg" type="submit"><svg width="18" height="18" aria-hidden="true"><use href="/icons.svg#send"></use></svg>Register candidate</button></div>
   </form>`;
   viewEl().innerHTML = html;
 
   // Keep form nodes mounted so switching types preserves unfinished work.
-  const types = viewEl().querySelectorAll<HTMLButtonElement>("[data-type]");
+  const types = viewEl().querySelectorAll<HTMLButtonElement>(".types [data-type]");
   function selectType(type: string) {
     submissionType = type;
     types.forEach((button) => {
@@ -619,15 +773,40 @@ function renderSubmit() {
   });
   selectType(submissionType);
 
-  const bind = (id: string, fn: (fd: FormData) => Promise<void>) => {
-    document.getElementById(id)?.addEventListener("submit", async (e) => {
+  const formError = (form: HTMLFormElement, message: string) => {
+    let el = form.querySelector<HTMLElement>(".form-alert");
+    if (!el) {
+      el = document.createElement("p");
+      el.className = "msg msg--error form-alert";
+      el.setAttribute("role", "alert");
+      form.querySelector(".formcard__foot")?.before(el);
+    }
+    el.textContent = message;
+    el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  };
+
+  const bind = (id: string, busyLabel: string, fn: (fd: FormData) => Promise<void>, gate?: () => boolean) => {
+    const form = document.getElementById(id) as HTMLFormElement | null;
+    if (!form) return;
+    form.addEventListener("submit", async (e) => {
       e.preventDefault();
+      form.querySelector(".form-alert")?.remove();
+      const btn = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+      if (gate?.()) {
+        formError(form, "Your photo is still being compressed and uploaded. Give it a moment, then submit.");
+        return;
+      }
+      if (!form.reportValidity()) return;
+      if (btn?.disabled) return;
+      setBusy(btn, true, busyLabel);
       try {
-        await fn(new FormData(e.target as HTMLFormElement));
-        (e.target as HTMLFormElement).reset();
-      } catch (err) {
-        setFlash("err", err instanceof Error ? err.message : "Something went wrong");
+        await fn(new FormData(form));
+        setFlash("ok", "Sent to the owner for approval.");
+        form.reset();
         renderMain();
+      } catch (err) {
+        setBusy(btn, false);
+        formError(form, err instanceof Error ? err.message : "Something went wrong");
       }
     });
   };
@@ -641,40 +820,49 @@ function renderSubmit() {
     return out;
   };
 
-  bind("form-event", async (fd) => {
+  const evImage = wireImage("ev-file", "ev-image", "ev-thumb", "ev-preview", "ev-size", "events");
+  const tmImage = wireImage("tm-file", "tm-photo", "tm-thumb", "tm-preview", "tm-size", "team");
+
+  bind("form-event", "Sending event…", async (fd) => {
     const body = clean(fd);
-    if (body.starts_at) body.starts_at = new Date(body.starts_at as string).toISOString();
-    if (body.ends_at) body.ends_at = new Date(body.ends_at as string).toISOString();
+    if (!body.title) throw new Error("Give the event a title.");
+    if (!body.starts_at) throw new Error("Pick the date and time the event starts.");
+    body.starts_at = new Date(body.starts_at as string).toISOString();
+    if (body.ends_at) {
+      body.ends_at = new Date(body.ends_at as string).toISOString();
+      if (new Date(body.ends_at as string) < new Date(body.starts_at as string)) {
+        throw new Error("The end time cannot be before the start time.");
+      }
+    }
     const pastToggleEl = document.getElementById("ev-past") as HTMLInputElement | null;
-    if (body.starts_at && !pastToggleEl?.checked && new Date(body.starts_at as string) < new Date()) {
+    if (!pastToggleEl?.checked && new Date(body.starts_at as string) < new Date()) {
       throw new Error("That start date is in the past. Turn on 'This is a past event' if this event already happened.");
     }
-    const r = await api<{ data?: { id: string }; error?: string }>("/events", "POST", body);
+    // One request creates the row, submits it, queues owner approval and
+    // notifies the owners. The backend compensates if the approval insert fails.
+    const r = await api<{ data?: { id: string }; error?: string }>("/events", "POST", { ...body, submit: true });
     if (r.status !== 201 || !r.body.data) throw new Error(r.body.error || "Could not create event");
-    const s = await api(`/events/${r.body.data.id}/submit`, "POST", {});
-    if (s.status !== 201 && s.status !== 200) throw new Error("Event saved as draft, but submitting failed");
     setFlash("ok", "Event created and sent to the owner for approval.");
-    renderMain();
-  });
-  bind("form-team", async (fd) => {
+  }, () => evImage.busy());
+
+  bind("form-team", "Sending profile…", async (fd) => {
     const body = clean(fd);
+    if (!body.name) throw new Error("Enter the team member's name.");
+    if (!body.role_title) throw new Error("Enter their role.");
     body.sort_order = 100;
-    const r = await api<{ data?: { id: string }; error?: string }>("/team-members", "POST", body);
+    const r = await api<{ data?: { id: string }; error?: string }>("/team-members", "POST", { ...body, submit: true });
     if (r.status !== 201 || !r.body.data) throw new Error(r.body.error || "Could not create profile");
-    const s = await api(`/team-members/${r.body.data.id}/submit`, "POST", {});
-    if (s.status !== 201 && s.status !== 200) throw new Error("Profile saved as draft, but submitting failed");
     setFlash("ok", "Team profile created and sent to the owner for approval.");
-    renderMain();
-  });
-  bind("form-junior", async (fd) => {
+  }, () => tmImage.busy());
+
+  bind("form-junior", "Registering…", async (fd) => {
     const body = clean(fd);
+    if (!body.full_name) throw new Error("Enter the candidate's full name.");
+    if (!body.email) throw new Error("Enter the candidate's email.");
     const r = await api<{ error?: string }>("/juniors", "POST", body);
     if (r.status !== 201) throw new Error(r.body.error || "Could not register candidate");
     setFlash("ok", "Candidate registered and sent to the owner.");
-    renderMain();
   });
-  wireImage("ev-file", "ev-image", "ev-thumb", "ev-preview", "ev-size", 1600, false, "events");
-  wireImage("tm-file", "tm-photo", "tm-thumb", "tm-preview", "tm-size", 800, true, "team");
 
   // Dynamic date range + live Upcoming/Past preview for the event form.
   const dateInput = document.getElementById("ev-date") as HTMLInputElement | null;
@@ -686,9 +874,15 @@ function renderSubmit() {
   const updateClassify = () => {
     if (!dateInput || !classifyEl) return;
     const v = dateInput.value;
-    classifyEl.textContent = v
-      ? `This will appear under ${eventTimeframe(new Date(v).toISOString())} events (${fmtEventDate(new Date(v).toISOString())}).`
-      : "Pick a start date so the event lands in the right section.";
+    if (!v) {
+      classifyEl.textContent = "Pick a start date so the event lands in the right section.";
+      classifyEl.dataset.mode = "";
+      return;
+    }
+    const iso = new Date(v).toISOString();
+    const mode = eventTimeframe(iso);
+    classifyEl.textContent = `This will appear under ${mode} events (${fmtEventDate(iso)}).`;
+    classifyEl.dataset.mode = mode;
   };
   dateInput?.addEventListener("input", updateClassify);
   // Past-date gate: with the toggle off the picker cannot select past dates
@@ -716,48 +910,129 @@ function renderSubmit() {
 
 interface SubItem { id: string; status: string; [k: string]: unknown }
 
-async function renderMine() {
-  viewEl().innerHTML = `<h1>My submissions</h1>${flashHtml()}<p class="muted">Loading…</p>`;
+async function renderMine(token: number) {
+  viewEl().innerHTML = `<div class="pagehead"><span class="eyebrow">Submissions</span><h1>My submissions</h1></div>${flashHtml()}<div class="skeleton-list" aria-label="Loading submissions"><span></span><span></span><span></span></div>`;
   const [events, team, juniors] = await Promise.all([
     api<{ data: SubItem[] }>("/events?mine=1"),
     api<{ data: SubItem[] }>("/team-members?mine=1"),
     api<{ data: SubItem[] }>("/juniors?mine=1"),
   ]);
-  const section = (title: string, rows: SubItem[] | undefined, label: (r: SubItem) => string, kind: string) => `
-    <h2>${title}</h2><div class="card">
-    ${rows && rows.length ? rows.map((r) => {
-      const canSubmit = r.status === "draft" || r.status === "rejected";
-      const dateHtml = kind === "events"
-        ? `<div class="muted">${r.starts_at ? `${esc(fmtEventDate(r.starts_at))} · ${eventTimeframe(r.starts_at)}` : "No date set"}</div>${canSubmit ? `<div style="margin-top:8px"><label class="checkrow" style="margin-bottom:8px"><input type="checkbox" data-past-toggle="${esc(r.id)}" ${eventTimeframe(r.starts_at) !== "Upcoming" ? "checked" : ""}> Past event (already happened)</label><div class="btnrow"><input type="datetime-local" min="${eventTimeframe(r.starts_at) === "Upcoming" ? toLocalInputValue(new Date().toISOString()) : "2020-01-01T00:00"}" max="${toLocalInputValue(new Date(Date.now() + 5 * 365.25 * 864e5).toISOString())}" data-date-input="${esc(r.id)}" value="${esc(toLocalInputValue(r.starts_at))}" aria-label="Start date and time"><button class="btn btn--ghost btn--sm" type="button" data-savedate="${esc(r.id)}">Save date</button><span class="muted" data-date-preview="${esc(r.id)}"></span></div></div>` : ""}`
-        : "";
-      return `<div class="rowitem"><b>${esc(label(r))}</b>${chip(r.status)}${dateHtml}
-        ${canSubmit ? ` <button class="btn btn--ghost btn--sm" type="button" data-resubmit="${kind}/${esc(r.id)}">Submit for approval</button>` : ""}</div>`;
-    }).join("") : '<p class="muted">Nothing here yet.</p>'}
-    </div>`;
-  viewEl().innerHTML = `<h1>My submissions</h1>${flashHtml()}
-    ${section("Events", events.body.data, (r) => String(r.title || "Untitled event"), "events")}
-    ${section("Team profiles", team.body.data, (r) => String(r.name || "Unnamed"), "team-members")}
-    ${section("Candidates", juniors.body.data, (r) => `${String(r.full_name || "")} — ${String(r.email || "")}`, "juniors")}`;
-  viewEl().querySelectorAll("[data-resubmit]").forEach((btn) => {
+  if (token !== tabRender) return;
+  const isOwner = profile?.role === "owner";
+
+  const section = (
+    title: string,
+    iconName: string,
+    rows: SubItem[] | undefined,
+    label: (r: SubItem) => string,
+    kind: string,
+  ) => {
+    const list = rows || [];
+    return `<section class="subsec">
+      <div class="subsec__head">
+        <h2><svg width="18" height="18" aria-hidden="true"><use href="/icons.svg#${iconName}"></use></svg>${title}</h2>
+        <span class="countpill">${list.length}</span>
+      </div>
+      <div class="card listcard">
+      ${list.length ? list.map((r) => {
+        const canSubmit = r.status === "draft" || r.status === "rejected";
+        const timeframe = eventTimeframe(r.starts_at);
+        const dateHtml = kind === "events"
+          ? `<div class="muted rowmeta">${r.starts_at ? `${esc(fmtEventDate(r.starts_at))} · ${timeframe}` : "No date set"}</div>${canSubmit ? `
+            <details class="datefix">
+              <summary>Fix date</summary>
+              <div class="datefix__body">
+                <label class="checkrow" for="past-${esc(r.id)}"><input type="checkbox" id="past-${esc(r.id)}" data-past-toggle="${esc(r.id)}" ${timeframe !== "Upcoming" ? "checked" : ""}> Past event (already happened)</label>
+                <div class="datefix__row">
+                  <input type="datetime-local" min="${timeframe === "Upcoming" ? toLocalInputValue(new Date().toISOString()) : "2020-01-01T00:00"}" max="${toLocalInputValue(new Date(Date.now() + 5 * 365.25 * 864e5).toISOString())}" data-date-input="${esc(r.id)}" value="${esc(toLocalInputValue(r.starts_at))}" aria-label="Start date and time">
+                  <button class="btn btn--ghost btn--sm" type="button" data-savedate="${esc(r.id)}">Save date</button>
+                </div>
+                <span class="muted" data-date-preview="${esc(r.id)}"></span>
+              </div>
+            </details>` : ""}`
+          : "";
+        return `<div class="rowitem">
+          <div class="rowitem__top"><b>${esc(label(r))}</b>${chip(r.status)}</div>
+          ${dateHtml}
+          <div class="btnrow">
+            ${canSubmit && kind !== "juniors" ? `<button class="btn btn--ghost btn--sm" type="button" data-resubmit="${kind}/${esc(r.id)}"><svg width="16" height="16" aria-hidden="true"><use href="/icons.svg#send"></use></svg>Submit for approval</button>` : ""}
+            ${isOwner ? `<button class="btn btn--ghost btn--sm btn--danger" type="button" data-delete="${kind}/${esc(r.id)}" data-title="${esc(label(r))}"><svg width="16" height="16" aria-hidden="true"><use href="/icons.svg#trash-2"></use></svg>Delete</button>` : ""}
+          </div>
+        </div>`;
+      }).join("") : `<div class="emptycard emptycard--inline"><span class="emptycard__icon"><svg width="22" height="22" aria-hidden="true"><use href="/icons.svg#inbox"></use></svg></span><p class="muted">Nothing here yet.</p></div>`}
+      </div>
+    </section>`;
+  };
+
+  viewEl().innerHTML = `<div class="pagehead"><span class="eyebrow">Submissions</span><h1>My submissions</h1><p class="muted">Track approvals and fix anything the owner sends back.</p></div>${flashHtml()}
+    ${section("Events", "square-pen", events.body.data, (r) => String(r.title || "Untitled event"), "events")}
+    ${section("Team profiles", "users-round", team.body.data, (r) => String(r.name || "Unnamed"), "team-members")}
+    ${section("Candidates", "circle-user-round", juniors.body.data, (r) => `${String(r.full_name || "")} — ${String(r.email || "")}`, "juniors")}`;
+
+  viewEl().querySelectorAll<HTMLButtonElement>("[data-resubmit]").forEach((btn) => {
     btn.addEventListener("click", async () => {
+      if (btn.disabled) return;
+      setBusy(btn, true, "Submitting…");
       const path = btn.getAttribute("data-resubmit")!;
-      const r = await api<{ error?: string }>(`/${path}/submit`, "POST", {});
-      if (r.status === 201 || r.status === 200) {
-        setFlash("ok", "Sent to the owner for approval.");
-      } else {
-        setFlash("err", r.body.error || "Could not submit");
+      try {
+        const r = await api<{ error?: string }>(`/${path}/submit`, "POST", {});
+        if (r.status === 201 || r.status === 200) {
+          setFlash("ok", "Sent to the owner for approval.");
+        } else {
+          setFlash("err", r.body.error || "Could not submit");
+        }
+      } catch {
+        setFlash("err", "Network error. Check your connection and try again.");
       }
       renderMain();
     });
   });
+
+  viewEl().querySelectorAll<HTMLButtonElement>("[data-delete]").forEach((btn) => {
+    let armed = false;
+    let armTimer: number | undefined;
+    btn.addEventListener("click", async () => {
+      if (!armed) {
+        armed = true;
+        btn.dataset.armed = "1";
+        btn.innerHTML = `<svg width="16" height="16" aria-hidden="true"><use href="/icons.svg#alert-circle"></use></svg>Tap again to delete`;
+        armTimer = window.setTimeout(() => {
+          armed = false;
+          delete btn.dataset.armed;
+          btn.innerHTML = `<svg width="16" height="16" aria-hidden="true"><use href="/icons.svg#trash-2"></use></svg>Delete`;
+        }, 4000);
+        return;
+      }
+      window.clearTimeout(armTimer);
+      if (btn.disabled) return;
+      setBusy(btn, true, "Deleting…");
+      const path = btn.getAttribute("data-delete")!;
+      try {
+        const r = await api<{ error?: string }>(`/${path}`, "DELETE");
+        if (r.status === 200) {
+          setFlash("ok", `Deleted “${btn.getAttribute("data-title") || "item"}”.`);
+          void refreshNotifBadge();
+        } else {
+          setFlash("err", r.body.error || "Could not delete");
+        }
+      } catch {
+        setFlash("err", "Network error. Check your connection and try again.");
+      }
+      renderMain();
+    });
+  });
+
   viewEl().querySelectorAll<HTMLInputElement>("[data-date-input]").forEach((input) => {
     input.addEventListener("input", () => {
       const id = input.getAttribute("data-date-input")!;
       const preview = viewEl().querySelector(`[data-date-preview="${id}"]`);
       if (!preview) return;
-      preview.textContent = input.value
-        ? `${eventTimeframe(new Date(input.value).toISOString())} · ${fmtEventDate(new Date(input.value).toISOString())}`
-        : "";
+      if (!input.value) {
+        preview.textContent = "Pick a date to preview where it will appear.";
+        return;
+      }
+      const iso = new Date(input.value).toISOString();
+      preview.textContent = `${eventTimeframe(iso)} · ${fmtEventDate(iso)}`;
     });
   });
   viewEl().querySelectorAll<HTMLInputElement>("[data-past-toggle]").forEach((toggle) => {
@@ -771,8 +1046,9 @@ async function renderMine() {
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
   });
-  viewEl().querySelectorAll("[data-savedate]").forEach((btn) => {
+  viewEl().querySelectorAll<HTMLButtonElement>("[data-savedate]").forEach((btn) => {
     btn.addEventListener("click", async () => {
+      if (btn.disabled) return;
       const id = btn.getAttribute("data-savedate")!;
       const input = viewEl().querySelector<HTMLInputElement>(`[data-date-input="${id}"]`);
       const val = input?.value || "";
@@ -788,11 +1064,16 @@ async function renderMine() {
         renderMain();
         return;
       }
-      const r = await api<{ error?: string }>(`/events/${id}`, "PATCH", { starts_at: startsAt });
-      if (r.status === 200) {
-        setFlash("ok", `Date saved. This event will appear under ${eventTimeframe(startsAt)} events once approved.`);
-      } else {
-        setFlash("err", r.body.error || "Could not save date");
+      setBusy(btn, true, "Saving…");
+      try {
+        const r = await api<{ error?: string }>(`/events/${id}`, "PATCH", { starts_at: startsAt });
+        if (r.status === 200) {
+          setFlash("ok", `Date saved. This event will appear under ${eventTimeframe(startsAt)} events once approved.`);
+        } else {
+          setFlash("err", r.body.error || "Could not save date");
+        }
+      } catch {
+        setFlash("err", "Network error. Check your connection and try again.");
       }
       renderMain();
     });
@@ -811,13 +1092,14 @@ interface NotifRow {
   created_at: string;
 }
 
-async function renderNotifications() {
-  viewEl().innerHTML = `<h1>Notifications</h1>${flashHtml()}<p class="muted">Loading…</p>`;
+async function renderNotifications(token: number) {
+  viewEl().innerHTML = `<div class="pagehead"><span class="eyebrow">Inbox</span><h1>Notifications</h1></div>${flashHtml()}<div class="skeleton-list" aria-label="Loading notifications"><span></span><span></span><span></span></div>`;
   const r = await api<{ data: NotifRow[] }>("/notifications");
+  if (token !== tabRender) return;
   const rows = r.body.data || [];
   const unread = rows.filter((n) => !n.is_read).length;
-  viewEl().innerHTML = `<h1>Notifications</h1>${flashHtml()}
-    ${unread ? `<div class="btnrow" style="margin-bottom:16px"><span class="muted">${unread} unread</span><button class="btn btn--ghost btn--sm" id="read-all-btn" type="button">Mark all read</button></div>` : ""}
+  viewEl().innerHTML = `<div class="pagehead"><span class="eyebrow">Inbox</span><h1>Notifications</h1><p class="muted">${unread ? `${unread} unread update${unread === 1 ? "" : "s"}` : "You're up to date."}</p></div>${flashHtml()}
+    ${unread ? `<div class="toolrow"><span class="countpill countpill--live">${unread} unread</span><button class="btn btn--ghost btn--sm" id="read-all-btn" type="button"><svg width="16" height="16" aria-hidden="true"><use href="/icons.svg#check"></use></svg>Mark all read</button></div>` : ""}
     ${rows.length ? `<div class="notif-list">${rows.map((n) => {
       const k = notifKind(n);
       return `<button type="button" class="notif${n.is_read ? "" : " is-unread"}" data-notif-id="${esc(n.id)}" data-notif-type="${esc(n.type)}" aria-label="${esc(n.title)}">
@@ -829,7 +1111,9 @@ async function renderNotifications() {
         </span>
       </button>`;
     }).join("")}</div>` : `<div class="card notif-empty"><div class="notif-empty__icon">${BELL_SVG.replace('width="22" height="22"', 'width="30" height="30"')}</div><h2>All caught up</h2><p class="muted">New approval requests and decisions will appear here.</p></div>`}`;
-  document.getElementById("read-all-btn")?.addEventListener("click", async () => {
+  document.getElementById("read-all-btn")?.addEventListener("click", async (ev) => {
+    const btn = ev.currentTarget as HTMLButtonElement;
+    setBusy(btn, true, "Marking…");
     await api("/notifications/read-all", "POST", {});
     void refreshNotifBadge();
     renderMain();
@@ -867,42 +1151,64 @@ interface ApprovalRow {
   submitter?: { email?: string; full_name?: string | null } | null;
 }
 
-async function renderApprovals() {
-  viewEl().innerHTML = `<h1>Approval queue</h1>${flashHtml()}<p class="muted">Loading…</p>`;
+async function renderApprovals(token: number) {
+  viewEl().innerHTML = `<div class="pagehead"><span class="eyebrow">Owner</span><h1>Approval queue</h1></div>${flashHtml()}<div class="skeleton-list" aria-label="Loading approvals"><span></span><span></span></div>`;
   const r = await api<{ data: ApprovalRow[] }>("/approvals?decision=pending");
+  if (token !== tabRender) return;
   const rows = r.body.data || [];
-  viewEl().innerHTML = `<h1>Approval queue</h1>${flashHtml()}
-    ${rows.length ? `<div class="card">${rows.map((a) => `
-      <div class="rowitem" data-appr="${esc(a.id)}">
-        <b>${esc(a.subject_title || a.subject_id)}</b>
-        <span class="muted">${esc(a.subject_type)} · submitted by ${esc(a.submitter?.email || "unknown")}</span>
-        ${a.subject_type === "event" ? `<div class="muted">${a.subject_starts_at ? `${esc(fmtEventDate(a.subject_starts_at))} · ${eventTimeframe(a.subject_starts_at)}${a.subject_venue ? ` · ${esc(a.subject_venue)}` : ""}` : "No date set (will show under Past events)"}</div>` : ""}
-        ${a.subject_image_url ? `<img src="${esc(a.subject_image_thumb_url || a.subject_image_url)}" alt="" style="display:block;width:100%;height:140px;object-fit:cover;border-radius:6px;margin:10px 0">` : ""}
-        ${a.subject_description ? `<p class="muted">${esc(a.subject_description)}</p>` : ""}
-        <div class="field" style="margin-top:12px"><label for="comment-${esc(a.id)}">Comment (optional)</label>
-          <input id="comment-${esc(a.id)}" name="comment" placeholder="Note for the submitter"></div>
-        <div class="btnrow">
-          <button class="btn btn--sm" data-decide="approved" type="button">Approve &amp; publish</button>
-          <button class="btn btn--ghost btn--sm" data-decide="rejected" type="button">Reject</button>
+  viewEl().innerHTML = `<div class="pagehead"><span class="eyebrow">Owner</span><h1>Approval queue</h1><p class="muted">${rows.length ? `${rows.length} submission${rows.length === 1 ? "" : "s"} waiting for your decision.` : "Nothing waiting right now."}</p></div>${flashHtml()}
+    ${rows.length ? `<div class="approval-list">${rows.map((a) => {
+      const tf = a.subject_type === "event" ? eventTimeframe(a.subject_starts_at) : null;
+      return `<article class="card approval" data-appr="${esc(a.id)}">
+        <header class="approval__head">
+          <span class="kindchip">${esc(a.subject_type)}</span>
+          ${tf ? `<span class="chip chip--${tf === "Upcoming" ? "approved" : "draft"}">${esc(tf)}</span>` : ""}
+          <span class="muted approval__by">by ${esc(a.submitter?.full_name || a.submitter?.email || "unknown")}</span>
+        </header>
+        <h3>${esc(a.subject_title || a.subject_id)}</h3>
+        ${a.subject_type === "event" ? `<p class="muted rowmeta">${a.subject_starts_at ? `${esc(fmtEventDate(a.subject_starts_at))}${a.subject_ends_at ? ` → ${esc(fmtEventDate(a.subject_ends_at))}` : ""}` : "No date set (will show under Past events)"}${a.subject_venue ? ` · ${esc(a.subject_venue)}` : ""}</p>` : ""}
+        ${a.subject_image_url ? `<a class="approval__media" href="${esc(a.subject_image_url)}" target="_blank" rel="noopener noreferrer"><img src="${esc(a.subject_image_thumb_url || a.subject_image_url)}" ${a.subject_image_thumb_url ? `srcset="${esc(a.subject_image_thumb_url)} 480w, ${esc(a.subject_image_url)} 1600w" sizes="(max-width:800px) 100vw, 620px"` : ""} alt="" loading="lazy" decoding="async"></a>` : ""}
+        ${a.subject_description ? `<p class="approval__desc">${esc(a.subject_description)}</p>` : ""}
+        <div class="field approval__comment"><label for="comment-${esc(a.id)}">Comment <small>optional · included in the decision notification</small></label>
+          <input id="comment-${esc(a.id)}" name="comment" placeholder="Note for the submitter" maxlength="500"></div>
+        <div class="btnrow approval__actions">
+          <button class="btn btn--sm" data-decide="approved" type="button"><svg width="16" height="16" aria-hidden="true"><use href="/icons.svg#check"></use></svg>Approve &amp; publish</button>
+          <button class="btn btn--ghost btn--sm" data-decide="rejected" type="button"><svg width="16" height="16" aria-hidden="true"><use href="/icons.svg#x"></use></svg>Reject</button>
         </div>
-      </div>`).join("")}</div>` : '<div class="card"><p>Nothing waiting for approval.</p></div>'}`;
-  viewEl().querySelectorAll("[data-appr]").forEach((el) => {
+      </article>`;
+    }).join("")}</div>` : `<div class="card emptycard"><span class="emptycard__icon"><svg width="28" height="28" aria-hidden="true"><use href="/icons.svg#clipboard-check"></use></svg></span><h2>Queue is clear</h2><p class="muted">New events, team profiles and candidates will land here for review.</p></div>`}`;
+  viewEl().querySelectorAll<HTMLElement>("[data-appr]").forEach((el) => {
     el.querySelectorAll<HTMLButtonElement>("[data-decide]").forEach((btn) => {
       btn.addEventListener("click", async () => {
+        if (btn.disabled) return;
         const id = el.getAttribute("data-appr")!;
-        const comment = el.querySelector<HTMLInputElement>('input[name="comment"]')?.value || "";
-        const decision = btn.getAttribute("data-decide");
-        const res = await api<{ error?: string }>(`/approvals/${id}/decide`, "POST", { decision, comment });
-        if (res.status === 200) {
-          if (decision === "approved") {
-            const row = rows.find((x) => x.id === id);
-            const cls = row?.subject_type === "event" ? eventTimeframe(row.subject_starts_at) : null;
-            setFlash("ok", cls === "No date" ? "Approved and published (no date set, shows under Past events)." : cls ? `Approved and published under ${cls} events.` : "Approved and published.");
+        const comment = el.querySelector<HTMLInputElement>('input[name="comment"]')?.value.trim() || "";
+        const decision = btn.getAttribute("data-decide") as "approved" | "rejected";
+        const buttons = [...el.querySelectorAll<HTMLButtonElement>("[data-decide]")];
+        buttons.forEach((b) => (b.disabled = true));
+        setBusy(btn, true, decision === "approved" ? "Publishing…" : "Rejecting…");
+        let ok = false;
+        try {
+          const res = await api<{ error?: string }>(`/approvals/${id}/decide`, "POST", { decision, comment });
+          if (res.status === 200) {
+            ok = true;
+            if (decision === "approved") {
+              const row = rows.find((x) => x.id === id);
+              const tf = row?.subject_type === "event" ? eventTimeframe(row.subject_starts_at) : null;
+              setFlash("ok", tf === "Past" ? "Approved and published under Past events." : tf ? `Approved and published under ${tf} events.` : "Approved and published.");
+            } else {
+              setFlash("ok", "Rejected. The submitter can fix it and resubmit.");
+            }
           } else {
-            setFlash("ok", "Rejected.");
+            setFlash("err", res.body.error || "Decision failed");
           }
-        } else {
-          setFlash("err", res.body.error || "Decision failed");
+        } catch {
+          setFlash("err", "Network error. Check your connection and try again.");
+        }
+        if (!ok) {
+          buttons.forEach((b) => (b.disabled = false));
+          setBusy(btn, false);
+          return;
         }
         renderMain();
       });
@@ -919,110 +1225,196 @@ interface InviteRow {
   accepted_at: string | null;
 }
 
-async function renderUsers() {
-  viewEl().innerHTML = `<h1>Accounts</h1>${flashHtml()}<p class="muted">Loading…</p>`;
+async function renderUsers(token: number) {
+  viewEl().innerHTML = `<div class="pagehead"><span class="eyebrow">Owner</span><h1>Accounts</h1></div>${flashHtml()}<div class="skeleton-list" aria-label="Loading accounts"><span></span><span></span></div>`;
   const [r, inv] = await Promise.all([
     api<{ data: Profile[] }>("/users"),
     api<{ data: InviteRow[] }>("/users/invites"),
   ]);
+  if (token !== tabRender) return;
   const rows = r.body.data || [];
   const invites = inv.body.data || [];
   const pending = invites.filter((i) => !i.accepted_at);
-  viewEl().innerHTML = `<h1>Accounts</h1>${flashHtml()}
-    <form class="card" id="invite-form">
-      <h3>Invite a new admin</h3>
-      <p class="muted">Create an invite link, share it with the person (WhatsApp is fine), and they sign up from the link to join with the chosen role. Links expire in 7 days.</p>
-      <div class="field"><label for="inv-email">Email *</label><input id="inv-email" name="email" type="email" inputmode="email" autocapitalize="none" spellcheck="false" required></div>
-      <div class="field"><label for="inv-name">Full name</label><input id="inv-name" name="full_name"></div>
+  viewEl().innerHTML = `<div class="pagehead"><span class="eyebrow">Owner</span><h1>Accounts</h1><p class="muted">Invite admins, promote owners and keep access tidy.</p></div>${flashHtml()}
+    <form class="card formcard" id="invite-form" novalidate>
+      <div class="formcard__head"><h3>Invite a new admin</h3><span class="hintpill">Links expire automatically</span></div>
+      <p class="muted formcard__lead">Create an invite link, share it with the person (WhatsApp is fine), and they sign up from the link to join with the chosen role. Admin links last 7 days; owner links last 2 days.</p>
+      <div class="field"><label for="inv-email">Email *</label><input id="inv-email" name="email" type="email" inputmode="email" autocapitalize="none" spellcheck="false" required placeholder="name@example.com"></div>
+      <div class="field"><label for="inv-name">Full name</label><input id="inv-name" name="full_name" placeholder="e.g. Arpit Gupta"></div>
       <div class="field"><label for="inv-role">Role</label>
-        <select id="inv-role" name="role"><option value="admin">admin</option><option value="owner">owner</option></select></div>
-      <button class="btn" type="submit">Create invite link</button>
+        <select id="inv-role" name="role"><option value="admin">Admin — can submit content</option><option value="owner">Owner — can approve, publish and manage accounts</option></select></div>
+      <div class="formcard__foot"><button class="btn" type="submit"><svg width="18" height="18" aria-hidden="true"><use href="/icons.svg#send"></use></svg>Create invite link</button></div>
       <div id="invite-result"></div>
     </form>
-    <div class="card">
-      <h3>Pending invites</h3>
+    <section class="subsec">
+      <div class="subsec__head"><h2><svg width="18" height="18" aria-hidden="true"><use href="/icons.svg#clock"></use></svg>Pending invites</h2><span class="countpill">${pending.length}</span></div>
+      <div class="card listcard">
       ${pending.length ? pending.map((i) => `
         <div class="rowitem" data-invite="${esc(i.id)}">
-          <b>${esc(i.email)}</b> <span class="rolebadge">${esc(i.role)}</span>
-          <div class="muted">Expires ${esc(new Date(i.expires_at).toLocaleDateString("en-IN"))}</div>
-          <div class="btnrow"><button class="btn btn--ghost btn--sm" type="button" data-revoke>Revoke</button></div>
+          <div class="rowitem__top"><b>${esc(i.email)}</b><span class="rolebadge">${esc(i.role)}</span></div>
+          <div class="muted rowmeta">${i.full_name ? `${esc(i.full_name)} · ` : ""}Expires ${esc(new Date(i.expires_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }))}</div>
+          <div class="btnrow"><button class="btn btn--ghost btn--sm" type="button" data-revoke><svg width="16" height="16" aria-hidden="true"><use href="/icons.svg#x"></use></svg>Revoke</button></div>
         </div>`).join("") : '<p class="muted">No pending invites.</p>'}
-    </div>
-    <h2>Existing accounts</h2>
-    <div class="card" style="overflow-x:auto"><table>
-      <thead><tr><th>Name</th><th>Email</th><th>Role</th><th></th></tr></thead>
-      <tbody>${rows.map((u) => `
-        <tr data-user="${esc(u.id)}">
-          <td>${esc(u.full_name || "—")}</td>
-          <td>${esc(u.email)}</td>
-          <td><select name="role" aria-label="Role for ${esc(u.email)}">
+      </div>
+    </section>
+    <section class="subsec">
+      <div class="subsec__head"><h2><svg width="18" height="18" aria-hidden="true"><use href="/icons.svg#users-round"></use></svg>Existing accounts</h2><span class="countpill">${rows.length}</span></div>
+      <div class="card tablecard"><table>
+      <thead><tr><th>Name</th><th>Email</th><th>Role</th><th><span class="visually-hidden">Save</span></th></tr></thead>
+      <tbody>${rows.map((u) => {
+        const self = u.id === profile?.id;
+        return `<tr data-user="${esc(u.id)}">
+          <td data-label="Name">${esc(u.full_name || "—")}${self ? ' <span class="youbadge">You</span>' : ""}</td>
+          <td data-label="Email">${esc(u.email)}</td>
+          <td data-label="Role"><select name="role" aria-label="Role for ${esc(u.email)}" ${self ? "disabled" : ""}>
             ${["owner", "admin", "user"].map((role) => `<option value="${role}"${u.role === role ? " selected" : ""}>${role}</option>`).join("")}
           </select></td>
-          <td><button class="btn btn--sm" type="button" data-save>Save</button></td>
-        </tr>`).join("")}</tbody>
-    </table></div>`;
-  viewEl().querySelectorAll("[data-user]").forEach((tr) => {
-    tr.querySelector("[data-save]")?.addEventListener("click", async () => {
+          <td>${self ? '<span class="muted">—</span>' : '<button class="btn btn--sm" type="button" data-save>Save</button>'}</td>
+        </tr>`;
+      }).join("")}</tbody>
+      </table></div>
+    </section>`;
+  viewEl().querySelectorAll<HTMLElement>("[data-user]").forEach((tr) => {
+    tr.querySelector<HTMLButtonElement>("[data-save]")?.addEventListener("click", async (ev) => {
+      const btn = ev.currentTarget as HTMLButtonElement;
+      if (btn.disabled) return;
       const id = tr.getAttribute("data-user")!;
       const role = tr.querySelector<HTMLSelectElement>('select[name="role"]')?.value;
-      const res = await api<{ error?: string }>(`/users/${id}/role`, "PATCH", { role });
-      if (res.status === 200) setFlash("ok", "Role updated.");
-      else setFlash("err", res.body.error || "Update failed");
+      setBusy(btn, true, "Saving…");
+      try {
+        const res = await api<{ error?: string }>(`/users/${id}/role`, "PATCH", { role });
+        if (res.status === 200) setFlash("ok", "Role updated.");
+        else setFlash("err", res.body.error || "Update failed");
+      } catch {
+        setFlash("err", "Network error. Check your connection and try again.");
+      }
       renderMain();
     });
   });
-  viewEl().querySelectorAll("[data-invite]").forEach((el) => {
-    el.querySelector("[data-revoke]")?.addEventListener("click", async () => {
+  viewEl().querySelectorAll<HTMLElement>("[data-invite]").forEach((el) => {
+    el.querySelector<HTMLButtonElement>("[data-revoke]")?.addEventListener("click", async (ev) => {
+      const btn = ev.currentTarget as HTMLButtonElement;
+      if (btn.disabled) return;
       const id = el.getAttribute("data-invite")!;
-      const res = await api<{ error?: string }>(`/users/invites/${id}`, "DELETE");
-      if (res.status === 200) setFlash("ok", "Invite revoked.");
-      else setFlash("err", res.body.error || "Revoke failed");
+      setBusy(btn, true, "Revoking…");
+      try {
+        const res = await api<{ error?: string }>(`/users/invites/${id}`, "DELETE");
+        if (res.status === 200) setFlash("ok", "Invite revoked.");
+        else setFlash("err", res.body.error || "Revoke failed");
+      } catch {
+        setFlash("err", "Network error. Check your connection and try again.");
+      }
       renderMain();
     });
   });
-  document.getElementById("invite-form")?.addEventListener("submit", async (e) => {
+  const invForm = document.getElementById("invite-form") as HTMLFormElement | null;
+  invForm?.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const fd = new FormData(e.target as HTMLFormElement);
-    const res = await api<{ data?: InviteRow; acceptUrl?: string; error?: string }>("/users/invite", "POST", {
-      email: String(fd.get("email") || ""),
-      full_name: String(fd.get("full_name") || "") || null,
-      role: String(fd.get("role") || "admin"),
-    });
-    const out = document.getElementById("invite-result");
-    if (res.status === 201 && res.body.acceptUrl && out) {
-      out.innerHTML = `<div class="field" style="margin-top:16px"><label for="invite-link">Invite link — copy and share it</label>
-        <input id="invite-link" readonly value="${esc(res.body.acceptUrl)}"></div>
-        <p class="muted">This link is shown once. It expires on ${esc(res.body.data ? new Date(res.body.data.expires_at).toLocaleDateString("en-IN") : "")}.</p>`;
-      out.querySelector("input")?.addEventListener("click", (ev) => (ev.target as HTMLInputElement).select());
-    } else if (out) {
-      out.innerHTML = `<p class="msg msg--error" role="status">${esc(res.body.error || "Could not create invite")}</p>`;
+    const btn = invForm.querySelector<HTMLButtonElement>('button[type="submit"]');
+    if (btn?.disabled) return;
+    invForm.querySelector(".form-alert")?.remove();
+    const fd = new FormData(invForm);
+    const email = String(fd.get("email") || "").trim();
+    if (!email) {
+      const p = document.createElement("p");
+      p.className = "msg msg--error form-alert";
+      p.setAttribute("role", "alert");
+      p.textContent = "Enter the email address you want to invite.";
+      invForm.querySelector(".formcard__foot")?.before(p);
+      return;
     }
+    setBusy(btn, true, "Creating link…");
+    try {
+      const res = await api<{ data?: InviteRow; acceptUrl?: string; error?: string }>("/users/invite", "POST", {
+        email,
+        full_name: String(fd.get("full_name") || "") || null,
+        role: String(fd.get("role") || "admin"),
+      });
+      const out = document.getElementById("invite-result");
+      if (res.status === 201 && res.body.acceptUrl && out) {
+        const link = res.body.acceptUrl;
+        out.innerHTML = `<div class="invitebox">
+          <label for="invite-link">Invite link — copy and share it</label>
+          <div class="invitebox__row"><input id="invite-link" readonly value="${esc(link)}"><button class="btn btn--sm" id="invite-copy" type="button"><svg width="16" height="16" aria-hidden="true"><use href="/icons.svg#copy"></use></svg>Copy</button><button class="btn btn--ghost btn--sm" id="invite-share" type="button"><svg width="16" height="16" aria-hidden="true"><use href="/icons.svg#share-2"></use></svg>Share</button></div>
+          <p class="muted">This link is shown once. It expires on ${esc(res.body.data ? new Date(res.body.data.expires_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "")}.</p>
+          <p class="muted" id="invite-copy-note" role="status"></p>
+        </div>`;
+        out.querySelector("input")?.addEventListener("click", (ev) => (ev.target as HTMLInputElement).select());
+        const note = out.querySelector("#invite-copy-note");
+        const copyBtn = out.querySelector<HTMLButtonElement>("#invite-copy");
+        copyBtn?.addEventListener("click", async () => {
+          const ok = await copyText(link);
+          if (copyBtn) {
+            copyBtn.innerHTML = `<svg width="16" height="16" aria-hidden="true"><use href="/icons.svg#${ok ? "check" : "alert-circle"}"></use></svg>${ok ? "Copied" : "Select & copy"}`;
+          }
+          if (note) note.textContent = ok ? "Link copied to clipboard." : "Clipboard unavailable — tap the link field and copy it manually.";
+          const field = out.querySelector<HTMLInputElement>("#invite-link");
+          if (!ok) field?.select();
+        });
+        out.querySelector<HTMLButtonElement>("#invite-share")?.addEventListener("click", async () => {
+          const shareData = {
+            title: "EI Admin invite",
+            text: `You're invited to help run Engineering India RBU's admin app. Open this link to create your account:`,
+            url: link,
+          };
+          try {
+            if (navigator.share) {
+              await navigator.share(shareData);
+              if (note) note.textContent = "Shared.";
+            } else {
+              const ok = await copyText(link);
+              if (note) note.textContent = ok ? "Sharing is not available here, so the link was copied instead." : "Sharing is not available on this device.";
+            }
+          } catch (err) {
+            if (!(err instanceof Error) || !/abort|cancel/i.test(err.message)) {
+              if (note) note.textContent = "Could not open sharing. Copy the link instead.";
+            }
+          }
+        });
+        invForm.reset();
+      } else if (out) {
+        out.innerHTML = `<p class="msg msg--error" role="alert">${esc(res.body.error || "Could not create invite")}</p>`;
+      }
+    } catch {
+      if (btn) setBusy(btn, false);
+      const out = document.getElementById("invite-result");
+      if (out) out.innerHTML = `<p class="msg msg--error" role="alert">Network error. Check your connection and try again.</p>`;
+      return;
+    }
+    setBusy(btn, false);
   });
 }
 
 interface AuditRow { id: string; created_at: string; actor_email: string | null; action: string; subject_type: string | null }
 
-async function renderAudit() {
-  viewEl().innerHTML = `<h1>Audit log</h1>${flashHtml()}<p class="muted">Loading…</p>`;
+async function renderAudit(token: number) {
+  viewEl().innerHTML = `<div class="pagehead"><span class="eyebrow">Owner</span><h1>Audit log</h1></div>${flashHtml()}<div class="skeleton-list" aria-label="Loading audit log"><span></span><span></span><span></span></div>`;
   const r = await api<{ data: AuditRow[] }>("/audit-logs?limit=100");
+  if (token !== tabRender) return;
   const rows = r.body.data || [];
-  viewEl().innerHTML = `<h1>Audit log</h1>${flashHtml()}
-    <div class="card" style="overflow-x:auto"><table>
+  viewEl().innerHTML = `<div class="pagehead"><span class="eyebrow">Owner</span><h1>Audit log</h1><p class="muted">The latest 100 actions across submissions, approvals and accounts.</p></div>${flashHtml()}
+    <div class="card tablecard"><table>
       <thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Subject</th></tr></thead>
       <tbody>${rows.map((a) => `<tr>
-        <td>${esc(new Date(a.created_at).toLocaleString("en-IN"))}</td>
-        <td>${esc(a.actor_email || "—")}</td>
-        <td>${esc(a.action)}</td>
-        <td>${esc(a.subject_type || "—")}</td>
+        <td data-label="Time">${esc(new Date(a.created_at).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }))}</td>
+        <td data-label="Actor">${esc(a.actor_email || "—")}</td>
+        <td data-label="Action"><span class="actionpill">${esc(a.action)}</span></td>
+        <td data-label="Subject">${esc(a.subject_type || "—")}</td>
       </tr>`).join("") || '<tr><td colspan="4">No activity yet.</td></tr>'}</tbody>
     </table></div>`;
 }
 
 /* ---------------- shell ---------------- */
 
+let lastRenderedTab: Tab | null = null;
+
 async function renderMain() {
   renderTop();
-  if (!session) { renderLogin(); return; }
+  if (!session) {
+    lastRenderedTab = null;
+    renderLogin();
+    return;
+  }
   if (!profile) {
     let r: { status: number; body: { data: Profile } };
     try {
@@ -1041,7 +1433,7 @@ async function renderMain() {
     renderTop();
   }
   const isOwner = profile.role === "owner";
-  const tabs: Array<{ id: typeof tab; label: string; icon: string }> = [
+  const tabs: Array<{ id: Tab; label: string; icon: string }> = [
     { id: "submit", label: "Submit new", icon: "square-pen" },
     { id: "mine", label: "My submissions", icon: "files" },
     { id: "notifications", label: "Notifications", icon: "bell" },
@@ -1053,82 +1445,225 @@ async function renderMain() {
     ] : []),
   ];
   if (!tabs.some((t) => t.id === tab)) tab = "submit";
+  const switching = lastRenderedTab !== null && lastRenderedTab !== tab;
+  lastRenderedTab = tab;
+  const token = ++tabRender;
 
-  const shell = `<nav class="tabs" aria-label="Admin">
+  const shell = `<nav class="tabs" aria-label="Admin sections">
     ${tabs.map((t) => `<button class="tab" data-tab="${t.id}" ${tab === t.id ? 'aria-current="page"' : ""} type="button">
       <svg aria-hidden="true" width="20" height="20"><use href="/icons.svg#${t.icon}"></use></svg>
-      ${t.label}</button>`).join("")}
-    </nav><div id="tab-body"></div>`;
+      <span>${t.label}</span>${t.id === "notifications" ? '<span class="tab__dot" id="tab-notif-dot" hidden></span>' : ""}</button>`).join("")}
+    </nav><div id="tab-body" class="tabbody"></div>`;
 
   app.innerHTML = shell;
   const nav = app.querySelector<HTMLElement>(".tabs")!;
   const selected = nav.querySelector<HTMLButtonElement>("[aria-current]");
-  if (selected) nav.scrollLeft = selected.offsetLeft - 16;
-  try {
-    await renderTab();
-  } catch {
-    viewEl().innerHTML = `<h1>Couldn’t load this page</h1><p>Check your connection and try again.</p>
-      <button class="btn" id="retry" type="button">Try again</button>`;
-    document.getElementById("retry")?.addEventListener("click", () => void renderMain());
+  if (selected && nav.scrollWidth > nav.clientWidth + 4) {
+    nav.scrollLeft = Math.max(0, selected.offsetLeft - 16);
   }
-  app.querySelectorAll("[data-tab]").forEach((el) => {
+  app.querySelectorAll<HTMLButtonElement>("[data-tab]").forEach((el) => {
     el.addEventListener("click", () => {
-      if (tab === el.getAttribute("data-tab")) return;
-      tab = el.getAttribute("data-tab") as typeof tab;
+      const next = el.getAttribute("data-tab") as Tab;
+      if (tab === next) {
+        if (window.scrollY > 120) window.scrollTo({ top: 0, behavior: prefersReduced() ? "auto" : "smooth" });
+        return;
+      }
+      tab = next;
       flash = null;
       void renderMain();
     });
   });
+
+  try {
+    await renderTab(token);
+  } catch {
+    if (token !== tabRender) return;
+    viewEl().innerHTML = `<div class="card emptycard"><span class="emptycard__icon"><svg width="26" height="26" aria-hidden="true"><use href="/icons.svg#alert-circle"></use></svg></span><h2>Couldn’t load this page</h2><p class="muted">Check your connection and try again.</p>
+      <div class="btnrow" style="justify-content:center"><button class="btn" id="retry" type="button"><svg width="16" height="16" aria-hidden="true"><use href="/icons.svg#refresh-cw"></use></svg>Try again</button></div></div>`;
+    document.getElementById("retry")?.addEventListener("click", () => void renderMain());
+    return;
+  }
+  if (token !== tabRender) return;
+  // Refresh the notification tab dot after the view has rendered.
+  void refreshNotifBadge();
+  if (switching) window.scrollTo({ top: 0, behavior: prefersReduced() ? "auto" : "smooth" });
+}
+
+function roleBlurb(role: string): string {
+  if (role === "owner") return "Full access to approvals, publishing, accounts, invites and the audit log.";
+  if (role === "admin") return "Can submit events, team profiles and candidates for owner approval.";
+  return "Signed in, but an owner still needs to grant admin access.";
+}
+
+function passwordScore(pw: string): { score: number; label: string } {
+  let score = 0;
+  if (pw.length >= 8) score++;
+  if (pw.length >= 12) score++;
+  if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) score++;
+  if (/\d/.test(pw)) score++;
+  if (/[^A-Za-z0-9]/.test(pw)) score++;
+  if (!pw) return { score: 0, label: "Use at least 8 characters." };
+  const labels = ["Too short", "Weak", "Okay", "Good", "Strong", "Excellent"];
+  return { score, label: labels[Math.min(score, labels.length - 1)] };
 }
 
 function renderAccount() {
-  viewEl().innerHTML = `<h1>Account</h1>${flashHtml()}
-    <div class="card">
-      <p><b>${esc(profile?.full_name || "")}</b> · ${esc(profile?.email || "")} <span class="rolebadge">${esc(profile?.role || "")}</span></p>
-      <h3 style="margin-top:24px">Change password</h3>
-      <p class="muted">Use a long, unique password. If you signed in with a temporary password, change it now.</p>
-      <form id="pw-form">
-        <div class="field"><label for="pw-new">New password *</label>
-          <input id="pw-new" name="password" type="password" autocomplete="new-password" minlength="8" required></div>
-        <div class="field"><label for="pw-confirm">Confirm new password *</label>
-          <input id="pw-confirm" name="confirm" type="password" autocomplete="new-password" minlength="8" required></div>
-        <button class="btn" type="submit">Update password</button>
+  const p = profile!;
+  viewEl().innerHTML = `<div class="pagehead"><span class="eyebrow">Profile</span><h1>Account</h1><p class="muted">Your details, password and session.</p></div>${flashHtml()}
+    <div class="card profilecard">
+      <span class="profilecard__avatar" aria-hidden="true">${esc(initialsFor(p))}</span>
+      <div class="profilecard__id">
+        <b>${esc(p.full_name || "No name yet")}</b>
+        <span class="muted">${esc(p.email)}</span>
+      </div>
+      <span class="rolebadge rolebadge--${esc(p.role)}">${esc(p.role)}</span>
+      <p class="muted profilecard__blurb">${esc(roleBlurb(p.role))}</p>
+    </div>
+    <div class="card formcard">
+      <div class="formcard__head"><h3>Display name</h3></div>
+      <p class="muted formcard__lead">Shown on submissions and team approvals.</p>
+      <form id="name-form" novalidate>
+        <div class="field"><label for="acc-name">Full name *</label>
+          <input id="acc-name" name="full_name" autocomplete="name" autocapitalize="words" maxlength="120" required value="${esc(p.full_name || "")}" placeholder="Your name"></div>
+        <div class="formcard__foot"><button class="btn" type="submit">Save name</button></div>
       </form>
-      <div class="btnrow" style="margin-top:24px"><button class="btn btn--ghost" id="account-logout" type="button">Log out</button></div>
+    </div>
+    <div class="card formcard">
+      <div class="formcard__head"><h3>Change password</h3><span class="hintpill">Minimum 8 characters</span></div>
+      <p class="muted formcard__lead">Use a long, unique password. If you signed in with a temporary password, change it now.</p>
+      <form id="pw-form" novalidate>
+        <div class="field"><label for="pw-new">New password *</label>
+          <div class="passwrap">
+            <input id="pw-new" name="password" type="password" autocomplete="new-password" minlength="8" required placeholder="New password">
+            <button class="passwrap__btn" type="button" data-toggle-pass="pw-new" aria-label="Show password" aria-pressed="false"><svg width="20" height="20" aria-hidden="true"><use href="/icons.svg#eye"></use></svg></button>
+          </div>
+          <div class="strength" id="pw-strength" data-score="0"><span class="strength__bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="strength__label">Use at least 8 characters.</span></div>
+        </div>
+        <div class="field"><label for="pw-confirm">Confirm new password *</label>
+          <div class="passwrap">
+            <input id="pw-confirm" name="confirm" type="password" autocomplete="new-password" minlength="8" required placeholder="Repeat new password">
+            <button class="passwrap__btn" type="button" data-toggle-pass="pw-confirm" aria-label="Show password" aria-pressed="false"><svg width="20" height="20" aria-hidden="true"><use href="/icons.svg#eye"></use></svg></button>
+          </div>
+          <span class="fieldnote" id="pw-match" aria-live="polite"></span>
+        </div>
+        <div class="formcard__foot"><button class="btn" type="submit">Update password</button></div>
+      </form>
+    </div>
+    <div class="card logoutcard">
+      <div><b>Sign out of this device</b><p class="muted">You will need your email and password to sign back in.</p></div>
+      <button class="btn btn--ghost" id="account-logout" type="button"><svg width="18" height="18" aria-hidden="true"><use href="/icons.svg#log-out"></use></svg>Log out</button>
     </div>`;
-  document.getElementById("pw-form")?.addEventListener("submit", async (e) => {
+  wirePasswordToggles(viewEl());
+
+  const nameForm = document.getElementById("name-form") as HTMLFormElement | null;
+  nameForm?.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const fd = new FormData(e.target as HTMLFormElement);
-    const pw = String(fd.get("password") || "");
-    const confirm = String(fd.get("confirm") || "");
-    if (pw.length < 8) {
-      setFlash("err", "Password must be at least 8 characters.");
+    const btn = nameForm.querySelector<HTMLButtonElement>('button[type="submit"]');
+    if (btn?.disabled) return;
+    const input = document.getElementById("acc-name") as HTMLInputElement | null;
+    const fullName = input?.value.trim() || "";
+    if (!fullName) {
+      setFlash("err", "Enter your name first.");
       renderMain();
       return;
     }
-    if (pw !== confirm) {
-      setFlash("err", "Passwords do not match.");
-      renderMain();
-      return;
+    setBusy(btn, true, "Saving…");
+    try {
+      const res = await api<{ data?: Profile; error?: string }>("/me", "PATCH", { full_name: fullName });
+      if (res.status === 200 && res.body.data) {
+        profile = { ...profile!, ...res.body.data };
+        setFlash("ok", "Display name updated.");
+      } else {
+        setFlash("err", res.body.error || "Could not update name");
+      }
+    } catch {
+      setFlash("err", "Network error. Check your connection and try again.");
     }
-    const { error } = await supabase.auth.updateUser({ password: pw });
-    if (error) setFlash("err", error.message);
-    else setFlash("ok", "Password updated.");
     renderMain();
   });
-  document.getElementById("account-logout")?.addEventListener("click", async () => {
+
+  const pwNew = document.getElementById("pw-new") as HTMLInputElement | null;
+  const pwConfirm = document.getElementById("pw-confirm") as HTMLInputElement | null;
+  const strengthEl = document.getElementById("pw-strength");
+  const strengthLabel = strengthEl?.querySelector<HTMLElement>(".strength__label");
+  const matchEl = document.getElementById("pw-match");
+  const updateStrength = () => {
+    if (!strengthEl || !strengthLabel) return;
+    const s = passwordScore(pwNew?.value || "");
+    strengthEl.dataset.score = String(s.score);
+    strengthLabel.textContent = s.label;
+  };
+  const updateMatch = () => {
+    if (!matchEl || !pwConfirm) return;
+    if (!pwConfirm.value) {
+      matchEl.textContent = "";
+      matchEl.dataset.state = "";
+    } else if (pwConfirm.value === pwNew?.value) {
+      matchEl.textContent = "Passwords match.";
+      matchEl.dataset.state = "ok";
+    } else {
+      matchEl.textContent = "Passwords do not match yet.";
+      matchEl.dataset.state = "err";
+    }
+  };
+  pwNew?.addEventListener("input", () => {
+    updateStrength();
+    updateMatch();
+  });
+  pwConfirm?.addEventListener("input", updateMatch);
+
+  const pwForm = document.getElementById("pw-form") as HTMLFormElement | null;
+  pwForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = pwForm.querySelector<HTMLButtonElement>('button[type="submit"]');
+    if (btn?.disabled) return;
+    pwForm.querySelector(".form-alert")?.remove();
+    const pw = pwNew?.value || "";
+    const confirm = pwConfirm?.value || "";
+    const showError = (msg: string) => {
+      const pEl = document.createElement("p");
+      pEl.className = "msg msg--error form-alert";
+      pEl.setAttribute("role", "alert");
+      pEl.textContent = msg;
+      pwForm.querySelector(".formcard__foot")?.before(pEl);
+    };
+    if (pw.length < 8) return showError("Password must be at least 8 characters.");
+    if (pw !== confirm) return showError("Passwords do not match.");
+    setBusy(btn, true, "Updating…");
+    try {
+      const { error } = await supabase.auth.updateUser({ password: pw });
+      if (error) {
+        setBusy(btn, false);
+        showError(error.message);
+        return;
+      }
+      setFlash("ok", "Password updated. Use it next time you sign in.");
+      renderMain();
+    } catch {
+      setBusy(btn, false);
+      showError("Network error. Check your connection and try again.");
+    }
+  });
+
+  document.getElementById("account-logout")?.addEventListener("click", async (ev) => {
+    const btn = ev.currentTarget as HTMLButtonElement;
+    setBusy(btn, true, "Signing out…");
     await supabase.auth.signOut();
+    profile = null;
+    flash = null;
+    lastRenderedTab = null;
+    tab = "submit";
   });
 }
 
-async function renderTab() {
+async function renderTab(token: number) {
   if (tab === "submit") renderSubmit();
-  else if (tab === "mine") await renderMine();
-  else if (tab === "notifications") await renderNotifications();
+  else if (tab === "mine") await renderMine(token);
+  else if (tab === "notifications") await renderNotifications(token);
   else if (tab === "account") renderAccount();
-  else if (tab === "approvals") await renderApprovals();
-  else if (tab === "users") await renderUsers();
-  else if (tab === "audit") await renderAudit();
+  else if (tab === "approvals") await renderApprovals(token);
+  else if (tab === "users") await renderUsers(token);
+  else if (tab === "audit") await renderAudit(token);
 }
 
 /* ---------------- invite acceptance ---------------- */
@@ -1138,6 +1673,7 @@ async function acceptInviteWithToken(token: string): Promise<boolean> {
   if (res.status === 200) {
     setFlash("ok", "Invite accepted. Welcome aboard!");
     profile = null;
+    lastRenderedTab = null;
     history.replaceState(null, "", location.pathname);
     await renderMain();
     return true;
@@ -1148,14 +1684,25 @@ async function acceptInviteWithToken(token: string): Promise<boolean> {
 
 async function renderAcceptInvite(token: string) {
   renderTop();
+  document.documentElement.classList.remove("is-ready");
   if (session) {
     viewEl().innerHTML = `
-      <div class="login">
-        <h1>Accept your invite</h1>${flashHtml()}
-        <p class="muted">You are signed in as ${esc(session.user.email || "")}. Accepting will set your role from the invite.</p>
-        <button class="btn" id="accept-btn" type="button" style="width:100%">Accept invite</button>
+      <div class="login login--single">
+        <div class="login__intro">
+          <img class="login__mark" src="/mark.svg" width="60" height="60" alt="" />
+          <span class="eyebrow">Engineering India · RBU Nagpur</span>
+          <h1>Accept your invite</h1>${flashHtml()}
+          <p class="muted">You are signed in as ${esc(session.user.email || "")}. Accepting will set your role from the invite.</p>
+        </div>
+        <form class="login__form" id="accept-signed-form">
+          <button class="btn btn--lg" id="accept-btn" type="submit">Accept invite</button>
+        </form>
       </div>`;
-    document.getElementById("accept-btn")?.addEventListener("click", async () => {
+    document.getElementById("accept-signed-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("accept-btn") as HTMLButtonElement | null;
+      if (btn?.disabled) return;
+      setBusy(btn, true, "Accepting…");
       inviteFlow = true;
       const ok = await acceptInviteWithToken(token);
       inviteFlow = false;
@@ -1164,29 +1711,60 @@ async function renderAcceptInvite(token: string) {
     return;
   }
   viewEl().innerHTML = `
-    <div class="login">
-      <h1>Create your admin account</h1>${flashHtml()}
-      <p class="muted">You were invited by the owner. Create your account with the invited email, then your access is granted instantly.</p>
-      <form id="accept-form">
-        <div class="field"><label for="ac-name">Full name</label><input id="ac-name" name="full_name" autocomplete="name" autocapitalize="words"></div>
-        <div class="field"><label for="ac-email">Email address *</label><input id="ac-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" required></div>
-        <div class="field"><label for="ac-pass">Password *</label><input id="ac-pass" name="password" type="password" autocomplete="new-password" required></div>
-        <button class="btn" type="submit" style="width:100%">Create account &amp; accept invite</button>
+    <div class="login login--single">
+      <div class="login__intro">
+        <img class="login__mark" src="/mark.svg" width="60" height="60" alt="" />
+        <span class="eyebrow">Engineering India · RBU Nagpur</span>
+        <h1>Create your admin account</h1>${flashHtml()}
+        <p class="muted">You were invited by the owner. Create your account with the invited email, then your access is granted instantly.</p>
+      </div>
+      <form id="accept-form" class="login__form" novalidate>
+        <div class="field"><label for="ac-name">Full name</label><input id="ac-name" name="full_name" autocomplete="name" autocapitalize="words" placeholder="Your name"></div>
+        <div class="field"><label for="ac-email">Email address *</label><input id="ac-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" required placeholder="The email that was invited"></div>
+        <div class="field"><label for="ac-pass">Password *</label>
+          <div class="passwrap">
+            <input id="ac-pass" name="password" type="password" autocomplete="new-password" minlength="8" required placeholder="At least 8 characters">
+            <button class="passwrap__btn" type="button" data-toggle-pass="ac-pass" aria-label="Show password" aria-pressed="false"><svg width="20" height="20" aria-hidden="true"><use href="/icons.svg#eye"></use></svg></button>
+          </div>
+        </div>
+        <button class="btn btn--lg" type="submit">Create account &amp; accept invite</button>
+        <p class="muted login__note">Already have an account? <a href="${esc(location.pathname)}">Sign in</a>, then open the invite link again.</p>
       </form>
-      <p class="muted" style="margin-top:16px">Already have an account? <a href="${esc(location.pathname)}">Sign in</a>, then open the invite link again.</p>
     </div>`;
-  document.getElementById("accept-form")?.addEventListener("submit", async (e) => {
+  wirePasswordToggles(app);
+  const form = document.getElementById("accept-form") as HTMLFormElement | null;
+  form?.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const fd = new FormData(e.target as HTMLFormElement);
+    const btn = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+    if (btn?.disabled) return;
+    const fd = new FormData(form);
+    const password = String(fd.get("password") || "");
+    if (password.length < 8) {
+      setFlash("err", "Password must be at least 8 characters.");
+      await renderAcceptInvite(token);
+      return;
+    }
+    setBusy(btn, true, "Creating account…");
     inviteFlow = true;
-    const { data, error } = await supabase.auth.signUp({
-      email: String(fd.get("email") || ""),
-      password: String(fd.get("password") || ""),
-      options: { data: { full_name: String(fd.get("full_name") || "") } },
-    });
-    if (error) {
+    let data: { session: Session | null } | null = null;
+    try {
+      const res = await supabase.auth.signUp({
+        email: String(fd.get("email") || "").trim(),
+        password,
+        options: { data: { full_name: String(fd.get("full_name") || "").trim() } },
+      });
+      if (res.error) {
+        inviteFlow = false;
+        setBusy(btn, false);
+        setFlash("err", res.error.message);
+        await renderAcceptInvite(token);
+        return;
+      }
+      data = res.data;
+    } catch {
       inviteFlow = false;
-      setFlash("err", error.message);
+      setBusy(btn, false);
+      setFlash("err", "Network error. Check your connection and try again.");
       await renderAcceptInvite(token);
       return;
     }
@@ -1203,6 +1781,30 @@ async function renderAcceptInvite(token: string) {
   });
 }
 
+/* ---------------- boot ---------------- */
+
+function finishBoot() {
+  if (bootFinished) return;
+  bootFinished = true;
+  const reveal = () => {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        document.documentElement.classList.remove("is-booting");
+        document.documentElement.classList.add("is-ready");
+        (window as unknown as { __EI_READY__: boolean }).__EI_READY__ = true;
+      });
+    });
+  };
+  // Wait briefly for the webfonts so the first painted screen never swaps
+  // typography under the boot emblem. A short cap keeps slow networks snappy.
+  const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
+  if (fonts?.ready) {
+    void Promise.race([fonts.ready, new Promise<void>((resolve) => setTimeout(resolve, 450))]).then(reveal, reveal);
+  } else {
+    setTimeout(reveal, 60);
+  }
+}
+
 async function init() {
   const { data } = await supabase.auth.getSession();
   session = data.session;
@@ -1215,11 +1817,18 @@ async function init() {
     flash = null;
     void renderMain();
   });
-  if (inviteToken) {
-    await renderAcceptInvite(inviteToken);
-    return;
+  try {
+    document.documentElement.classList.remove("is-ready");
+    if (inviteToken) {
+      await renderAcceptInvite(inviteToken);
+      return;
+    }
+    await renderMain();
+  } finally {
+    finishBoot();
   }
-  await renderMain();
 }
+
+void init();
 
 void init();

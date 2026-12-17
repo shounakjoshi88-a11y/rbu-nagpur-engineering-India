@@ -22,9 +22,13 @@
         <item name="android:enforceNavigationBarContrast">false</item>
     </style>
 
-
+    <!-- Launch theme powered by androidx.core:core-splashscreen.
+         Paper field + ink EI monogram; hands off to AppTheme.NoActionBar
+         once the WebView reports first paint (or the 2.6s cap elapses). -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
-        <item name="android:background">@drawable/splash</item>
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_mark</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
         <item name="android:statusBarColor">@color/ic_launcher_background</item>

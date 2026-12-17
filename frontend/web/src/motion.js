@@ -78,7 +78,7 @@ function rootsSVG(H, W = 72) {
     .forEach(([w, spread, col], i) => {
       const a = rnd() * 7, b = rnd() * 7, pts = [];
       const x = (y) => mid + W * .24 * spread * (.75 * Math.sin(y / 62 + i * 1.26 + Math.sin(y / 210 + a)) + .25 * Math.sin(y / 23 + b));
-      for (let y = 0; y <= H - i * 14; y += 5) pts.push([x(y), y]);
+      for (let y = 0; y <= Math.max(0, H - i * 14); y += 5) pts.push([x(y), y]);
       let grp = '<g data-strand>' + path(pts, w, col);
       // a few short side rootlets
       for (let y = 40 + i * 37; y < H - 90; y += 150 + rnd() * 90) {

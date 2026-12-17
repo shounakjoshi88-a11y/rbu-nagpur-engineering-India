@@ -15,6 +15,22 @@ interface ContentCfg {
   orderAsc: boolean;
 }
 
+/** Extract storage object paths from image URL columns on a content row. */
+function storagePathsFromRow(row: Record<string, unknown>): string[] {
+  const out = new Set<string>();
+  for (const [key, value] of Object.entries(row)) {
+    if (typeof value !== "string" || !/(image|photo).*_url$/.test(key)) continue;
+    const m = value.match(/\/storage\/v1\/object\/(?:public|sign)\/content-images\/([^?#]+)/);
+    if (!m) continue;
+    try {
+      out.add(decodeURIComponent(m[1]));
+    } catch {
+      out.add(m[1]);
+    }
+  }
+  return [...out];
+}
+
 function validateRow(
   row: Record<string, unknown>,
   titleField: string,
@@ -93,7 +109,39 @@ export function registerContent(app: FastifyInstance, cfg: ContentCfg) {
       break;
     }
     if (error) return fail(reply, 400, dbMsg(error));
-    await audit(db, actor, `${cfg.subjectType}.created`, cfg.subjectType, (data as { id: string }).id, {
+    const created = data as { id: string; [k: string]: unknown };
+
+    // One-request create + submit: the admin app sends `submit: true` so the
+    // row, its pending approval, owner notification and audit entry all land
+    // in a single round trip instead of POST -> POST.
+    if (body.submit === true) {
+      const { error: upErr } = await db.from(cfg.table).update({ status: "pending" }).eq("id", created.id);
+      if (upErr) return fail(reply, 400, dbMsg(upErr));
+      const { data: approval, error: apprErr } = await db
+        .from("approvals")
+        .insert({ subject_type: cfg.subjectType, subject_id: created.id, submitted_by: actor.id })
+        .select("*")
+        .single();
+      if (apprErr) {
+        // Compensate: revert to draft so the row is not stranded in pending.
+        await db.from(cfg.table).update({ status: "draft" }).eq("id", created.id);
+        return fail(reply, 400, dbMsg(apprErr));
+      }
+      await notifyOwners(db, actor, {
+        type: "approval.requested",
+        title: "New approval requested",
+        body: `${title} was submitted by ${actor.email}.`,
+        subjectType: cfg.subjectType,
+        subjectId: created.id,
+      });
+      await audit(db, actor, `${cfg.subjectType}.submitted`, cfg.subjectType, created.id, {
+        approvalId: approval.id,
+        [cfg.titleField]: title,
+      });
+      return reply.code(201).send({ data: { ...created, status: "pending" }, approval });
+    }
+
+    await audit(db, actor, `${cfg.subjectType}.created`, cfg.subjectType, created.id, {
       [cfg.titleField]: title,
     });
     return reply.code(201).send({ data });
@@ -172,10 +220,24 @@ export function registerContent(app: FastifyInstance, cfg: ContentCfg) {
     const { actor, db } = mustAuth(req);
     const { id } = req.params as { id: string };
     if (!isUuid(id)) return fail(reply, 422, "Invalid id");
+    const { data: existing } = await db.from(cfg.table).select("*").eq("id", id).maybeSingle();
+    if (!existing) return fail(reply, 404, "Not found");
     const { data, error } = await db.from(cfg.table).delete().eq("id", id).select("id");
     if (error) return fail(reply, 400, dbMsg(error));
     if (!data || data.length === 0) return fail(reply, 404, "Not found");
-    await audit(db, actor, `${cfg.subjectType}.deleted`, cfg.subjectType, id);
+    // Best-effort storage cleanup so deleted rows do not leave orphan images
+    // behind. The owner storage policy permits removing any object in the bucket.
+    const paths = storagePathsFromRow(existing as Record<string, unknown>);
+    if (paths.length) {
+      try {
+        await db.storage.from("content-images").remove(paths);
+      } catch {
+        /* orphaned files are harmless; never fail the content delete */
+      }
+    }
+    await audit(db, actor, `${cfg.subjectType}.deleted`, cfg.subjectType, id, {
+      [cfg.titleField]: (existing as Record<string, unknown>)[cfg.titleField],
+    });
     return { ok: true };
   });
 
