@@ -1,4 +1,4 @@
-import { createClient, type Session } from "@supabase/supabase-js";
+import { createClient, type AuthChangeEvent, type Session } from "@supabase/supabase-js";
 import { Capacitor } from "@capacitor/core";
 import { Camera, CameraResultType, CameraSource } from "@capacitor/camera";
 import { processImage, uploadProcessed, type ImageKind, type ProcessedImage } from "./images";
@@ -10,13 +10,40 @@ const SUPABASE_ANON_KEY =
   import.meta.env.VITE_SUPABASE_ANON_KEY || "sb_publishable_al6WwRy2wRa0xSJlP_Sjuw_yCVrR4yd";
 const API_URL = (import.meta.env.VITE_API_URL || "http://127.0.0.1:3100").replace(/\/$/, "");
 
-const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+// Strict institutional guardrail. The database and API enforce the same rule;
+// this client check only gives immediate feedback after Google redirects back.
+const ALLOWED_DOMAIN = "rbunagpur.in";
+const DISALLOWED_MESSAGE = "Use your @rbunagpur.in Google account.";
+const NATIVE_AUTH_REDIRECT = "in.rbu.eiadmin://auth-callback";
+const PENDING_INVITE_KEY = "ei_pending_invite";
+
+const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  auth: {
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: true,
+    flowType: "pkce",
+  },
+});
+
+function isNativeApp(): boolean {
+  return Capacitor.isNativePlatform();
+}
+
+function isAllowedEmail(email: unknown): boolean {
+  const e = String(email ?? "").trim().toLowerCase();
+  const at = e.lastIndexOf("@");
+  return at > 0 && at === e.indexOf("@") && e.slice(at + 1) === ALLOWED_DOMAIN;
+}
 
 interface Profile {
   id: string;
   email: string;
   full_name: string | null;
   role: "owner" | "admin" | "user";
+  banned?: boolean;
+  ban_reason?: string | null;
+  ban_expires_at?: string | null;
 }
 
 type Tab = "submit" | "mine" | "notifications" | "account" | "approvals" | "users" | "audit";
@@ -32,12 +59,18 @@ const seenNotifIds = new Set<string>();
 let headsUpTimer: number | undefined;
 let localNotifReady = false;
 let inviteFlow = false;
+let pendingInviteToken: string | null = null;
 let flash: { kind: "ok" | "err"; text: string } | null = null;
 let visibilityBound = false;
 let tabRender = 0;
 let bootFinished = false;
 let bootProgressTimer = 0;
 let bootProgressValue = 0;
+let loginBusy = false;
+let nativeAuthReady = false;
+const pendingNativeUrls: string[] = [];
+const handledAuthUrls = new Set<string>();
+const handledAuthCodes = new Set<string>();
 
 // Paper Dash is mounted before init() so the first boot frame already shows
 // the boat sailing instead of Paper Dash's built-in demo loop.
@@ -441,22 +474,6 @@ function renderTop() {
 
 /* ---------------- shared UI helpers ---------------- */
 
-/** Toggle password visibility for every `.passwrap` on the page. */
-function wirePasswordToggles(root: ParentNode = document) {
-  root.querySelectorAll<HTMLButtonElement>("[data-toggle-pass]").forEach((btn) => {
-    btn.addEventListener("click", (ev) => {
-      ev.preventDefault();
-      const input = document.getElementById(btn.getAttribute("data-toggle-pass") || "") as HTMLInputElement | null;
-      if (!input) return;
-      const show = input.type === "password";
-      input.type = show ? "text" : "password";
-      btn.setAttribute("aria-pressed", String(show));
-      btn.setAttribute("aria-label", show ? "Hide password" : "Show password");
-      btn.innerHTML = `<svg width="20" height="20" aria-hidden="true"><use href="/icons.svg#${show ? "eye-off" : "eye"}"></use></svg>`;
-    });
-  });
-}
-
 /** Set a submit button into a spinner/disabled state (or restore it). */
 function setBusy(btn: HTMLButtonElement | null, on: boolean, busyLabel?: string) {
   if (!btn) return;
@@ -511,9 +528,189 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
+/* ---------------- google auth ---------------- */
+
+function authErrorMessage(err: unknown): string {
+  const msg = err instanceof Error ? err.message : typeof err === "string" ? err : "";
+  if (/access_denied|cancel|closed|popup/i.test(msg)) {
+    return "Google sign in was cancelled. Try again when you are ready.";
+  }
+  return "Could not start Google sign in. Check your connection and try again.";
+}
+
+function googleIcon(): string {
+  return `<svg class="google-g" width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
+    <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.3-.4-3.5z"/>
+    <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/>
+    <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.3 0-9.7-3.3-11.3-8l-6.5 5C9.6 39.6 16.3 44 24 44z"/>
+    <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.3-2.3 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.3-.4-3.5z"/>
+  </svg>`;
+}
+
+function handleAuthFailure(message: string) {
+  setFlash("err", message);
+  profile = null;
+  lastRenderedTab = null;
+  session = null;
+  if (pendingInviteToken) {
+    inviteFlow = true;
+    void renderAcceptInvite(pendingInviteToken);
+  } else {
+    inviteFlow = false;
+    renderLogin();
+  }
+}
+
+async function startGoogleSignIn(): Promise<boolean> {
+  if (loginBusy) return false;
+  loginBusy = true;
+  try {
+    const native = isNativeApp();
+    const redirectTo = native ? NATIVE_AUTH_REDIRECT : `${location.origin}${location.pathname}`;
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo,
+        skipBrowserRedirect: native,
+        // hd is only a chooser hint; the database and API enforce the domain.
+        queryParams: { hd: ALLOWED_DOMAIN, prompt: "select_account" },
+      },
+    });
+    if (error) throw error;
+    if (native) {
+      if (!data?.url) throw new Error("No OAuth URL returned");
+      const { Browser } = await import("@capacitor/browser");
+      await Browser.open({ url: data.url });
+    }
+    return true;
+  } catch (err) {
+    setFlash("err", authErrorMessage(err));
+    return false;
+  } finally {
+    loginBusy = false;
+  }
+}
+
+async function handleAuthCallbackUrl(raw: string): Promise<void> {
+  if (handledAuthUrls.has(raw)) return;
+  handledAuthUrls.add(raw);
+  if (isNativeApp()) {
+    try {
+      const { Browser } = await import("@capacitor/browser");
+      await Browser.close();
+    } catch {
+      /* tab may already be closed */
+    }
+  }
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return;
+  }
+  const err = url.searchParams.get("error_description") || url.searchParams.get("error");
+  if (err) {
+    const message = /access_denied|denied|cancel/i.test(err)
+      ? "Google sign in was cancelled."
+      : "Google sign in failed. Please try again.";
+    handleAuthFailure(message);
+    return;
+  }
+  const code = url.searchParams.get("code");
+  if (!code || handledAuthCodes.has(code)) return;
+  handledAuthCodes.add(code);
+  const { error } = await supabase.auth.exchangeCodeForSession(code);
+  if (error) {
+    handleAuthFailure("Google sign in could not be completed. Please try again.");
+  }
+  // Success is handled by onAuthStateChange (SIGNED_IN).
+}
+
+function dispatchNativeUrl(url: string) {
+  if (!nativeAuthReady) {
+    pendingNativeUrls.push(url);
+    return;
+  }
+  void handleAuthCallbackUrl(url);
+}
+
+async function setupNativeAuth() {
+  if (!isNativeApp()) return;
+  try {
+    const { App } = await import("@capacitor/app");
+    await App.addListener("appUrlOpen", (ev) => {
+      if (ev?.url && ev.url.startsWith("in.rbu.eiadmin://")) dispatchNativeUrl(ev.url);
+    });
+    const launch = await App.getLaunchUrl();
+    if (launch?.url && launch.url.startsWith("in.rbu.eiadmin://")) dispatchNativeUrl(launch.url);
+  } catch {
+    /* deep links unavailable (web preview) */
+  }
+}
+
+function flushPendingNativeUrls() {
+  const queued = pendingNativeUrls.splice(0);
+  for (const url of queued) void handleAuthCallbackUrl(url);
+}
+
+function onAuthEvent(event: AuthChangeEvent, s: Session | null) {
+  // init() already renders the screen for the initial session.
+  if (event === "INITIAL_SESSION") return;
+  if (event === "TOKEN_REFRESHED" && s && profile && session?.user.id === s.user.id) {
+    session = s;
+    return;
+  }
+  if (s && !isAllowedEmail(s.user.email)) {
+    session = null;
+    profile = null;
+    lastRenderedTab = null;
+    setFlash("err", DISALLOWED_MESSAGE);
+    // Defer auth calls out of the listener: calling Supabase methods while
+    // the auth lock is still held inside onAuthStateChange can deadlock.
+    window.setTimeout(() => {
+      void supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
+    }, 0);
+    if (inviteFlow && pendingInviteToken) void renderAcceptInvite(pendingInviteToken);
+    else renderLogin();
+    return;
+  }
+  session = s;
+  if (event === "SIGNED_OUT") {
+    profile = null;
+    lastRenderedTab = null;
+    if (!inviteFlow) renderLogin();
+    return;
+  }
+  if (inviteFlow) {
+    if (s && pendingInviteToken) void renderAcceptInvite(pendingInviteToken);
+    return;
+  }
+  if (s) {
+    profile = null;
+    void renderMain();
+  }
+}
+
+function cleanAuthUrl() {
+  try {
+    const url = new URL(location.href);
+    let changed = false;
+    for (const key of ["code", "error", "error_code", "error_description", "state"]) {
+      if (url.searchParams.has(key)) {
+        url.searchParams.delete(key);
+        changed = true;
+      }
+    }
+    if (changed) history.replaceState(null, "", url.pathname + url.search + url.hash);
+  } catch {
+    /* ignore malformed URLs */
+  }
+}
+
 /* ---------------- login ---------------- */
 
 function renderLogin() {
+  document.documentElement.classList.add("is-auth");
   renderTop();
   app.innerHTML = `
     <div class="login">
@@ -524,39 +721,27 @@ function renderLogin() {
         ${flashHtml()}
         <p class="muted">Sign in to manage your chapter’s events, team and submissions.</p>
       </div>
-      <form id="login-form" class="login__form" novalidate>
-        <div class="field"><label for="li-email">Email address</label>
-          <input id="li-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="you@example.com" required></div>
-        <div class="field"><label for="li-pass">Password</label>
-          <div class="passwrap">
-            <input id="li-pass" name="password" type="password" autocomplete="current-password" placeholder="Your password" required>
-            <button class="passwrap__btn" type="button" data-toggle-pass="li-pass" aria-label="Show password" aria-pressed="false"><svg width="20" height="20" aria-hidden="true"><use href="/icons.svg#eye"></use></svg></button>
-          </div>
-        </div>
-        <button class="btn btn--lg" type="submit">Sign in</button>
-        <p class="muted login__note">Only invited admins and owners can sign in here. The public website needs no account.</p>
-      </form>
+      <div class="login__form">
+        <button class="btn btn--lg btn--google" id="google-signin" type="button">
+          ${googleIcon()}<span>Continue with Google</span>
+        </button>
+      </div>
     </div>`;
-  wirePasswordToggles(app);
-  const form = document.getElementById("login-form") as HTMLFormElement | null;
-  form?.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const btn = form.querySelector<HTMLButtonElement>('button[type="submit"]');
-    const fd = new FormData(form);
-    const email = String(fd.get("email") || "").trim();
-    const password = String(fd.get("password") || "");
-    if (!email || !password) {
-      setFlash("err", "Enter your email and password.");
-      renderLogin();
+  const btn = document.getElementById("google-signin") as HTMLButtonElement | null;
+  btn?.addEventListener("click", async () => {
+    if (btn.disabled) return;
+    setBusy(btn, true, "Opening Google…");
+    const started = await startGoogleSignIn();
+    if (!started) {
+      if (pendingInviteToken) {
+        inviteFlow = true;
+        await renderAcceptInvite(pendingInviteToken);
+      } else {
+        renderLogin();
+      }
       return;
     }
-    setBusy(btn, true, "Signing in…");
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) {
-      setBusy(btn, false);
-      setFlash("err", error.message);
-      renderLogin();
-    }
+    setBusy(btn, false);
   });
 }
 
@@ -1276,8 +1461,8 @@ async function renderUsers(token: number) {
   viewEl().innerHTML = `<div class="pagehead"><span class="eyebrow">Owner</span><h1>Accounts</h1><p class="muted">Invite admins, promote owners and keep access tidy.</p></div>${flashHtml()}
     <form class="card formcard" id="invite-form" novalidate>
       <div class="formcard__head"><h3>Invite a new admin</h3><span class="hintpill">Links expire automatically</span></div>
-      <p class="muted formcard__lead">Create an invite link, share it with the person (WhatsApp is fine), and they sign up from the link to join with the chosen role. Admin links last 7 days; owner links last 2 days.</p>
-      <div class="field"><label for="inv-email">Email *</label><input id="inv-email" name="email" type="email" inputmode="email" autocapitalize="none" spellcheck="false" required placeholder="name@example.com"></div>
+      <p class="muted formcard__lead">Share the link with the person (WhatsApp is fine). They sign in with Google to join with the chosen role. Admin links last 7 days; owner links last 2 days.</p>
+      <div class="field"><label for="inv-email">Email *</label><input id="inv-email" name="email" type="email" inputmode="email" autocapitalize="none" spellcheck="false" required placeholder="name@rbunagpur.in"></div>
       <div class="field"><label for="inv-name">Full name</label><input id="inv-name" name="full_name" placeholder="e.g. Arpit Gupta"></div>
       <div class="field"><label for="inv-role">Role</label>
         <select id="inv-role" name="role"><option value="admin">Admin — can submit content</option><option value="owner">Owner — can approve, publish and manage accounts</option></select></div>
@@ -1298,16 +1483,26 @@ async function renderUsers(token: number) {
     <section class="subsec">
       <div class="subsec__head"><h2><svg width="18" height="18" aria-hidden="true"><use href="/icons.svg#users-round"></use></svg>Existing accounts</h2><span class="countpill">${rows.length}</span></div>
       <div class="card tablecard"><table>
-      <thead><tr><th>Name</th><th>Email</th><th>Role</th><th><span class="visually-hidden">Save</span></th></tr></thead>
+      <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
       <tbody>${rows.map((u) => {
         const self = u.id === profile?.id;
+        const banned = Boolean(u.banned);
+        const moderatable = !self && u.role !== "owner";
         return `<tr data-user="${esc(u.id)}">
           <td data-label="Name">${esc(u.full_name || "—")}${self ? ' <span class="youbadge">You</span>' : ""}</td>
           <td data-label="Email">${esc(u.email)}</td>
           <td data-label="Role"><select name="role" aria-label="Role for ${esc(u.email)}" ${self ? "disabled" : ""}>
             ${["owner", "admin", "user"].map((role) => `<option value="${role}"${u.role === role ? " selected" : ""}>${role}</option>`).join("")}
           </select></td>
-          <td>${self ? '<span class="muted">—</span>' : '<button class="btn btn--sm" type="button" data-save>Save</button>'}</td>
+          <td data-label="Status">${banned
+            ? `<span class="chip chip--rejected" title="${esc(u.ban_reason || "Banned")}">banned</span>`
+            : '<span class="chip chip--approved">active</span>'}</td>
+          <td><div class="btnrow">${self ? '<span class="muted">—</span>' : '<button class="btn btn--sm" type="button" data-save>Save</button>'}
+            ${moderatable
+              ? (banned
+                  ? '<button class="btn btn--ghost btn--sm" type="button" data-unban><svg width="14" height="14" aria-hidden="true"><use href="/icons.svg#check"></use></svg>Unban</button>'
+                  : '<button class="btn btn--danger btn--sm" type="button" data-ban><svg width="14" height="14" aria-hidden="true"><use href="/icons.svg#x"></use></svg>Ban</button>')
+              : ""}</div></td>
         </tr>`;
       }).join("")}</tbody>
       </table></div>
@@ -1323,6 +1518,45 @@ async function renderUsers(token: number) {
         const res = await api<{ error?: string }>(`/users/${id}/role`, "PATCH", { role });
         if (res.status === 200) setFlash("ok", "Role updated.");
         else setFlash("err", res.body.error || "Update failed");
+      } catch {
+        setFlash("err", "Network error. Check your connection and try again.");
+      }
+      renderMain();
+    });
+    tr.querySelector<HTMLButtonElement>("[data-ban]")?.addEventListener("click", async (ev) => {
+      const btn = ev.currentTarget as HTMLButtonElement;
+      if (btn.disabled) return;
+      const id = tr.getAttribute("data-user")!;
+      const email = tr.querySelector<HTMLTableCellElement>('td[data-label="Email"]')?.textContent?.trim() || "this account";
+      const reason = window.prompt(`Reason for banning ${email} (required):`);
+      if (reason === null) return;
+      const trimmed = reason.trim();
+      if (trimmed.length < 3) {
+        setFlash("err", "A ban reason of at least 3 characters is required.");
+        renderMain();
+        return;
+      }
+      if (!window.confirm(`Ban ${email}? They will lose access to EI Admin immediately.`)) return;
+      setBusy(btn, true, "Banning…");
+      try {
+        const res = await api<{ error?: string }>(`/users/${id}/ban`, "POST", { reason: trimmed });
+        if (res.status === 200) setFlash("ok", `${email} was banned.`);
+        else setFlash("err", res.body.error || "Ban failed");
+      } catch {
+        setFlash("err", "Network error. Check your connection and try again.");
+      }
+      renderMain();
+    });
+    tr.querySelector<HTMLButtonElement>("[data-unban]")?.addEventListener("click", async (ev) => {
+      const btn = ev.currentTarget as HTMLButtonElement;
+      if (btn.disabled) return;
+      const id = tr.getAttribute("data-user")!;
+      const email = tr.querySelector<HTMLTableCellElement>('td[data-label="Email"]')?.textContent?.trim() || "this account";
+      setBusy(btn, true, "Unbanning…");
+      try {
+        const res = await api<{ error?: string }>(`/users/${id}/unban`, "POST", {});
+        if (res.status === 200) setFlash("ok", `${email} was unbanned.`);
+        else setFlash("err", res.body.error || "Unban failed");
       } catch {
         setFlash("err", "Network error. Check your connection and try again.");
       }
@@ -1361,6 +1595,14 @@ async function renderUsers(token: number) {
       invForm.querySelector(".formcard__foot")?.before(p);
       return;
     }
+    if (!isAllowedEmail(email)) {
+      const p = document.createElement("p");
+      p.className = "msg msg--error form-alert";
+      p.setAttribute("role", "alert");
+      p.textContent = `Use an @${ALLOWED_DOMAIN} email address.`;
+      invForm.querySelector(".formcard__foot")?.before(p);
+      return;
+    }
     setBusy(btn, true, "Creating link…");
     try {
       const res = await api<{ data?: InviteRow; acceptUrl?: string; error?: string }>("/users/invite", "POST", {
@@ -1392,7 +1634,7 @@ async function renderUsers(token: number) {
         out.querySelector<HTMLButtonElement>("#invite-share")?.addEventListener("click", async () => {
           const shareData = {
             title: "EI Admin invite",
-            text: `You're invited to help run Engineering India RBU's admin app. Open this link to create your account:`,
+            text: `You're invited to help run Engineering India RBU's admin app. Open this link and sign in with Google:`,
             url: link,
           };
           try {
@@ -1447,6 +1689,7 @@ async function renderAudit(token: number) {
 let lastRenderedTab: Tab | null = null;
 
 async function renderMain() {
+  document.documentElement.classList.remove("is-auth");
   renderTop();
   if (!session) {
     lastRenderedTab = null;
@@ -1454,16 +1697,25 @@ async function renderMain() {
     return;
   }
   if (!profile) {
-    let r: { status: number; body: { data: Profile } };
+    let r: { status: number; body: { data?: Profile; error?: string } };
     try {
-      r = await api<{ data: Profile }>("/me");
+      r = await api<{ data?: Profile; error?: string }>("/me");
     } catch {
       setFlash("err", `Signed in, but cannot reach the backend API at ${API_URL}. Is it running?`);
       renderLogin();
       return;
     }
-    if (r.status !== 200) {
-      setFlash("err", "Could not load your profile. Ask the owner to check your account.");
+    if (r.status === 401 || r.status === 403) {
+      setFlash("err", r.body.error || DISALLOWED_MESSAGE);
+      session = null;
+      profile = null;
+      lastRenderedTab = null;
+      void supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
+      if (!inviteFlow) renderLogin();
+      return;
+    }
+    if (r.status !== 200 || !r.body.data) {
+      setFlash("err", r.body.error || "Could not load your profile. Ask the owner to check your account.");
       viewEl().innerHTML = `<h1>Admin panel</h1>${flashHtml()}`;
       return;
     }
@@ -1533,21 +1785,9 @@ function roleBlurb(role: string): string {
   return "Signed in, but an owner still needs to grant admin access.";
 }
 
-function passwordScore(pw: string): { score: number; label: string } {
-  let score = 0;
-  if (pw.length >= 8) score++;
-  if (pw.length >= 12) score++;
-  if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) score++;
-  if (/\d/.test(pw)) score++;
-  if (/[^A-Za-z0-9]/.test(pw)) score++;
-  if (!pw) return { score: 0, label: "Use at least 8 characters." };
-  const labels = ["Too short", "Weak", "Okay", "Good", "Strong", "Excellent"];
-  return { score, label: labels[Math.min(score, labels.length - 1)] };
-}
-
 function renderAccount() {
   const p = profile!;
-  viewEl().innerHTML = `<div class="pagehead"><span class="eyebrow">Profile</span><h1>Account</h1><p class="muted">Your details, password and session.</p></div>${flashHtml()}
+  viewEl().innerHTML = `<div class="pagehead"><span class="eyebrow">Profile</span><h1>Account</h1><p class="muted">Your details, Google sign-in and session.</p></div>${flashHtml()}
     <div class="card profilecard">
       <span class="profilecard__avatar" aria-hidden="true">${esc(initialsFor(p))}</span>
       <div class="profilecard__id">
@@ -1567,31 +1807,13 @@ function renderAccount() {
       </form>
     </div>
     <div class="card formcard">
-      <div class="formcard__head"><h3>Change password</h3><span class="hintpill">Minimum 8 characters</span></div>
-      <p class="muted formcard__lead">Use a long, unique password. If you signed in with a temporary password, change it now.</p>
-      <form id="pw-form" novalidate>
-        <div class="field"><label for="pw-new">New password *</label>
-          <div class="passwrap">
-            <input id="pw-new" name="password" type="password" autocomplete="new-password" minlength="8" required placeholder="New password">
-            <button class="passwrap__btn" type="button" data-toggle-pass="pw-new" aria-label="Show password" aria-pressed="false"><svg width="20" height="20" aria-hidden="true"><use href="/icons.svg#eye"></use></svg></button>
-          </div>
-          <div class="strength" id="pw-strength" data-score="0"><span class="strength__bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="strength__label">Use at least 8 characters.</span></div>
-        </div>
-        <div class="field"><label for="pw-confirm">Confirm new password *</label>
-          <div class="passwrap">
-            <input id="pw-confirm" name="confirm" type="password" autocomplete="new-password" minlength="8" required placeholder="Repeat new password">
-            <button class="passwrap__btn" type="button" data-toggle-pass="pw-confirm" aria-label="Show password" aria-pressed="false"><svg width="20" height="20" aria-hidden="true"><use href="/icons.svg#eye"></use></svg></button>
-          </div>
-          <span class="fieldnote" id="pw-match" aria-live="polite"></span>
-        </div>
-        <div class="formcard__foot"><button class="btn" type="submit">Update password</button></div>
-      </form>
+      <div class="formcard__head"><h3>Google account</h3></div>
+      <p class="muted formcard__lead">Signed in as <b>${esc(p.email)}</b>.</p>
     </div>
     <div class="card logoutcard">
-      <div><b>Sign out of this device</b><p class="muted">You will need your email and password to sign back in.</p></div>
+      <div><b>Sign out of this device</b><p class="muted">You'll need to sign in with Google again.</p></div>
       <button class="btn btn--ghost" id="account-logout" type="button"><svg width="18" height="18" aria-hidden="true"><use href="/icons.svg#log-out"></use></svg>Log out</button>
     </div>`;
-  wirePasswordToggles(viewEl());
 
   const nameForm = document.getElementById("name-form") as HTMLFormElement | null;
   nameForm?.addEventListener("submit", async (e) => {
@@ -1620,75 +1842,12 @@ function renderAccount() {
     renderMain();
   });
 
-  const pwNew = document.getElementById("pw-new") as HTMLInputElement | null;
-  const pwConfirm = document.getElementById("pw-confirm") as HTMLInputElement | null;
-  const strengthEl = document.getElementById("pw-strength");
-  const strengthLabel = strengthEl?.querySelector<HTMLElement>(".strength__label");
-  const matchEl = document.getElementById("pw-match");
-  const updateStrength = () => {
-    if (!strengthEl || !strengthLabel) return;
-    const s = passwordScore(pwNew?.value || "");
-    strengthEl.dataset.score = String(s.score);
-    strengthLabel.textContent = s.label;
-  };
-  const updateMatch = () => {
-    if (!matchEl || !pwConfirm) return;
-    if (!pwConfirm.value) {
-      matchEl.textContent = "";
-      matchEl.dataset.state = "";
-    } else if (pwConfirm.value === pwNew?.value) {
-      matchEl.textContent = "Passwords match.";
-      matchEl.dataset.state = "ok";
-    } else {
-      matchEl.textContent = "Passwords do not match yet.";
-      matchEl.dataset.state = "err";
-    }
-  };
-  pwNew?.addEventListener("input", () => {
-    updateStrength();
-    updateMatch();
-  });
-  pwConfirm?.addEventListener("input", updateMatch);
-
-  const pwForm = document.getElementById("pw-form") as HTMLFormElement | null;
-  pwForm?.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const btn = pwForm.querySelector<HTMLButtonElement>('button[type="submit"]');
-    if (btn?.disabled) return;
-    pwForm.querySelector(".form-alert")?.remove();
-    const pw = pwNew?.value || "";
-    const confirm = pwConfirm?.value || "";
-    const showError = (msg: string) => {
-      const pEl = document.createElement("p");
-      pEl.className = "msg msg--error form-alert";
-      pEl.setAttribute("role", "alert");
-      pEl.textContent = msg;
-      pwForm.querySelector(".formcard__foot")?.before(pEl);
-    };
-    if (pw.length < 8) return showError("Password must be at least 8 characters.");
-    if (pw !== confirm) return showError("Passwords do not match.");
-    setBusy(btn, true, "Updating…");
-    try {
-      const { error } = await supabase.auth.updateUser({ password: pw });
-      if (error) {
-        setBusy(btn, false);
-        showError(error.message);
-        return;
-      }
-      setFlash("ok", "Password updated. Use it next time you sign in.");
-      renderMain();
-    } catch {
-      setBusy(btn, false);
-      showError("Network error. Check your connection and try again.");
-    }
-  });
-
   document.getElementById("account-logout")?.addEventListener("click", async (ev) => {
     const btn = ev.currentTarget as HTMLButtonElement;
     setBusy(btn, true, "Signing out…");
-    await supabase.auth.signOut();
-    profile = null;
     flash = null;
+    await supabase.auth.signOut({ scope: "local" });
+    profile = null;
     lastRenderedTab = null;
     tab = "submit";
   });
@@ -1712,6 +1871,13 @@ async function acceptInviteWithToken(token: string): Promise<boolean> {
     setFlash("ok", "Invite accepted. Welcome aboard!");
     profile = null;
     lastRenderedTab = null;
+    pendingInviteToken = null;
+    inviteFlow = false;
+    try {
+      localStorage.removeItem(PENDING_INVITE_KEY);
+    } catch {
+      /* storage may be unavailable */
+    }
     history.replaceState(null, "", location.pathname);
     await renderMain();
     return true;
@@ -1720,7 +1886,28 @@ async function acceptInviteWithToken(token: string): Promise<boolean> {
   return false;
 }
 
+function dismissInvite() {
+  pendingInviteToken = null;
+  inviteFlow = false;
+  flash = null;
+  try {
+    localStorage.removeItem(PENDING_INVITE_KEY);
+  } catch {
+    /* storage may be unavailable */
+  }
+  history.replaceState(null, "", location.pathname);
+  void renderMain();
+}
+
 async function renderAcceptInvite(token: string) {
+  document.documentElement.classList.add("is-auth");
+  pendingInviteToken = token;
+  inviteFlow = true;
+  try {
+    localStorage.setItem(PENDING_INVITE_KEY, token);
+  } catch {
+    /* storage may be unavailable */
+  }
   renderTop();
   document.documentElement.classList.remove("is-ready");
   if (session) {
@@ -1730,21 +1917,37 @@ async function renderAcceptInvite(token: string) {
           <img class="login__mark" src="/mark-round.svg" width="60" height="60" alt="" />
           <span class="eyebrow">Engineering India · RBU Nagpur</span>
           <h1>Accept your invite</h1>${flashHtml()}
-          <p class="muted">You are signed in as ${esc(session.user.email || "")}. Accepting will set your role from the invite.</p>
+          <p class="muted">Signed in as <b>${esc(session.user.email || "")}</b>.</p>
         </div>
-        <form class="login__form" id="accept-signed-form">
-          <button class="btn btn--lg" id="accept-btn" type="submit">Accept invite</button>
-        </form>
+        <div class="login__form">
+          <form id="accept-signed-form" novalidate>
+            <button class="btn btn--lg" id="accept-btn" type="submit">Accept invite</button>
+          </form>
+          <button class="btn btn--ghost" id="accept-switch" type="button">Use a different account</button>
+          <button class="btn btn--ghost" id="accept-later" type="button">Not now</button>
+        </div>
       </div>`;
+    document.getElementById("accept-later")?.addEventListener("click", dismissInvite);
     document.getElementById("accept-signed-form")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       const btn = document.getElementById("accept-btn") as HTMLButtonElement | null;
       if (btn?.disabled) return;
       setBusy(btn, true, "Accepting…");
-      inviteFlow = true;
       const ok = await acceptInviteWithToken(token);
-      inviteFlow = false;
       if (!ok) await renderAcceptInvite(token);
+    });
+    document.getElementById("accept-switch")?.addEventListener("click", async (ev) => {
+      const btn = ev.currentTarget as HTMLButtonElement;
+      setBusy(btn, true, "Signing out…");
+      flash = null;
+      session = null;
+      profile = null;
+      try {
+        await supabase.auth.signOut({ scope: "local" });
+      } catch {
+        /* ignore */
+      }
+      await renderAcceptInvite(token);
     });
     return;
   }
@@ -1753,69 +1956,27 @@ async function renderAcceptInvite(token: string) {
       <div class="login__intro">
         <img class="login__mark" src="/mark-round.svg" width="60" height="60" alt="" />
         <span class="eyebrow">Engineering India · RBU Nagpur</span>
-        <h1>Create your admin account</h1>${flashHtml()}
-        <p class="muted">You were invited by the owner. Create your account with the invited email, then your access is granted instantly.</p>
+        <h1>Accept your invite</h1>${flashHtml()}
+        <p class="muted">Sign in with Google to accept the invite.</p>
       </div>
-      <form id="accept-form" class="login__form" novalidate>
-        <div class="field"><label for="ac-name">Full name</label><input id="ac-name" name="full_name" autocomplete="name" autocapitalize="words" placeholder="Your name"></div>
-        <div class="field"><label for="ac-email">Email address *</label><input id="ac-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" required placeholder="The email that was invited"></div>
-        <div class="field"><label for="ac-pass">Password *</label>
-          <div class="passwrap">
-            <input id="ac-pass" name="password" type="password" autocomplete="new-password" minlength="8" required placeholder="At least 8 characters">
-            <button class="passwrap__btn" type="button" data-toggle-pass="ac-pass" aria-label="Show password" aria-pressed="false"><svg width="20" height="20" aria-hidden="true"><use href="/icons.svg#eye"></use></svg></button>
-          </div>
-        </div>
-        <button class="btn btn--lg" type="submit">Create account &amp; accept invite</button>
-        <p class="muted login__note">Already have an account? <a href="${esc(location.pathname)}">Sign in</a>, then open the invite link again.</p>
-      </form>
+      <div class="login__form">
+        <button class="btn btn--lg btn--google" id="accept-google" type="button">
+          ${googleIcon()}<span>Continue with Google</span>
+        </button>
+        <button class="btn btn--ghost" id="accept-later" type="button">Not now</button>
+      </div>
     </div>`;
-  wirePasswordToggles(app);
-  const form = document.getElementById("accept-form") as HTMLFormElement | null;
-  form?.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const btn = form.querySelector<HTMLButtonElement>('button[type="submit"]');
-    if (btn?.disabled) return;
-    const fd = new FormData(form);
-    const password = String(fd.get("password") || "");
-    if (password.length < 8) {
-      setFlash("err", "Password must be at least 8 characters.");
+  document.getElementById("accept-later")?.addEventListener("click", dismissInvite);
+  const btn = document.getElementById("accept-google") as HTMLButtonElement | null;
+  btn?.addEventListener("click", async () => {
+    if (btn.disabled) return;
+    setBusy(btn, true, "Opening Google…");
+    const started = await startGoogleSignIn();
+    if (!started) {
       await renderAcceptInvite(token);
       return;
     }
-    setBusy(btn, true, "Creating account…");
-    inviteFlow = true;
-    let data: { session: Session | null } | null = null;
-    try {
-      const res = await supabase.auth.signUp({
-        email: String(fd.get("email") || "").trim(),
-        password,
-        options: { data: { full_name: String(fd.get("full_name") || "").trim() } },
-      });
-      if (res.error) {
-        inviteFlow = false;
-        setBusy(btn, false);
-        setFlash("err", res.error.message);
-        await renderAcceptInvite(token);
-        return;
-      }
-      data = res.data;
-    } catch {
-      inviteFlow = false;
-      setBusy(btn, false);
-      setFlash("err", "Network error. Check your connection and try again.");
-      await renderAcceptInvite(token);
-      return;
-    }
-    session = data.session;
-    if (!data.session) {
-      inviteFlow = false;
-      setFlash("err", "Account created. Confirm your email, sign in, then open the invite link again.");
-      await renderAcceptInvite(token);
-      return;
-    }
-    const ok = await acceptInviteWithToken(token);
-    inviteFlow = false;
-    if (!ok) await renderAcceptInvite(token);
+    setBusy(btn, false);
   });
 }
 
@@ -1880,26 +2041,60 @@ function finishBoot() {
 
 async function init() {
   startBootProgress();
-  const { data } = await supabase.auth.getSession();
+  const hashToken = (location.hash.match(/accept-invite=([a-fA-F0-9]+)/) || [])[1];
+  try {
+    pendingInviteToken = hashToken || localStorage.getItem(PENDING_INVITE_KEY);
+  } catch {
+    pendingInviteToken = hashToken || null;
+  }
+  if (hashToken) {
+    try {
+      localStorage.setItem(PENDING_INVITE_KEY, hashToken);
+    } catch {
+      /* storage may be unavailable */
+    }
+  }
+  inviteFlow = Boolean(pendingInviteToken);
+  void setupNativeAuth();
+
+  const { data, error } = await supabase.auth.getSession();
+  const params = new URLSearchParams(location.search);
+  const callbackError = params.get("error_description") || params.get("error");
+  if (callbackError) {
+    const message = /access_denied|denied|cancel/i.test(callbackError)
+      ? "Google sign in was cancelled."
+      : "Google sign in failed. Please try again.";
+    setFlash("err", message);
+  } else if (error) {
+    setFlash("err", "Google sign in could not be completed. Please try again.");
+    void supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
+  }
+  cleanAuthUrl();
   session = data.session;
-  const inviteToken = (location.hash.match(/accept-invite=([a-fA-F0-9]+)/) || [])[1];
-  if (inviteToken) inviteFlow = true; // keep the auth listener from overwriting the invite screen
-  supabase.auth.onAuthStateChange((_event, s) => {
-    session = s;
-    if (inviteFlow) return;
+  if (session && !isAllowedEmail(session.user.email)) {
+    session = null;
     profile = null;
-    flash = null;
-    void renderMain();
+    setFlash("err", DISALLOWED_MESSAGE);
+    try {
+      await supabase.auth.signOut({ scope: "local" });
+    } catch {
+      /* ignore */
+    }
+  }
+  supabase.auth.onAuthStateChange((event, s) => {
+    void onAuthEvent(event, s);
   });
   try {
     document.documentElement.classList.remove("is-ready");
-    if (inviteToken) {
-      await renderAcceptInvite(inviteToken);
+    if (pendingInviteToken) {
+      await renderAcceptInvite(pendingInviteToken);
       return;
     }
     await renderMain();
   } finally {
     finishBoot();
+    nativeAuthReady = true;
+    flushPendingNativeUrls();
   }
 }
 

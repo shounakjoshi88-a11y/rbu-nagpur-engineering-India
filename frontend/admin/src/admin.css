@@ -1182,6 +1182,12 @@ main {
   font-size: 1rem;
   padding-inline: 26px;
 }
+.btn--google .google-g {
+  display: block;
+  flex: none;
+  fill: initial;
+  stroke: none;
+}
 .btn--ghost {
   background: var(--paper);
   color: var(--ink);
@@ -2054,6 +2060,9 @@ textarea:focus-visible {
 }
 
 /* ---------- login / invite screens ---------- */
+html.is-auth .top {
+  display: none;
+}
 .login {
   max-width: 920px;
   margin: 4vh auto 0;
