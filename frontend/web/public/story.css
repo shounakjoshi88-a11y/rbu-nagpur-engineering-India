@@ -1916,6 +1916,15 @@ html[data-page="about"] .quote .brand-icon {
   margin: 6px 0 10px 18px;
 }
 
+/* Mobile: crop the canopy art at the left root bundle's tips (75.6% of the
+   image height) so the static roots end flush with the box bottom, exactly
+   where the animated vine emerges on the rail below. */
+@media (max-width: 740px) {
+  .canopy {
+    background-size: 100% 132.3%;
+  }
+}
+
 .closing-vine {
   height: 120px;
   width: auto;
