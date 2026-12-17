@@ -63,7 +63,7 @@ async function api<T>(path: string, method = "GET", body?: unknown): Promise<{ s
     method,
     headers: {
       Authorization: `Bearer ${session.access_token}`,
-      "Content-Type": "application/json",
+      ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
     },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
