@@ -2063,6 +2063,14 @@ textarea:focus-visible {
 html.is-auth .top {
   display: none;
 }
+@media (max-width: 760px) {
+  html.is-auth main {
+    padding-top: calc(clamp(64px, 11vh, 120px) + env(safe-area-inset-top, 0px));
+  }
+  html.is-auth .login {
+    margin-top: 0;
+  }
+}
 .login {
   max-width: 920px;
   margin: 4vh auto 0;
