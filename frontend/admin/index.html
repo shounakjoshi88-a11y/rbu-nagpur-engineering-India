@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>EI Admin — Engineering India RBU Nagpur</title>
+    <title>EI Admin - Engineering India RBU Nagpur</title>
     <meta name="theme-color" content="#faf9f5" />
     <meta name="color-scheme" content="light" />
     <meta
@@ -19,33 +19,29 @@
     <link rel="stylesheet" href="/src/admin.css" />
   </head>
   <body>
-    <div class="boot" id="boot" aria-hidden="true">
-      <span class="boot__wash"></span>
-      <span class="boot__grain"></span>
-      <div class="boot__stage">
-        <div class="boot__emblem">
-          <span class="boot__glow"></span>
-          <span class="boot__orbit"></span>
-          <img class="boot__mark" src="/mark.svg" width="136" height="136" alt="" />
-        </div>
-        <div class="boot__copy">
-          <span class="boot__word">EI Admin</span>
-          <span class="boot__sub">
-            <i></i>
-            <span>Engineering India</span>
-            <b>·</b>
-            <span>RBU Nagpur</span>
-            <i></i>
+    <div class="boot" id="boot">
+      <canvas
+        id="boot-canvas"
+        role="img"
+        aria-label="A paper boat sailing across paper waves toward a little lighthouse island"
+      ></canvas>
+      <header class="boot__head">
+        <div class="boot__lockup">
+          <img class="boot__mark" src="/mark-round.svg" width="60" height="60" alt="" />
+          <span class="boot__word">
+            <b>EI Admin</b>
+            <small>Engineering India · RBU Nagpur</small>
           </span>
-          <span class="boot__bar"><span></span></span>
-          <span class="boot__note">Opening the chapter desk</span>
         </div>
-      </div>
+        <h1 id="boot-title">Setting sail</h1>
+        <p id="boot-line" aria-live="polite"></p>
+      </header>
+      <footer class="boot__pct" id="boot-pct" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">0%</footer>
     </div>
     <header class="top">
       <div class="wrap top__row">
         <div class="brand">
-          <img class="brand__mark" src="/mark.svg" width="42" height="42" alt="" />
+          <img class="brand__mark" src="/mark-round.svg" width="42" height="42" alt="" />
           <span class="brand__text">
             EI Admin
             <small>Engineering India · RBU Nagpur</small>

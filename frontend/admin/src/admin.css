@@ -847,23 +847,25 @@ button {
 }
 
 /* ---------- app-open boot stage ----------
-   Picks up from the native splash tile: same paper field, same ink-green
-   mark at the vertical centre, then adds the typography, orbit and progress
-   hairline while the session and first view settle. */
+   Paper Dash: a paper boat (with the EI tile printed on its mainsail) rides
+   paper-cut waves toward a lighthouse island while the session and first
+   view settle. Progress is driven by real readiness via mountPaperDash(). */
 #boot {
   position: fixed;
   inset: 0;
   z-index: 100;
   display: block;
   overflow: hidden;
-  background: var(--paper);
+  isolation: isolate;
+  background: #faf9f5;
+  color: #152420;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
   transition:
-    opacity 0.55s var(--ease),
-    visibility 0.55s var(--ease);
-  animation: bootAutoHide 0.45s var(--ease) 8s forwards;
+    opacity 0.58s var(--ease),
+    visibility 0.58s var(--ease);
+  animation: bootAutoHide 0.5s var(--ease) 9s forwards;
 }
 html.is-booting #boot {
   opacity: 1;
@@ -876,280 +878,148 @@ html.is-booting #boot {
     visibility: hidden;
   }
 }
-.boot__wash {
+#boot canvas {
   position: absolute;
   inset: 0;
-  background:
-    radial-gradient(360px 330px at 50% 48%, rgb(217 119 87 / 0.16), transparent 69%),
-    radial-gradient(880px 520px at 10% -8%, rgb(21 36 32 / 0.055), transparent 70%),
-    radial-gradient(760px 460px at 92% 108%, rgb(146 67 46 / 0.07), transparent 72%);
-}
-.boot__wash::before,
-.boot__wash::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  border: 1px solid rgb(21 36 32 / 0.05);
-  transform: translate(-50%, -50%);
-  animation: bootRing 1.1s var(--ease) both;
-}
-.boot__wash::before {
-  width: min(72vmin, 470px);
-}
-.boot__wash::after {
-  width: min(112vmin, 740px);
-  border-color: rgb(21 36 32 / 0.035);
-}
-.boot__grain {
-  position: absolute;
-  inset: 0;
-  opacity: 0.32;
-  mix-blend-mode: multiply;
-  pointer-events: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.2'/%3E%3C/svg%3E");
-}
-.boot__stage {
-  position: relative;
-  z-index: 2;
   width: 100%;
   height: 100%;
-  display: grid;
-  grid-template-rows: 1fr auto 1fr;
-  justify-items: center;
-  padding: env(safe-area-inset-top) 24px env(safe-area-inset-bottom);
-  transition: transform 0.65s var(--ease);
-}
-html:not(.is-booting) .boot__stage {
-  transform: scale(1.045);
-}
-.boot__emblem {
-  grid-row: 2;
-  position: relative;
-  width: 136px;
-  height: 136px;
-  display: grid;
-  place-items: center;
-}
-.boot__emblem::before {
-  content: "";
-  position: absolute;
-  inset: -9px;
-  border-radius: 39px;
-  border: 1px solid rgb(21 36 32 / 0.09);
-  animation: bootFrame 1.2s var(--ease) both;
-}
-.boot__glow {
-  position: absolute;
-  width: 264px;
-  height: 264px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgb(217 119 87 / 0.34), rgb(217 119 87 / 0.09) 46%, transparent 70%);
-  animation: bootGlow 3.8s ease-in-out infinite;
-}
-.boot__orbit {
-  position: absolute;
-  inset: -27px;
-  border-radius: 50%;
-  border: 1px solid rgb(21 36 32 / 0.1);
-  animation: bootSpin 3s linear infinite;
-}
-.boot__orbit::before {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: -5px;
-  width: 10px;
-  height: 10px;
-  margin-left: -5px;
-  border-radius: 50%;
-  background: var(--sun);
-  box-shadow:
-    0 0 0 4px rgb(217 119 87 / 0.16),
-    0 0 16px rgb(217 119 87 / 0.55);
-}
-.boot__mark {
-  position: relative;
-  z-index: 2;
   display: block;
-  width: 136px;
-  height: 136px;
-  border-radius: 30px;
-  filter:
-    drop-shadow(0 22px 26px rgb(21 36 32 / 0.26))
-    drop-shadow(0 5px 8px rgb(21 36 32 / 0.18));
-  animation: bootMark 0.85s var(--spring) both;
+  touch-action: manipulation;
+  cursor: pointer;
 }
-.boot__copy {
-  grid-row: 3;
-  align-self: start;
-  margin-top: 38px;
-  display: grid;
-  justify-items: center;
+.boot__head {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  top: calc(4.4vh + env(safe-area-inset-top, 0px));
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   text-align: center;
-  min-width: 0;
+  pointer-events: none;
 }
-.boot__word {
-  font: 600 2.2rem/1 Newsreader, Georgia, serif;
-  letter-spacing: -0.035em;
-  color: var(--ink);
-  animation: bootRise 0.7s 0.14s var(--ease) both;
-}
-.boot__sub {
+.boot__lockup {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-  margin-top: 12px;
-  font: 700 0.6rem/1.3 Geist, sans-serif;
-  letter-spacing: 0.19em;
-  text-transform: uppercase;
-  color: var(--accent);
-  animation: bootRise 0.7s 0.22s var(--ease) both;
+  gap: 12px;
+  text-align: left;
 }
-.boot__sub i {
+.boot__mark {
   flex: none;
-  width: 22px;
-  height: 1px;
-  background: currentColor;
-  opacity: 0.42;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  box-shadow:
+    0 12px 24px rgb(21 36 32 / 0.28),
+    0 2px 5px rgb(21 36 32 / 0.2);
 }
-.boot__sub b {
-  font-weight: 700;
-  opacity: 0.65;
+.boot__word {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
-.boot__bar {
-  position: relative;
-  display: block;
-  width: 172px;
-  height: 3px;
-  margin-top: 22px;
-  border-radius: 99px;
-  background: rgb(21 36 32 / 0.09);
-  overflow: hidden;
-  animation: bootRise 0.7s 0.3s var(--ease) both;
+.boot__word b {
+  font: 650 1.5rem/1 Newsreader, Georgia, serif;
+  letter-spacing: -0.03em;
+  color: #152420;
 }
-.boot__bar span {
+.boot__word small {
+  font: 720 0.58rem/1 Geist, sans-serif;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: #6b5345;
+  white-space: nowrap;
+}
+.boot__head h1 {
+  margin: 14px 0 0;
+  font: 700 clamp(34px, 5.8vh, 52px)/1.08 Newsreader, Georgia, serif;
+  letter-spacing: -0.028em;
+  color: #152420;
+  text-wrap: balance;
+}
+.boot__head p {
+  margin: 8px auto 0;
+  max-width: 330px;
+  min-height: 50px;
+  font: 500 1.02rem/1.5 Geist, system-ui, sans-serif;
+  letter-spacing: -0.005em;
+  color: #4a3a32;
+  text-wrap: balance;
+  transition:
+    opacity 0.25s,
+    transform 0.25s;
+}
+.boot__head p.out {
+  opacity: 0;
+  transform: translateY(6px);
+}
+.boot__pct {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 42%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, var(--sun), var(--accent));
-  box-shadow: 0 0 10px rgb(217 119 87 / 0.45);
-  animation: bootSweep 1.15s cubic-bezier(0.55, 0, 0.25, 1) infinite;
-}
-.boot__note {
-  margin-top: 14px;
-  font: 500 0.72rem/1.4 Geist, sans-serif;
-  letter-spacing: 0.03em;
-  color: var(--muted);
-  animation:
-    bootRise 0.7s 0.36s var(--ease) both,
-    bootBreathe 2.8s 1.2s ease-in-out infinite;
-}
-@keyframes bootSpin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@keyframes bootMark {
-  from {
-    opacity: 0;
-    transform: scale(0.7) rotate(-7deg);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes bootFrame {
-  from {
-    opacity: 0;
-    transform: scale(0.84);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes bootRing {
-  from {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(0.9);
-  }
-  to {
-    opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
-  }
-}
-@keyframes bootGlow {
-  0%,
-  100% {
-    opacity: 0.72;
-    transform: scale(0.94);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.06);
-  }
-}
-@keyframes bootRise {
-  from {
-    opacity: 0;
-    transform: translateY(9px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes bootBreathe {
-  0%,
-  100% {
-    opacity: 0.82;
-  }
-  50% {
-    opacity: 0.5;
-  }
-}
-@keyframes bootSweep {
-  from {
-    transform: translateX(-110%);
-  }
-  to {
-    transform: translateX(340%);
-  }
+  left: 24px;
+  right: 24px;
+  bottom: calc(4vh + env(safe-area-inset-bottom, 0px));
+  z-index: 1;
+  text-align: center;
+  pointer-events: none;
+  color: #fff;
+  font: 700 clamp(46px, 8.6vh, 60px)/1 Newsreader, Georgia, serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  text-shadow: 0 4px 0 rgb(80 30 15 / 0.25);
 }
 @media (min-width: 720px) {
-  .boot__emblem,
-  .boot__mark {
-    width: 160px;
-    height: 160px;
+  .boot__head {
+    top: calc(5vh + env(safe-area-inset-top, 0px));
   }
   .boot__mark {
-    border-radius: 36px;
+    width: 64px;
+    height: 64px;
   }
-  .boot__emblem::before {
-    border-radius: 45px;
+  .boot__word b {
+    font-size: 1.62rem;
   }
-  .boot__orbit {
-    inset: -32px;
+  .boot__word small {
+    font-size: 0.62rem;
   }
-  .boot__glow {
-    width: 310px;
-    height: 310px;
+  .boot__head h1 {
+    margin-top: 16px;
   }
-  .boot__word {
-    font-size: 2.6rem;
+  .boot__head p {
+    max-width: 400px;
+    font-size: 1.08rem;
   }
-  .boot__copy {
-    margin-top: 44px;
+}
+@media (max-height: 700px) {
+  .boot__head {
+    top: calc(3.4vh + env(safe-area-inset-top, 0px));
   }
-  .boot__bar {
-    width: 192px;
+  .boot__lockup {
+    gap: 10px;
+  }
+  .boot__mark {
+    width: 50px;
+    height: 50px;
+  }
+  .boot__word b {
+    font-size: 1.32rem;
+  }
+  .boot__word small {
+    font-size: 0.52rem;
+    letter-spacing: 0.12em;
+  }
+  .boot__head h1 {
+    margin-top: 10px;
+    font-size: clamp(30px, 5.4vh, 42px);
+  }
+  .boot__head p {
+    margin-top: 6px;
+    min-height: 44px;
+    font-size: 0.95rem;
+  }
+  .boot__pct {
+    bottom: calc(3vh + env(safe-area-inset-bottom, 0px));
+    font-size: clamp(40px, 8vh, 54px);
   }
 }
 
@@ -1173,7 +1043,7 @@ html:not(.is-booting) .boot__stage {
   flex: none;
   width: 42px !important;
   height: 42px !important;
-  border-radius: 11px;
+  border-radius: 50%;
   box-shadow: 0 6px 16px rgb(21 36 32 / 0.22);
   mix-blend-mode: normal !important;
 }
@@ -2230,7 +2100,7 @@ textarea:focus-visible {
   display: block;
   width: 58px;
   height: 58px;
-  border-radius: 15px;
+  border-radius: 50%;
   margin-bottom: 24px;
   box-shadow: 0 14px 28px rgb(21 36 32 / 0.22);
 }
@@ -2348,7 +2218,7 @@ textarea:focus-visible {
   width: 46px;
   height: 46px;
   padding: 2px;
-  border-radius: 15px;
+  border-radius: 50%;
   background: var(--paper);
   box-shadow: 0 6px 16px rgb(0 0 0 / 0.25);
 }
@@ -2356,7 +2226,7 @@ textarea:focus-visible {
   display: block;
   width: 42px;
   height: 42px;
-  border-radius: 12px;
+  border-radius: 50%;
 }
 .heads-up__body {
   position: relative;
@@ -2564,7 +2434,7 @@ textarea:focus-visible {
   .login__mark {
     width: 48px;
     height: 48px;
-    border-radius: 13px;
+    border-radius: 50%;
     margin-bottom: 18px;
   }
   .login__intro h1 {
@@ -2590,7 +2460,7 @@ textarea:focus-visible {
   .brand__mark {
     width: 38px !important;
     height: 38px !important;
-    border-radius: 10px;
+    border-radius: 50%;
   }
   .brand {
     font-size: clamp(1.05rem, 4.8vw, 1.24rem);
@@ -2751,18 +2621,22 @@ textarea:focus-visible {
   .types button svg {
     display: none;
   }
-  .boot__word {
-    font-size: 1.9rem;
+  .boot__lockup {
+    gap: 10px;
   }
-  .boot__sub {
-    gap: 7px;
-    letter-spacing: 0.15em;
+  .boot__mark {
+    width: 52px;
+    height: 52px;
   }
-  .boot__sub i {
-    width: 14px;
+  .boot__word b {
+    font-size: 1.36rem;
   }
-  .boot__bar {
-    width: 148px;
+  .boot__word small {
+    font-size: 0.52rem;
+    letter-spacing: 0.12em;
+  }
+  .boot__head p {
+    font-size: 0.95rem;
   }
   .heads-up__title {
     font-size: 0.9rem;
@@ -2774,17 +2648,6 @@ textarea:focus-visible {
 
 @media (prefers-reduced-motion: reduce) {
   #boot,
-  .boot__wash::before,
-  .boot__wash::after,
-  .boot__emblem::before,
-  .boot__glow,
-  .boot__orbit,
-  .boot__mark,
-  .boot__word,
-  .boot__sub,
-  .boot__bar,
-  .boot__bar span,
-  .boot__note,
   html.is-ready .brand__mark,
   .tabbody > *,
   .tabs .tab,
@@ -2795,19 +2658,12 @@ textarea:focus-visible {
   #heads-up.show .heads-up__bar {
     animation: none !important;
   }
+  .boot__head p,
   #heads-up,
   button {
     transition: none !important;
   }
   .heads-up__bar {
-    display: none;
-  }
-  .boot__bar span {
-    width: 62%;
-    transform: none;
-    opacity: 0.85;
-  }
-  .boot__orbit {
     display: none;
   }
 }

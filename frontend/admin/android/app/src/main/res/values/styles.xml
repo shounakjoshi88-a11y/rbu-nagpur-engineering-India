@@ -24,8 +24,9 @@
     </style>
 
     <!-- Launch theme powered by androidx.core:core-splashscreen.
-         Paper field + ink-green EI Admin tile; hands off on first frame to the
-         WebView boot stage, which repeats the same tile at the same centre. -->
+         Paper field + round ink-green EI Admin mark; hands off on first frame
+         to the WebView Paper Dash boot stage, which starts on the same paper
+         tone and sails the boat in before revealing the app. -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/splash_background</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_mark</item>

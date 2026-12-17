@@ -16,9 +16,10 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        // Paper field + branded tile splash. It dismisses on the first drawn
-        // frame and hands off to the WebView boot stage, which paints the same
-        // tile at the same centre before revealing the app.
+        // Paper field + round EI mark splash. It dismisses on the first drawn
+        // frame and hands off to the WebView Paper Dash boot stage, which
+        // starts on the same paper tone and sails the boat in before revealing
+        // the app.
         SplashScreen.installSplashScreen(this);
 
         super.onCreate(savedInstanceState);

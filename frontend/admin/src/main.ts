@@ -2,6 +2,7 @@ import { createClient, type Session } from "@supabase/supabase-js";
 import { Capacitor } from "@capacitor/core";
 import { Camera, CameraResultType, CameraSource } from "@capacitor/camera";
 import { processImage, uploadProcessed, type ImageKind, type ProcessedImage } from "./images";
+import { mountPaperDash, type PaperDashHandle } from "./boot";
 
 const SUPABASE_URL =
   import.meta.env.VITE_SUPABASE_URL || "https://oyqaczokmcryycxbwjia.supabase.co";
@@ -35,6 +36,43 @@ let flash: { kind: "ok" | "err"; text: string } | null = null;
 let visibilityBound = false;
 let tabRender = 0;
 let bootFinished = false;
+let bootProgressTimer = 0;
+let bootProgressValue = 0;
+
+// Paper Dash is mounted before init() so the first boot frame already shows
+// the boat sailing instead of Paper Dash's built-in demo loop.
+const paperDash: PaperDashHandle | null = (() => {
+  const canvas = document.getElementById("boot-canvas") as HTMLCanvasElement | null;
+  const title = document.getElementById("boot-title");
+  const line = document.getElementById("boot-line");
+  const pct = document.getElementById("boot-pct");
+  if (!canvas || !title || !line || !pct) return null;
+  try {
+    const dash = mountPaperDash(canvas, { title, line, pct });
+    dash.set(0);
+    return dash;
+  } catch {
+    return null;
+  }
+})();
+
+function setBootProgress(value: number) {
+  const next = Math.min(100, Math.max(bootProgressValue, value));
+  bootProgressValue = next;
+  paperDash?.set(next);
+}
+
+function startBootProgress() {
+  if (bootProgressTimer) return;
+  setBootProgress(7);
+  bootProgressTimer = window.setInterval(() => {
+    // Ease toward 92% while the session and first view load; finishBoot()
+    // sends the boat the last stretch to the island before the fade.
+    const gap = 92 - bootProgressValue;
+    if (gap <= 0.4) return;
+    setBootProgress(bootProgressValue + Math.max(0.6, gap * 0.085));
+  }, 105);
+}
 
 const app = document.getElementById("app")!;
 const topActions = document.getElementById("top-actions")!;
@@ -135,7 +173,7 @@ function buildHeadsUp() {
   el.setAttribute("aria-live", "polite");
   el.innerHTML = `<div class="heads-up__card" id="heads-up-card">
       <span class="heads-up__glow" aria-hidden="true"></span>
-      <span class="heads-up__mark"><img src="/mark.svg" alt="" width="42" height="42"></span>
+      <span class="heads-up__mark"><img src="/mark-round.svg" alt="" width="42" height="42"></span>
       <span class="heads-up__body">
         <span class="heads-up__meta"><span class="heads-up__app">EI Admin</span><span class="heads-up__dot" aria-hidden="true"></span><span class="heads-up__when">now</span></span>
         <span class="heads-up__title"></span>
@@ -480,7 +518,7 @@ function renderLogin() {
   app.innerHTML = `
     <div class="login">
       <div class="login__intro">
-        <img class="login__mark" src="/mark.svg" width="60" height="60" alt="" />
+        <img class="login__mark" src="/mark-round.svg" width="60" height="60" alt="" />
         <span class="eyebrow">Engineering India · RBU Nagpur</span>
         <h1>Welcome back</h1>
         ${flashHtml()}
@@ -1689,7 +1727,7 @@ async function renderAcceptInvite(token: string) {
     viewEl().innerHTML = `
       <div class="login login--single">
         <div class="login__intro">
-          <img class="login__mark" src="/mark.svg" width="60" height="60" alt="" />
+          <img class="login__mark" src="/mark-round.svg" width="60" height="60" alt="" />
           <span class="eyebrow">Engineering India · RBU Nagpur</span>
           <h1>Accept your invite</h1>${flashHtml()}
           <p class="muted">You are signed in as ${esc(session.user.email || "")}. Accepting will set your role from the invite.</p>
@@ -1713,7 +1751,7 @@ async function renderAcceptInvite(token: string) {
   viewEl().innerHTML = `
     <div class="login login--single">
       <div class="login__intro">
-        <img class="login__mark" src="/mark.svg" width="60" height="60" alt="" />
+        <img class="login__mark" src="/mark-round.svg" width="60" height="60" alt="" />
         <span class="eyebrow">Engineering India · RBU Nagpur</span>
         <h1>Create your admin account</h1>${flashHtml()}
         <p class="muted">You were invited by the owner. Create your account with the invited email, then your access is granted instantly.</p>
@@ -1786,26 +1824,62 @@ async function renderAcceptInvite(token: string) {
 function finishBoot() {
   if (bootFinished) return;
   bootFinished = true;
+
   const reveal = () => {
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
         document.documentElement.classList.remove("is-booting");
         document.documentElement.classList.add("is-ready");
         (window as unknown as { __EI_READY__: boolean }).__EI_READY__ = true;
+        // Native shell starts with light system-bar icons on the dark boot
+        // stage; flip to the paper palette as the app fades in.
+        try {
+          (window as unknown as { EIBoot?: { setPaperUi?: () => void } }).EIBoot?.setPaperUi?.();
+        } catch {
+          /* browser PWA: no native bridge */
+        }
+        // Let the last frame (paper confetti) stay painted through the fade,
+        // then stop the canvas loop so nothing burns battery behind the app.
+        if (paperDash) window.setTimeout(() => paperDash.stop(), 1000);
       });
     });
   };
+
+  // Boat reaches the island and pops the paper confetti before the handoff.
+  const land = () => {
+    window.clearInterval(bootProgressTimer);
+    bootProgressTimer = 0;
+    if (!paperDash) {
+      setBootProgress(100);
+      window.setTimeout(reveal, 240);
+      return;
+    }
+    let landed = false;
+    const onDone = () => {
+      if (landed) return;
+      landed = true;
+      window.removeEventListener("paperdash:done", onDone);
+      window.setTimeout(reveal, 320);
+    };
+    window.addEventListener("paperdash:done", onDone);
+    setBootProgress(100);
+    // Failsafe: if rAF is throttled (hidden tab / low-power webview), still
+    // reveal the app instead of sitting on the boot stage.
+    window.setTimeout(onDone, 1600);
+  };
+
   // Wait briefly for the webfonts so the first painted screen never swaps
-  // typography under the boot emblem. A short cap keeps slow networks snappy.
+  // typography under the boat. A short cap keeps slow networks snappy.
   const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
   if (fonts?.ready) {
-    void Promise.race([fonts.ready, new Promise<void>((resolve) => setTimeout(resolve, 450))]).then(reveal, reveal);
+    void Promise.race([fonts.ready, new Promise<void>((resolve) => setTimeout(resolve, 450))]).then(land, land);
   } else {
-    setTimeout(reveal, 60);
+    window.setTimeout(land, 60);
   }
 }
 
 async function init() {
+  startBootProgress();
   const { data } = await supabase.auth.getSession();
   session = data.session;
   const inviteToken = (location.hash.match(/accept-invite=([a-fA-F0-9]+)/) || [])[1];
