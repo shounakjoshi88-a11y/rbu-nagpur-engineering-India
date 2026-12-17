@@ -105,7 +105,7 @@ function mountRoots(el, width = 96) {
     const mobile = matchMedia('(max-width: 740px)').matches;
     const w = mobile ? 56 : width;
     clip.style.left = mobile ? '38px' : '50%';
-    clip.style.top = mobile ? '-24px' : '-36px';
+    clip.style.top = mobile ? '-44px' : '-36px';
     clip.style.width = w + 'px';
     clip.style.marginLeft = -w / 2 + 'px';
     return w;
@@ -114,13 +114,18 @@ function mountRoots(el, width = 96) {
   // canopy's bottom edge, svg y=36) lands exactly on a static strand end.
   // Fractions measured from bough.webp: where its strands end along the width.
   const alignToCanopy = () => {
-    if (matchMedia('(max-width: 740px)').matches) return;
     const canopy = document.querySelector('.canopy');
     const svg = clip.querySelector('svg');
     if (!canopy || !svg) return;
+    const mobile = matchMedia('(max-width: 740px)').matches;
+    const emergeY = mobile ? 44 : 36;
     const cr = canopy.getBoundingClientRect();
     const clipRect = clip.getBoundingClientRect();
-    const fracs = [.4911, .4922, .4957, .5063, .5089];
+    // Desktop: central cluster strand ends. Mobile: the strand ends in the
+    // left region above the rail (three strands share the main left bundle).
+    const fracs = mobile
+      ? [.031, .0582, .126, .126, .126]
+      : [.4911, .4922, .4957, .5063, .5089];
     const strands = [...svg.querySelectorAll('g[data-strand]')].map((g) => {
       const p = g.querySelector('path');
       try {
@@ -129,8 +134,8 @@ function mountRoots(el, width = 96) {
         let prev = p.getPointAtLength(0);
         for (let s = len / 200; s <= len; s += len / 200) {
           const pt = p.getPointAtLength(s);
-          if (pt.y >= 36) {
-            const t = (36 - prev.y) / Math.max(1e-6, pt.y - prev.y);
+          if (pt.y >= emergeY) {
+            const t = (emergeY - prev.y) / Math.max(1e-6, pt.y - prev.y);
             return { g, x36: prev.x + (pt.x - prev.x) * t };
           }
           prev = pt;
