@@ -74,7 +74,7 @@ function rootsSVG(H, W = 72) {
   const path = (pts, w, col) => `<path d="M${pts.map((p) => f(p[0]) + " " + f(p[1])).join("L")}" stroke="${col}" stroke-width="${w}"/>`;
   let out = "";
   // [width, spread, colour]
-  [[3, .25, '#4a3426'], [3.4, .6, '#6b4a33'], [1.5, .85, '#4a3426'], [1.2, 1, '#8a6346'], [.9, .75, '#6b4a33']]
+  [[3, .25, '#4a3426'], [2, .6, '#6b4a33'], [1.5, .85, '#4a3426'], [1.2, 1, '#8a6346'], [.9, .75, '#6b4a33']]
     .forEach(([w, spread, col], i) => {
       const a = rnd() * 7, b = rnd() * 7, pts = [];
       const x = (y) => mid + W * .24 * spread * (.75 * Math.sin(y / 62 + i * 1.26 + Math.sin(y / 210 + a)) + .25 * Math.sin(y / 23 + b));
