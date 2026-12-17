@@ -1,0 +1,478 @@
+# Authentication, access control and accounts
+
+EI Admin uses Google sign-in through Supabase Auth. There are no passwords, no password reset
+emails and no public accounts on the website. Only Google accounts on the `rbunagpur.in` domain
+can use the admin system, and that rule is enforced in the client for fast feedback, in the
+Fastify API on every request, and in PostgreSQL as the final authority.
+
+## Summary of rules
+
+| Rule | Where it is enforced |
+|---|---|
+| Only `@rbunagpur.in` email addresses | Admin client check, API middleware, `auth.users` trigger, `is_allowed_user()` and restrictive RLS |
+| Owner role bootstrapped for `25joshiss_1@rbunagpur.in` | `owner_emails` table and `handle_new_user()` trigger |
+| Legacy non-institutional owner account disabled | Migration `20261217090000_auth_domain_guard.sql` demoted it to `user`; API and RLS reject it |
+| Banned accounts lose all access | `bans` table, `api_identity()` RPC, `is_allowed_user()` and restrictive RLS |
+| New admins join only through an invite or an Owner role change | `invites` table, `accept_invite()` RPC, `guard_role_change` trigger |
+| Roles cannot be changed by non-owners | `guard_role_change` trigger and API role checks |
+| No service-role key anywhere | Architecture rule; only the publishable key is used by clients and API |
+
+## Google Cloud and Supabase setup
+
+EI Admin reuses the existing rbu-pyq Google OAuth client instead of creating a new consent
+screen. The client ID is:
+
+```text
+873037976099-ig9kr505qa8m39ihmtkp87jak2ioc5hj.apps.googleusercontent.com
+```
+
+The client secret is not stored in this repository and must never be committed or placed in any
+`VITE_*` variable.
+
+### 1. Google Cloud Console
+
+Open the Google Cloud project that owns the rbu-pyq OAuth client, go to APIs and Services >
+Credentials > OAuth 2.0 Client IDs, open the web client, and add this authorised redirect URI:
+
+```text
+https://oyqaczokmcryycxbwjia.supabase.co/auth/v1/callback
+```
+
+Keep the existing rbu-pyq redirect URIs and the existing client ID and secret.
+
+### 2. Supabase project `oyqaczokmcryycxbwjia`
+
+Go to Authentication > Providers > Google:
+
+1. Enable the Google provider.
+2. Paste the same client ID and client secret used by rbu-pyq.
+3. Save.
+
+Go to Authentication > URL Configuration:
+
+| Setting | Value |
+|---|---|
+| Site URL | `https://rbu-nagpur-admin.vercel.app` |
+| Redirect URL | `https://rbu-nagpur-admin.vercel.app/**` |
+| Redirect URL | `https://rbu-nagpur-admin.vercel.app` |
+| Redirect URL | `http://localhost:5173/**` |
+| Redirect URL | `http://localhost:5174/**` |
+| Redirect URL | `http://127.0.0.1:5173/**` |
+| Redirect URL | `http://127.0.0.1:5174/**` |
+| Redirect URL | `in.rbu.eiadmin://auth-callback` |
+
+The wildcard entries are convenient for local development ports. Production only needs the admin
+origin and the Android custom scheme. The Android redirect uses a custom URL scheme, so Supabase
+accepts it as an allowlisted redirect URL without an HTTP wildcard.
+
+### 3. Verify the provider
+
+A quick check from any machine:
+
+```powershell
+$url = "https://oyqaczokmcryycxbwjia.supabase.co/auth/v1/authorize?provider=google&redirect_to=https://rbu-nagpur-admin.vercel.app"
+try {
+  $r = Invoke-WebRequest -Uri $url -MaximumRedirection 0 -ErrorAction Stop
+  $r.StatusCode
+} catch {
+  $_.Exception.Response.StatusCode.value__
+  $_.ErrorDetails.Message
+}
+```
+
+When the provider is enabled and configured, the endpoint responds with HTTP 302 and a
+`Location` header pointing at Google. Before enablement it returns HTTP 400 with:
+
+```json
+{"code":400,"error_code":"validation_failed","msg":"Unsupported provider: provider is not enabled"}
+```
+
+## Web sign-in flow (admin PWA)
+
+`frontend/admin/src/main.ts` creates the Supabase client with:
+
+```ts
+createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  auth: {
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: true,
+    flowType: "pkce",
+  },
+});
+```
+
+Flow:
+
+1. The user taps **Continue with Google** on the login card.
+2. `startGoogleSignIn()` calls `supabase.auth.signInWithOAuth` with `provider: "google"`.
+   `redirectTo` is `${location.origin}${location.pathname}`.
+   Query parameters are `hd=rbunagpur.in` and `prompt=select_account`.
+   The `hd` parameter is only a Google account chooser hint. It is not a security boundary.
+3. Supabase redirects the browser to Google. Google returns to
+   `https://oyqaczokmcryycxbwjia.supabase.co/auth/v1/callback` with an authorization code.
+4. Supabase redirects back to the admin origin with a PKCE `?code=...`.
+5. Because `detectSessionInUrl` is true, `supabase.auth.getSession()` in `init()` exchanges the
+   code for a session. `onAuthStateChange` also fires as the session settles.
+6. `cleanAuthUrl()` removes `code`, `error`, `error_code`, `error_description` and `state` from the
+   address bar with `history.replaceState`.
+7. The client checks `session.user.email` against `rbunagpur.in`. A disallowed session is cleared
+   locally and the message `Use your @rbunagpur.in Google account.` is shown.
+8. With a valid session, `renderMain()` calls `GET /me`. A 401 or 403 response signs the user out
+   locally and shows the API error, such as a ban reason.
+
+The client domain check exists only to give immediate feedback after the redirect. Every API call
+and every database access checks the domain again.
+
+## Android sign-in flow (EI Admin app)
+
+The Android app runs inside Capacitor and cannot use a normal in-page redirect to an HTTP origin.
+It uses a Chrome Custom Tab plus a custom-scheme deep link.
+
+1. `startGoogleSignIn()` detects `Capacitor.isNativePlatform()`.
+2. It calls `supabase.auth.signInWithOAuth` with `skipBrowserRedirect: true` and
+   `redirectTo: "in.rbu.eiadmin://auth-callback"`.
+3. Supabase JS returns an authorization URL instead of navigating.
+4. The app opens that URL with `Browser.open({ url })` from `@capacitor/browser`, which shows a
+   Chrome Custom Tab.
+5. Supabase's callback redirects to `in.rbu.eiadmin://auth-callback?code=...`.
+6. Android matches the intent filter in `AndroidManifest.xml` (`scheme="in.rbu.eiadmin"`,
+   `host="auth-callback"`, action `VIEW`, categories `DEFAULT` and `BROWSABLE`) and brings the
+   single-task `MainActivity` to the front.
+7. `setupNativeAuth()` registers `App.addListener("appUrlOpen", ...)` and also checks
+   `App.getLaunchUrl()` for a cold launch from the deep link.
+8. Incoming URLs received before setup completes are queued in `pendingNativeUrls` and flushed once
+   `nativeAuthReady` becomes true.
+9. `handleAuthCallbackUrl()` de-duplicates by full URL (`handledAuthUrls`) and by code
+   (`handledAuthCodes`), closes the Custom Tab with `Browser.close()`, reads `error` or
+   `code` from the URL and calls `supabase.auth.exchangeCodeForSession(code)`.
+10. Success is handled by `onAuthStateChange` (`SIGNED_IN`), which loads `/me` and the panel.
+
+On the Supabase side, the same rbu-pyq Google client and callback URI are used. The custom scheme
+is only the final redirect back to the app.
+
+## What the API does with a token
+
+Every authenticated request passes through `authenticate` in `backend/src/middleware/auth.ts`:
+
+1. Read `Authorization: Bearer <token>`. Missing token returns 401 `Missing access token`.
+2. Create a Supabase client carrying that token and call `auth.getUser(token)`. Invalid or
+   expired tokens return 401 `Invalid or expired token`.
+3. Check `isAllowedEmail(user.email)` using the allowlist `ALLOWED_EMAIL_DOMAINS = ["rbunagpur.in"]`.
+   This runs before any profile or role lookup. Failure returns 403
+   `Use your @rbunagpur.in Google account.`
+4. Call the security-definer RPC `api_identity()` with the user's token. The RPC returns `allowed`,
+   `banned`, `banned_reason` and `role` based on the real `auth.users` email, the `profiles` row
+   and any active `bans` row. If the RPC fails, the API returns 401 `Invalid or expired session`.
+   If `allowed` is not true, it returns the domain message. If `banned` is true, it returns 403
+   with the stored ban reason or `Your account has been banned.`
+5. Load `profiles` by user ID using the user-scoped client. Missing profile returns 403
+   `Profile not found`. The profile email must also pass the domain check.
+6. Attach `req.actor` with id, email, full name, role and token, and `req.db` with the user-scoped
+   database client. All handlers use that client so RLS applies to every query.
+
+Route guards:
+
+| Guard | Allows |
+|---|---|
+| `[authenticate]` | Any allowed, unbanned signed-in user |
+| `staffOnly` | `admin` and `owner` |
+| `ownerOnly` | `owner` only |
+| `requireRole("owner")` | Used directly on delete routes |
+
+A non-owner role attempting an owner route receives 403 `Requires role: owner`.
+
+## Database enforcement
+
+Migration `20261217090000_auth_domain_guard.sql` is the source of truth for these rules.
+
+### Email domain check
+
+```sql
+create or replace function public.is_allowed_email(p_email text)
+returns boolean language sql immutable set search_path = ''
+as $$
+  select lower(trim(coalesce(p_email, ''))) ~ '^[^@[:space:]]+@rbunagpur\.in$';
+$$;
+```
+
+This requires exactly one local part with no whitespace and the domain `rbunagpur.in`, case
+insensitively. Subdomains such as `mail.rbunagpur.in` do not match. Personal Gmail addresses do not
+match.
+
+### Auth user trigger
+
+`guard_auth_user_email()` is a `BEFORE INSERT OR UPDATE` trigger on `auth.users`:
+
+- On insert, the email must pass `is_allowed_email`, otherwise the trigger raises error `42501`
+  with `Access is limited to @rbunagpur.in accounts`.
+- On update, changing the email to a non-institutional address is rejected.
+
+This blocks outsider accounts at the auth table even if a provider setting or future integration
+tries to create one.
+
+### Profile provisioning
+
+`handle_new_user()` runs after insert on `auth.users`:
+
+1. Normalise the email with `lower(trim(...))`.
+2. If the email is in `owner_emails`, set role to `owner`, otherwise `user`.
+3. Insert a `profiles` row with id, email, full name from Google metadata (or the email local
+   part), and the chosen role. Conflicts on id are ignored.
+
+The Owner's institutional account `25joshiss_1@rbunagpur.in` is seeded in `owner_emails`. The
+migration also promotes an existing auth account with that email immediately, and demotes any
+existing owner whose profile email is not institutional (the legacy Gmail owner).
+
+### Eligibility helpers
+
+| Function | Returns true when |
+|---|---|
+| `is_allowed_user()` | `auth.uid()` exists, its `auth.users.email` passes `is_allowed_email`, and there is no active, unexpired ban row |
+| `is_owner()` | The caller has role `owner` in `profiles` and `is_allowed_user()` is true |
+| `current_user_role()` | The caller's role, but only when `is_allowed_user()` is true; otherwise null |
+| `api_identity()` | JSON with id, real auth email, role, allowed, banned and banned_reason for the API middleware |
+
+Because `current_user_role()` returns null for banned or non-institutional users, every existing
+permissive RLS policy that calls it also fails for those users. On top of that, migration 8 adds a
+**restrictive** policy named `allowed users only` on all ten app tables and on `storage.objects`:
+
+```sql
+create policy "allowed users only" on public.<table>
+  as restrictive for all to authenticated
+  using (public.is_allowed_user())
+  with check (public.is_allowed_user());
+```
+
+A restrictive policy is combined with `AND`, so it cannot be bypassed by any permissive policy.
+
+All these functions are `security definer` with `set search_path = ''`. Execute is revoked from
+`public` and `anon`, and granted only to `authenticated` where needed.
+
+## Owner bootstrap and recovery
+
+`owner_emails` is a small table with a single `email` column, restricted to lowercase
+`@rbunagpur.in` addresses. It is not readable or writable by `anon` or `authenticated`; only
+database migrations or dashboard SQL can change it.
+
+To promote a new institutional account as a break-glass owner:
+
+```sql
+insert into public.owner_emails (email)
+values ('second.owner@rbunagpur.in')
+on conflict (email) do nothing;
+
+-- If the account already signed in once and has an auth.users row:
+insert into public.profiles (id, email, full_name, role)
+select u.id, lower(trim(u.email)), coalesce(u.raw_user_meta_data ->> 'full_name', split_part(lower(trim(u.email)), '@', 1)), 'owner'
+from auth.users u
+where lower(trim(u.email)) = 'second.owner@rbunagpur.in'
+on conflict (id) do update set role = 'owner';
+```
+
+Without dashboard SQL, an existing Owner can invite another institutional account as `owner` or
+promote it from the Accounts tab.
+
+If an Owner is locked out of their Google account, another Owner must promote a replacement. There
+is no password recovery path by design.
+
+## Invite flow in detail
+
+Invites let the Owner create admin or owner accounts from a phone without holding a service-role
+key.
+
+### Creating an invite
+
+`POST /users/invite` is Owner-only and rate-limited to 20 requests per minute.
+
+1. The email is trimmed, lowercased and must pass `isEmail` and `isAllowedEmail`.
+   Non-institutional emails return 422 `Use an @rbunagpur.in email address`.
+2. Role must be `admin` or `owner`; anything else returns 422 `role must be admin or owner`.
+3. Full name is optional, trimmed and capped at 120 characters.
+4. Expired, unaccepted invites for the same email are deleted so re-inviting works.
+5. A 32-byte random token is generated with `randomBytes(32).toString("hex")` (64 hex
+   characters). Only its SHA-256 hash is stored in `invites.token_hash`.
+6. Expiry is 2 days for owner invites and 7 days for admin invites.
+7. The response contains the created row plus `acceptPath` (`/#accept-invite=<token>`) and
+   `acceptUrl` (`<first ADMIN_ORIGIN>/#accept-invite=<token>`). The plaintext token is never
+   stored and cannot be retrieved later.
+8. The action is audited as `user.invited`.
+
+Database constraints on `invites`:
+
+- `role` check allows only `admin` and `owner`.
+- `token_hash` is unique.
+- `invites_pending_email_unique` is a unique partial index on `lower(email)` where
+  `accepted_at is null`, so only one pending invite can exist per email.
+- `invites_email_domain` checks `public.is_allowed_email(email)`.
+- RLS allows only Owners to select, insert, update and delete invites.
+
+### Accepting an invite
+
+1. The invitee opens `https://rbu-nagpur-admin.vercel.app/#accept-invite=<token>` or the link
+   copied from the Accounts tab.
+2. `init()` reads the hash token and stores it in `localStorage` under `ei_pending_invite`, so it
+   survives the Google redirect.
+3. `renderAcceptInvite()` shows one of two screens:
+   - Not signed in: **Continue with Google** and **Not now**.
+   - Signed in: **Accept invite**, **Use a different account** and **Not now**.
+4. On accept, the app calls `POST /auth/accept-invite` with `{ token }`.
+5. The API checks the token is 64 hex characters, hashes it with SHA-256 and calls the
+   security-definer RPC `accept_invite(p_token_hash)`.
+6. `accept_invite` checks `is_allowed_user()`, reads the caller's email from `auth.users`,
+   atomically claims the invite with `UPDATE ... WHERE token_hash = ... AND accepted_at IS NULL
+   AND expires_at > now() AND lower(email) = caller_email`, sets the transaction-local GUC
+   `app.invite_grant` to the caller's user ID, then updates the caller's profile role and full
+   name.
+7. `guard_role_change` permits a role change only when the caller is an Owner OR the
+   `app.invite_grant` GUC equals the caller's user ID. Because the GUC is transaction-local, it
+   cannot be reused later.
+8. The API audits `user.invite.accepted` and notifies all Owners with `user.joined`.
+9. The app clears `ei_pending_invite`, removes the hash from the URL and renders the panel with the
+   new role.
+
+**Not now** calls `dismissInvite()`, which clears the pending token from memory and
+`localStorage`, removes the hash from the URL and opens the normal app view. The invite itself is
+not revoked; the link still works until it expires or is revoked.
+
+**Use a different account** signs out locally and returns to the invite sign-in screen while
+keeping the token.
+
+### Invite management
+
+- `GET /users/invites` lists the latest 100 invites, Owner-only.
+- `DELETE /users/invites/:id` revokes an unaccepted invite. Already accepted invites return 409
+  `Invite was already accepted`. Revoking is audited as `user.invite.revoked`.
+- The Accounts tab shows pending invites with a revoke button and accepted invites as history.
+
+## Bans
+
+Owners can suspend any non-owner account without deleting it.
+
+### Banning
+
+- UI: Accounts tab > Ban, which prompts for a reason. The API also accepts an optional future
+  `expires_at`.
+- Endpoint: `POST /users/:id/ban` (Owner-only, 30 requests per minute).
+- Validation: valid UUID, reason trimmed length 3 to 500 characters, optional expiry must parse
+  and be in the future.
+- The API calls the RPC `ban_user(p_user_id, p_reason, p_expires_at)`.
+- `ban_user` checks `is_owner()`, reason length 1 to 1000, that the target profile exists, that the
+  target is not the caller, that the target is not an Owner, and that any expiry is in the future.
+  It upserts the `bans` row with `active = true`.
+- Audit action: `user.banned` with reason and expiry in metadata.
+
+### Effects of a ban
+
+- `is_allowed_user()` returns false while the row is active and unexpired.
+- The restrictive `allowed users only` policies block every table and storage access.
+- `current_user_role()` returns null and `is_owner()` returns false, so permissive policies also
+  fail.
+- The API rejects every authenticated request with 403 and the ban reason.
+- The admin app signs out locally on that 403 and displays the reason on the login screen.
+
+### Expiry and unban
+
+- A ban with `expires_at` in the past is ignored by `is_allowed_user()` and omitted from
+  `list_bans()`, even if `active` is still true.
+- `POST /users/:id/unban` (Owner-only, 30 per minute) calls `unban_user`, which sets
+  `active = false`. Audit action: `user.unbanned`.
+- `GET /users` merges `list_bans()` into the accounts list as `banned`, `ban_reason` and
+  `ban_expires_at`. The Accounts tab shows a status column with Ban or Unban controls.
+
+### Ban rules
+
+- Owners cannot ban themselves.
+- Owners cannot ban another Owner.
+- Banning is not deletion. The profile and content remain; access is denied until the ban is
+  lifted or expires.
+- Ban data is stored in `public.bans` with RLS enabled and all privileges revoked from `anon` and
+  `authenticated`. Access is only through the security-definer RPCs.
+
+## Role management
+
+`PATCH /users/:id/role` is Owner-only.
+
+- Accepts `owner`, `admin` or `user`.
+- The Owner cannot demote their own account: 422 `The owner cannot demote their own account`.
+- The API counts Owner profiles and refuses to demote the last Owner: 422 `Cannot demote the last
+  owner account`. The database trigger is the hard guard; the API check gives a clearer message.
+- On success the API updates the role, audits `user.role.changed` and inserts a `role.updated`
+  notification (`Your role was updated`, body `You are now an <role>.`).
+- Profiles have an update RLS policy allowing self or Owner, but `guard_role_change` blocks any
+  role change by a non-owner.
+
+## Session handling in the admin app
+
+- Supabase JS persists the session in local storage and refreshes tokens automatically.
+- On a token refresh event for the same user, the in-memory session is updated without a full
+  re-render.
+- Disallowed sessions are cleared with `supabase.auth.signOut({ scope: "local" })` inside a
+  `setTimeout(..., 0)` callback. Calling Supabase auth methods directly inside the
+  `onAuthStateChange` callback can deadlock on the internal auth lock.
+- Sign out from the Account tab also uses local scope, clears in-memory profile and tab state and
+  returns to the login screen.
+- If `/me` returns 401 or 403, the app clears the session locally and shows the API error.
+- If the API is unreachable, the login screen shows a message naming the configured API base URL.
+
+## Why the rbu-pyq cookie and email redaction are not reused
+
+The rbu-pyq project binds sessions with a strict cookie and redacts emails from JWTs. EI Admin
+intentionally does not copy those mechanisms:
+
+- The EI API runs on a different origin (`rbu-nagpur-api.vercel.app`) from the admin app
+  (`rbu-nagpur-admin.vercel.app`), and the Android WebView runs on `http://localhost`. Strict
+  cross-origin cookies would be dropped or block the OAuth flow.
+- Email redaction from JWTs would remove the email used for the strict domain check and for audit
+  display. Instead the API reads the real email through `auth.getUser()` and `api_identity()`,
+  which are server-side.
+
+The remaining boundary is short-lived Supabase JWTs, API-side checks, RLS, restrictive policies,
+triggers and ban checks.
+
+## Error messages
+
+| Situation | Message shown |
+|---|---|
+| Disallowed domain after Google sign-in | `Use your @rbunagpur.in Google account.` |
+| Google sign-in cancelled by user | `Google sign in was cancelled.` or `Google sign in was cancelled. Try again when you are ready.` |
+| Google sign-in failed | `Google sign in failed. Please try again.` or `Could not start Google sign in. Check your connection and try again.` |
+| Code exchange failed on Android | `Google sign in could not be completed. Please try again.` |
+| Invite email not institutional | `Use an @rbunagpur.in email address` |
+| Invite token malformed | `Invalid invite token` |
+| Invite expired, used or wrong account | `Invalid or expired invite` |
+| Duplicate pending invite | `This email already has a pending invite` |
+| Banned account | The stored ban reason |
+| Backend unreachable | `Signed in, but cannot reach the backend API at <URL>. Is it running?` |
+
+## Troubleshooting
+
+| Symptom | Likely cause | Fix |
+|---|---|---|
+| Authorize endpoint returns 400 `Unsupported provider: provider is not enabled` | Google provider not enabled in EI Supabase project | Enable Google in Authentication > Providers and paste client ID and secret |
+| Google shows `redirect_uri_mismatch` | Supabase callback URI missing from the rbu-pyq Google client | Add `https://oyqaczokmcryycxbwjia.supabase.co/auth/v1/callback` |
+| Google sign-in returns to the site with no session | Redirect URL not allowlisted in Supabase, or `redirectTo` origin mismatch | Add the admin origin, localhost ports and `in.rbu.eiadmin://auth-callback` |
+| Android sign-in opens browser but never returns | Deep link not registered or old APK installed | Confirm manifest intent filter, reinstall the APK, check `adb logcat` for the custom scheme intent |
+| Login loops back to Google | Browser session is for a non-institutional account and the app signs out | Use an `@rbunagpur.in` account or choose another account in Google |
+| Old Gmail owner sees the domain error | Strict domain rule is active and the old account was demoted | Sign in with `25joshiss_1@rbunagpur.in` |
+| API returns 401 on every request | Token expired, wrong Supabase URL or key, or system clock drift | Sign out and in again; check device time; verify project URL |
+| API returns 403 `Profile not found` | Auth user exists without a `profiles` row (rare provisioning issue) | Inspect `auth.users` and create the profile or re-run `handle_new_user()` logic in dashboard SQL |
+| Invite says invalid or expired | Token expired, already accepted, email does not match, or wrong account | Create a new invite from the Accounts tab; use the matching Google account |
+| Banned user still sees old screen | Client had cached profile until next API call | Any API call returns 403 and the app signs out; otherwise clear app data |
+
+## Verification checklist
+
+Run this after configuring the provider or changing auth code:
+
+1. Authorize endpoint returns 302 with a Google `Location`.
+2. Web: sign in with `25joshiss_1@rbunagpur.in`. The panel opens and the Accounts and Approvals
+   tabs are visible.
+3. Web: attempt a Gmail account. The login screen shows `Use your @rbunagpur.in Google account.`
+4. Android: sign in with the same institutional account. A Custom Tab opens and returns to the
+   app with a session.
+5. API: a request with the old Gmail token returns 403. `api_identity` for that user returns
+   `allowed: false` and role `user`.
+6. Direct PostgREST writes with a non-institutional or banned JWT are rejected by RLS.
+7. Owner invites an admin, the invitee accepts, and the admin sees Submit and My submissions.
+8. Owner bans the admin with a reason. The admin's next request returns 403 with that reason and
+   the app signs out. Unban restores access.
