@@ -106,6 +106,9 @@ function mountRoots(el, width = 96) {
     const w = mobile ? 56 : width;
     clip.style.left = mobile ? '38px' : '50%';
     clip.style.top = mobile ? '-44px' : '-36px';
+    // On mobile the vine draws over the canopy's lower whitespace so each
+    // strand visibly continues its static tip instead of hiding behind it.
+    clip.style.zIndex = mobile ? '2' : '-1';
     clip.style.width = w + 'px';
     clip.style.marginLeft = -w / 2 + 'px';
     return w;
@@ -126,28 +129,42 @@ function mountRoots(el, width = 96) {
     const fracs = mobile
       ? [.031, .0582, .126, .126, .126]
       : [.4911, .4922, .4957, .5063, .5089];
+    // Heights (as a fraction of canopy height) where those static strands end.
+    // Mobile strands must line up at the crossing with their tip's height,
+    // not at the canopy's bottom edge, because they drift sideways meanwhile.
+    const tipFracs = mobile ? [.708, .655, .756, .756, .756] : null;
+    const xAtY = (p, Y) => {
+      const len = p.getTotalLength();
+      if (!len) return null;
+      let prev = p.getPointAtLength(0);
+      for (let s = len / 200; s <= len; s += len / 200) {
+        const pt = p.getPointAtLength(s);
+        if (pt.y >= Y) {
+          const t = (Y - prev.y) / Math.max(1e-6, pt.y - prev.y);
+          return prev.x + (pt.x - prev.x) * t;
+        }
+        prev = pt;
+      }
+      return prev.x;
+    };
     const strands = [...svg.querySelectorAll('g[data-strand]')].map((g) => {
       const p = g.querySelector('path');
       try {
-        const len = p.getTotalLength();
-        if (!len) return null;
-        let prev = p.getPointAtLength(0);
-        for (let s = len / 200; s <= len; s += len / 200) {
-          const pt = p.getPointAtLength(s);
-          if (pt.y >= emergeY) {
-            const t = (emergeY - prev.y) / Math.max(1e-6, pt.y - prev.y);
-            return { g, x36: prev.x + (pt.x - prev.x) * t };
-          }
-          prev = pt;
-        }
-        return { g, x36: prev.x };
+        const x36 = xAtY(p, emergeY);
+        return x36 == null ? null : { g, p, x36 };
       } catch {
         return null;
       }
     }).filter(Boolean).sort((a, b) => a.x36 - b.x36);
     strands.forEach((s, i) => {
       if (i >= fracs.length) return;
-      const dx = cr.left + fracs[i] * cr.width - (clipRect.left + s.x36);
+      let rawX = s.x36;
+      if (mobile) {
+        const crossY = emergeY + cr.height * (1 - tipFracs[i]);
+        const xc = xAtY(s.p, crossY);
+        if (xc != null) rawX = xc;
+      }
+      const dx = cr.left + fracs[i] * cr.width - (clipRect.left + rawX);
       s.g.setAttribute('transform', `translate(${dx.toFixed(1)} 0)`);
     });
   };
