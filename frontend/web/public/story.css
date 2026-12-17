@@ -2374,15 +2374,19 @@ html[data-page="about"] .quote .brand-icon {
     height: 142px;
     background-image: url("/art/bough-small.webp");
     background-size: 710px 142px;
-    /* Slice offset so the long strand bundle at image x=355.5 sits on the
-       left rail (gutter + 38px) at every mobile width; motion.js aligns the
-       animated strands to that bundle's bottom-edge exits. */
-    background-position: calc(var(--gutter) - 327px) 0;
+    /* Put the long bottom-exit bundle (display x 354.2 in the 710px tile)
+       38px from the canopy's left edge, where the mobile rail sits. The
+       home canopy is full-bleed, so it also spans the wrap gutter; the
+       Events canopy already starts at the gutter (rule below). motion.js
+       aligns the animated strands to this bundle's bottom-edge exits. */
+    background-position: calc(var(--gutter) - 316.2px) 0;
     background-repeat: repeat-x;
   }
 
   .directory .canopy {
-    background-position: calc(var(--gutter) - 327px) 0;
+    /* This canopy already starts at the wrap gutter, so the bundle only
+       needs the 38px rail offset. */
+    background-position: -316.2px 0;
   }
 
   .directory .tools {
