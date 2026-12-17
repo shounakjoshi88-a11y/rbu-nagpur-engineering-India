@@ -2350,6 +2350,12 @@ html[data-page="about"] .quote .brand-icon {
     height: 32px;
   }
 
+  /* motion.js centres buds on the strand bundle with an inline left; in
+     gallery view the roots are hidden, so restore the plain rail position. */
+  .gallery .bud {
+    left: 38px !important;
+  }
+
   .timeline article h2,
   .timeline article h3 {
     font-size: clamp(1.65rem, 6.6vw, 2rem);
@@ -2368,12 +2374,15 @@ html[data-page="about"] .quote .brand-icon {
     height: 142px;
     background-image: url("/art/bough-small.webp");
     background-size: 710px 142px;
-    background-position: calc(-341px + var(--gutter)) 0;
+    /* Slice offset so the long strand bundle at image x=355.5 sits on the
+       left rail (gutter + 38px) at every mobile width; motion.js aligns the
+       animated strands to that bundle's bottom-edge exits. */
+    background-position: calc(var(--gutter) - 327px) 0;
     background-repeat: repeat-x;
   }
 
   .directory .canopy {
-    background-position: -341px 0;
+    background-position: calc(var(--gutter) - 327px) 0;
   }
 
   .directory .tools {

@@ -124,15 +124,14 @@ function mountRoots(el, width = 96) {
     const emergeY = mobile ? 44 : 36;
     const cr = canopy.getBoundingClientRect();
     const clipRect = clip.getBoundingClientRect();
-    // Desktop: central cluster strand ends. Mobile: the strand ends in the
-    // left region above the rail (three strands share the main left bundle).
-    const fracs = mobile
-      ? [.031, .0582, .126, .126, .126]
-      : [.4911, .4922, .4957, .5063, .5089];
-    // Heights (as a fraction of canopy height) where those static strands end.
-    // Mobile strands must line up at the crossing with their tip's height,
-    // not at the canopy's bottom edge, because they drift sideways meanwhile.
-    const tipFracs = mobile ? [.708, .655, .756, .756, .756] : null;
+    // Desktop: central cluster strand ends, as fractions of canopy width
+    // measured from bough.webp. Mobile: the bough-small slice is shifted in
+    // CSS so its one long bottom-exit bundle sits on the rail, so strands
+    // align to that bundle's exits at the canopy's bottom edge, as px
+    // offsets from the bundle centre (image x 350.5..362.2, centre 355.5,
+    // measured on bough-small.webp's bottom rows).
+    const fracs = [.4911, .4922, .4957, .5063, .5089];
+    const mobileOffsets = [-5, -2.7, 0, 2.3, 6.7];
     const xAtY = (p, Y) => {
       const len = p.getTotalLength();
       if (!len) return null;
@@ -158,14 +157,36 @@ function mountRoots(el, width = 96) {
     }).filter(Boolean).sort((a, b) => a.x36 - b.x36);
     strands.forEach((s, i) => {
       if (i >= fracs.length) return;
-      let rawX = s.x36;
-      if (mobile) {
-        const crossY = emergeY + cr.height * (1 - tipFracs[i]);
-        const xc = xAtY(s.p, crossY);
-        if (xc != null) rawX = xc;
-      }
-      const dx = cr.left + fracs[i] * cr.width - (clipRect.left + rawX);
+      const target = mobile
+        ? clipRect.left + clipRect.width / 2 + mobileOffsets[i]
+        : cr.left + fracs[i] * cr.width;
+      const dx = target - (clipRect.left + s.x36);
+      s.dx = dx;
       s.g.setAttribute('transform', `translate(${dx.toFixed(1)} 0)`);
+    });
+    // Centre each mobile bud on the strand bundle at the bud's own height:
+    // the twist makes the bundle wander sideways as it descends, so a fixed
+    // rail x misses it by the time the roots reach lower articles.
+    el.querySelectorAll('article').forEach((row) => {
+      const bud = row.querySelector(':scope > .bud');
+      if (!bud) return;
+      if (!mobile || el.classList.contains('gallery')) {
+        bud.style.left = '';
+        return;
+      }
+      const rr = row.getBoundingClientRect();
+      const svgY = rr.top + rr.height / 2 - clipRect.top;
+      const xs = strands
+        .map((s) => {
+          const x = xAtY(s.p, svgY);
+          return x == null || s.dx == null ? null : x + s.dx;
+        })
+        .filter((v) => v != null)
+        .sort((a, b) => a - b);
+      if (!xs.length) return;
+      const mid = xs[Math.floor(xs.length / 2)];
+      const rel = Math.max(18, Math.min(58, clipRect.left - rr.left + mid));
+      bud.style.left = rel.toFixed(1) + 'px';
     });
   };
   new ResizeObserver(() => { H = el.clientHeight; clip.innerHTML = rootsSVG(H, layout()); alignToCanopy(); if (still) shown = H; }).observe(el);
