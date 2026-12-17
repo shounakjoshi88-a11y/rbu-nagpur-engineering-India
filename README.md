@@ -349,13 +349,16 @@ in [docs/database.md](docs/database.md).
 
 ### Google Cloud and Supabase OAuth configuration
 
-EI Admin reuses the existing rbu-pyq Google OAuth client. The required configuration is:
+EI Admin uses its own dedicated Google OAuth client named `EI Admin`, separate from rbu-pyq. The
+configuration is:
 
-1. **Google Cloud Console**: in the OAuth 2.0 client used by rbu-pyq, add the authorised redirect
-   URI `https://oyqaczokmcryycxbwjia.supabase.co/auth/v1/callback`. Keep the existing client ID and
-   secret.
+1. **Google Cloud Console**: create a **Web application** OAuth client named `EI Admin`, leave
+   Authorized JavaScript origins empty, and set the only Authorized redirect URI to
+   `https://oyqaczokmcryycxbwjia.supabase.co/auth/v1/callback`. The client ID is
+   `873037976099-dkaj4vp4t5397e07gea7lhu444ncqi4p.apps.googleusercontent.com`. The secret is not
+   stored in the repository. The rbu-pyq client is left untouched.
 2. **Supabase dashboard** (project `oyqaczokmcryycxbwjia`): Authentication > Providers > Google,
-   enable the provider and paste the same client ID and client secret.
+   enable the provider and paste the EI Admin client ID and secret.
 3. **Supabase URL configuration**:
    - Site URL: `https://rbu-nagpur-admin.vercel.app`
    - Redirect URLs:
@@ -1020,15 +1023,17 @@ flip cards lives on the [Team page](https://rbu-nagpur-engineering-india.vercel.
   tables and storage, ban system added. Backend domain guard and ban endpoints, admin Google-only
   PKCE sign-in, Android Custom Tab plus deep link, simplified copy, lower mobile login card and
   dismissible pending invites shipped (`7fa2440`, `1b0ba44`); Android 1.4 (versionCode 5). Debug
-  APK verified on a Realme RMX5004 running Android 16. Detailed documentation expansion started.
+  APK verified on a Realme RMX5004 running Android 16. Dedicated `EI Admin` Google OAuth client
+  created (Web application, redirect URI only, no JavaScript origins), Supabase Google provider
+  enabled with its client ID and secret, and the authorize endpoint verified to return 302 to
+  Google. Detailed documentation expansion shipped (`3427132`).
 
 ## Roadmap and open tasks
 
-- **Google provider enablement (user action):** add
-  `https://oyqaczokmcryycxbwjia.supabase.co/auth/v1/callback` to the rbu-pyq Google OAuth client,
-  enable Google in the EI Supabase project with the same client ID and secret, set the Site URL
-  and redirect URLs, then verify the authorize endpoint returns a 302, sign in as
-  `25joshiss_1@rbunagpur.in` on web and Android, and verify Gmail rejection, ban/unban, invite
+- **Google OAuth end-to-end verification:** the dedicated `EI Admin` Google OAuth client is
+  created and the EI Supabase Google provider is enabled with its client ID and secret. The
+  authorize endpoint returns 302 to Google. Remaining checks: sign in as
+  `25joshiss_1@rbunagpur.in` on web and Android, verify Gmail rejection, ban/unban, invite
   acceptance and cold-launch push.
 - **Admin UX polish:** continue mobile polish on forms, tables and notifications; verify spring
   interaction feel across Android 9 and Android 16 devices.

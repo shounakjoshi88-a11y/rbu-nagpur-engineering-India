@@ -134,8 +134,8 @@ flowchart TB
 
 - **Postgres** in `ap-south-1` with tables for profiles, content (events, posts, team_members),
   juniors, approvals, audit logs, notifications, invites, device tokens, bans and owner emails.
-- **Auth** with the Google provider. Sign-in is PKCE; the provider must be enabled in the
-  dashboard with the rbu-pyq Google client.
+- **Auth** with the Google provider. Sign-in is PKCE; the provider is enabled in the dashboard
+  with the dedicated EI Admin Google OAuth client.
 - **Storage** bucket `content-images`, public read, 5 MB limit, image MIME allowlist and per-user
   folder write policies.
 - **Security model** is in the database: RLS on all tables, restrictive allowed-user policies,
@@ -249,7 +249,7 @@ for state and access rules, by the database:
 | Fastify API in front of PostgREST | Central place for validation, consistent error messages, notifications, audit writes and FCM pushes while still using the user's JWT for data access |
 | No service-role key | Removes the most damaging secret from the system; RLS remains the security boundary even if the API has a bug |
 | Google OAuth only, strict domain | Eliminates password storage and reset flows; institutional accounts are managed by the college; the domain guard blocks outsiders at auth, API and DB layers |
-| Reuse rbu-pyq Google OAuth client | One verified Google client for chapter tools instead of a new consent screen; only the redirect URI is added |
+| Dedicated EI Admin Google OAuth client | EI Admin has its own web client, redirect URI and secret, separate from rbu-pyq, so sign-in configuration and future branding changes can be managed independently without touching the other project |
 | Skip rbu-pyq device-binding cookie and JWT email redaction | EI API is on a different origin from the admin app and Android runs on `http://localhost`; strict cross-origin cookies would break OAuth. Short-lived JWTs, RLS and ban checks remain the boundary |
 | Invite links instead of dashboard user creation | Owner can onboard admins from a phone with no service-role key; tokens are single-use, hashed and email-bound |
 | Naive `rbu-nagpur.in` domain check in client + server + DB | UI gives fast feedback, API returns clean errors, DB guarantees truth even for direct PostgREST calls |
@@ -267,7 +267,7 @@ for state and access rules, by the database:
 | Vercel (3 projects) | Hobby | Fair-use bandwidth, 100 GB/month bandwidth, serverless function limits, 60 s max duration per API call | $0 |
 | Supabase | Free | 500 MB database, 1 GB storage, 5 GB egress bandwidth, pauses after about 7 days of inactivity | $0 |
 | Firebase Cloud Messaging | Spark | FCM messaging is free; no Blaze plan needed for notification messages | $0 |
-| Google Cloud OAuth | Existing rbu-pyq client | No billing required for OAuth consent | $0 |
+| Google Cloud OAuth | Dedicated EI Admin web client | No billing required for OAuth sign-in | $0 |
 | Domain / hosting extras | None required | Uses `vercel.app` URLs | $0 |
 
 Egress has been kept small by design: explicit columns, small API payloads, cached public

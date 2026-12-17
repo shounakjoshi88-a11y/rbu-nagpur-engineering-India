@@ -177,8 +177,9 @@ Authentication > Providers > Google:
 
 1. Enable Google.
 2. Client ID:
-   `873037976099-ig9kr505qa8m39ihmtkp87jak2ioc5hj.apps.googleusercontent.com`
-3. Client secret: the existing rbu-pyq client secret. It is not stored in this repository.
+   `873037976099-dkaj4vp4t5397e07gea7lhu444ncqi4p.apps.googleusercontent.com`
+3. Client secret: the secret generated for the dedicated `EI Admin` Google OAuth client. It is
+   stored only in Supabase and is not in this repository.
 4. Save.
 
 Authentication > URL Configuration:
@@ -232,17 +233,27 @@ owner account was demoted and is rejected by the domain guard. See
 
 ## Google Cloud setup
 
-EI Admin reuses the existing rbu-pyq OAuth client:
+EI Admin uses a dedicated Google OAuth client named `EI Admin`, separate from rbu-pyq:
 
-- Client ID: `873037976099-ig9kr505qa8m39ihmtkp87jak2ioc5hj.apps.googleusercontent.com`
-- Authorised JavaScript origins: keep existing rbu-pyq origins. If the admin web app uses a
-  redirect through Supabase, the browser origin for the Google step is Supabase's callback, so no
-  new JS origin is needed for the Vercel admin origin. Keep the existing rbu-pyq origins intact.
-- Authorised redirect URIs: keep existing rbu-pyq URIs and add
+- Application type: **Web application**
+- Client ID: `873037976099-dkaj4vp4t5397e07gea7lhu444ncqi4p.apps.googleusercontent.com`
+- Authorized JavaScript origins: empty. EI Admin never calls Google Identity Services from the
+  browser. Supabase handles the code exchange on its server and then redirects back to the admin
+  origin or the Android custom scheme.
+- Authorized redirect URIs: only
   `https://oyqaczokmcryycxbwjia.supabase.co/auth/v1/callback`.
+- Client secret: stored only in Supabase Authentication > Providers > Google. Never commit it or
+  put it in a `VITE_*` variable.
 
-Do not create a separate consent screen unless Google policy requires it. The OAuth consent
-screen app name and support email remain those of rbu-pyq.
+The OAuth consent screen belongs to the Google Cloud project that contains this client. Configure
+its app name and support email for EI Admin if it is in its own project; if it shares a Google
+Cloud project, it shares that project's consent screen. The rbu-pyq client stays untouched.
+
+Verification from 2026-12-17: the Supabase authorize endpoint returns HTTP 302 and redirects to
+`accounts.google.com` with this client ID, and Google accepts the request and advances to its
+account chooser. The Supabase Google provider is enabled with this client and the redirect URI is
+accepted. End-to-end owner sign-in still needs to be completed in a browser and on the Android
+app.
 
 ## Firebase Cloud Messaging
 

@@ -333,8 +333,8 @@ All services are on free tiers. Watch these limits:
 
 - `Unsupported provider: provider is not enabled` on the Supabase authorize URL: enable Google
   in Authentication > Providers.
-- `redirect_uri_mismatch` from Google: add the Supabase callback URL to the rbu-pyq Google OAuth
-  client.
+- `redirect_uri_mismatch` from Google: add the Supabase callback URL to the dedicated `EI Admin`
+  Google OAuth client.
 - Session missing after redirect: confirm the admin origin and `in.rbu.eiadmin://auth-callback`
   are in Supabase Redirect URLs and Site URL is the admin production URL.
 - Account rejected with the domain message: confirm the person is using an `@rbunagpur.in`
@@ -371,10 +371,11 @@ All services are on free tiers. Watch these limits:
 
 ## Known limitations and open tasks
 
-- **Google provider pending:** the EI Supabase project still needs the Google provider enabled
-  with the rbu-pyq client ID and secret, and the Google Cloud client needs the Supabase callback
-  URI. Until then the authorize endpoint returns 400. See
-  [authentication.md](authentication.md#troubleshooting).
+- **Google OAuth end-to-end verification pending:** the dedicated `EI Admin` Google OAuth client
+  is created, the EI Supabase Google provider is enabled with its client ID and secret, and the
+  authorize endpoint returns 302 to Google. Remaining manual checks: sign in as
+  `25joshiss_1@rbunagpur.in` on web and Android, confirm Gmail rejection, test invite acceptance,
+  ban/unban and closed-app push. See [authentication.md](authentication.md#troubleshooting).
 - **No automated tests:** rely on type checks, builds and the manual checklist in each document.
 - **Posts UI absent:** posts exist only in API and database.
 - **Withdraw/edit pending content is API only:** the admin UI exposes only Fix date for draft or

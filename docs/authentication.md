@@ -19,33 +19,47 @@ Fastify API on every request, and in PostgreSQL as the final authority.
 
 ## Google Cloud and Supabase setup
 
-EI Admin reuses the existing rbu-pyq Google OAuth client instead of creating a new consent
-screen. The client ID is:
+EI Admin uses its own dedicated Google OAuth client named `EI Admin`, separate from the rbu-pyq
+client. This keeps the admin sign-in configuration, redirect URI, secret and future consent
+branding under the chapter's direct control without touching rbu-pyq. The client is a **Web
+application** OAuth client ID. Its client ID is:
 
 ```text
-873037976099-ig9kr505qa8m39ihmtkp87jak2ioc5hj.apps.googleusercontent.com
+873037976099-dkaj4vp4t5397e07gea7lhu444ncqi4p.apps.googleusercontent.com
 ```
 
 The client secret is not stored in this repository and must never be committed or placed in any
-`VITE_*` variable.
+`VITE_*` variable. It lives only in the Supabase Google provider settings.
 
 ### 1. Google Cloud Console
 
-Open the Google Cloud project that owns the rbu-pyq OAuth client, go to APIs and Services >
-Credentials > OAuth 2.0 Client IDs, open the web client, and add this authorised redirect URI:
+In APIs and Services > Credentials > OAuth 2.0 Client IDs, click **Create OAuth client ID** and
+configure:
 
-```text
-https://oyqaczokmcryycxbwjia.supabase.co/auth/v1/callback
-```
+| Field | Value |
+|---|---|
+| Application type | Web application |
+| Name | `EI Admin` |
+| Authorized JavaScript origins | Leave empty |
+| Authorized redirect URIs | `https://oyqaczokmcryycxbwjia.supabase.co/auth/v1/callback` |
 
-Keep the existing rbu-pyq redirect URIs and the existing client ID and secret.
+No JavaScript origin is needed because EI Admin never calls Google Identity Services from the
+browser. Supabase performs the code exchange on its server, so Google only needs the Supabase
+callback as the redirect URI. The Android app also uses this same web client through Supabase,
+not a separate Android OAuth client.
+
+The OAuth consent screen belongs to the Google Cloud project containing this client. If the
+client is in its own project, manage the EI Admin consent screen there. If it shares a Google
+Cloud project, it shares that project's consent screen. The existing rbu-pyq client is left
+unchanged.
 
 ### 2. Supabase project `oyqaczokmcryycxbwjia`
 
 Go to Authentication > Providers > Google:
 
 1. Enable the Google provider.
-2. Paste the same client ID and client secret used by rbu-pyq.
+2. Paste the EI Admin client ID and client secret shown above and in Google Cloud. Do not use the
+   rbu-pyq client ID or secret.
 3. Save.
 
 Go to Authentication > URL Configuration:
@@ -148,8 +162,8 @@ It uses a Chrome Custom Tab plus a custom-scheme deep link.
    `code` from the URL and calls `supabase.auth.exchangeCodeForSession(code)`.
 10. Success is handled by `onAuthStateChange` (`SIGNED_IN`), which loads `/me` and the panel.
 
-On the Supabase side, the same rbu-pyq Google client and callback URI are used. The custom scheme
-is only the final redirect back to the app.
+On the Supabase side, the dedicated EI Admin Google client and callback URI are used. The custom
+scheme is only the final redirect back to the app.
 
 ## What the API does with a token
 
@@ -450,7 +464,7 @@ triggers and ban checks.
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | Authorize endpoint returns 400 `Unsupported provider: provider is not enabled` | Google provider not enabled in EI Supabase project | Enable Google in Authentication > Providers and paste client ID and secret |
-| Google shows `redirect_uri_mismatch` | Supabase callback URI missing from the rbu-pyq Google client | Add `https://oyqaczokmcryycxbwjia.supabase.co/auth/v1/callback` |
+| Google shows `redirect_uri_mismatch` | Supabase callback URI missing from the EI Admin Google client | Add `https://oyqaczokmcryycxbwjia.supabase.co/auth/v1/callback` to the `EI Admin` web client |
 | Google sign-in returns to the site with no session | Redirect URL not allowlisted in Supabase, or `redirectTo` origin mismatch | Add the admin origin, localhost ports and `in.rbu.eiadmin://auth-callback` |
 | Android sign-in opens browser but never returns | Deep link not registered or old APK installed | Confirm manifest intent filter, reinstall the APK, check `adb logcat` for the custom scheme intent |
 | Login loops back to Google | Browser session is for a non-institutional account and the app signs out | Use an `@rbunagpur.in` account or choose another account in Google |
