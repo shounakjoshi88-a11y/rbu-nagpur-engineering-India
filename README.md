@@ -579,7 +579,7 @@ dependency: plain DOM rendering with careful escaping and event wiring.
 | **Submit new** | Admin and Owner (other roles see "Admin access needed") | Segmented forms for Event, Team profile and Candidate, with image dropzone, compression preview, past-event toggle for dates and inline validation. Posts exist in the API for content management |
 | **My submissions** | All signed-in staff | Lists the user's events, team profiles and candidates with status chips, edit/resubmit/withdraw controls, and withdraws pending items to draft |
 | **Notifications** | All signed-in users | Unread and read notification list with icons per type, unread badge and mark-read actions |
-| **Account** | All signed-in users | Profile card with initials, role explanation, display name edit, Google account info and local sign-out |
+| **Account** | All signed-in users | Profile card with Google profile photo and initials fallback, role explanation, display name edit, Google account info and local sign-out |
 | **Approvals** | Owner only | Pending queue enriched with subject title, description, image, venue and dates; Approve or Reject with optional comment; decision history filter |
 | **Accounts** | Owner only | Invite form (email, full name, role) producing a single-use link with copy and share actions; pending invites with revoke; account table with role selector, Save, Ban (prompt for reason) and Unban, plus status chips |
 | **Audit log** | Owner only | Latest 100 actions with time, actor email, action pill and subject type |
@@ -630,7 +630,7 @@ stage:
 ### Android app facts
 
 - App ID `in.rbu.eiadmin`, app name `EI Admin`, namespace `in.rbu.eiadmin`.
-- Version: `versionCode 5`, `versionName "1.4"`.
+- Version: `versionCode 6`, `versionName "1.5"`.
 - `minSdkVersion 26` (Android 8.0), `targetSdkVersion 36`, `compileSdkVersion 37`.
 - Tested end-to-end on Android 9 (API 28) and Android 16 (API 36, Realme RMX5004, 1080x2400,
   120 Hz). Install and test builds only into the EI Admin app on the user's phone.
@@ -1047,7 +1047,8 @@ flip cards lives on the [Team page](https://rbu-nagpur-engineering-india.vercel.
   `25joshiss_1@rbunagpur.in` seeded as owner, restrictive RLS on all tables and storage, ban
   system added. Backend domain guard and ban endpoints, admin Google-only PKCE sign-in, Android
   Custom Tab plus deep link, simplified copy, lower mobile login card and dismissible pending
-  invites shipped (`7fa2440`, `1b0ba44`); Android 1.4 (versionCode 5). Debug APK verified on a
+  invites shipped (`7fa2440`, `1b0ba44`); Android 1.5 (versionCode 6) adds the signed-in user's
+Google profile photo to the top bar and Account card. Debug APK verified on a
   Realme RMX5004 running Android 16. Dedicated `EI Admin` Google OAuth client created (Web
   application, redirect URI only, no JavaScript origins), Supabase Google provider enabled with
   its client ID and secret, and the authorize endpoint verified to return 302 to Google. Detailed

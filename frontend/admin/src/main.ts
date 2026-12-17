@@ -428,6 +428,46 @@ function initialsFor(p: Profile): string {
   return ini || "EI";
 }
 
+function avatarUrlFor(s: Session | null): string | null {
+  const meta = (s?.user?.user_metadata || {}) as Record<string, unknown>;
+  const raw = meta.avatar_url ?? meta.picture;
+  if (typeof raw !== "string" || !raw) return null;
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== "https:") return null;
+    const host = url.hostname.toLowerCase();
+    if (host !== "googleusercontent.com" && !host.endsWith(".googleusercontent.com")) return null;
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
+function avatarContent(p: Profile): string {
+  const initials = esc(initialsFor(p));
+  const url = avatarUrlFor(session);
+  if (!url) return initials;
+  return `<img class="avatar-img" src="${esc(url)}" alt="" referrerpolicy="no-referrer" data-avatar-img><span class="avatar-fallback" hidden>${initials}</span>`;
+}
+
+function bindAvatarFallback(root: ParentNode): void {
+  root.querySelectorAll<HTMLImageElement>("img[data-avatar-img]").forEach((img) => {
+    img.addEventListener(
+      "error",
+      () => {
+        const fallback = img.nextElementSibling as HTMLElement | null;
+        if (fallback && fallback.classList.contains("avatar-fallback")) {
+          img.remove();
+          fallback.hidden = false;
+        } else {
+          img.remove();
+        }
+      },
+      { once: true },
+    );
+  });
+}
+
 function startNotifPolling() {
   if (notifTimer) window.clearInterval(notifTimer);
   if (!visibilityBound) {
@@ -458,7 +498,8 @@ function renderTop() {
   }
   topActions.innerHTML = `
     <button class="iconbtn" id="notif-btn" type="button" aria-label="Notifications">${BELL_SVG}<span class="iconbtn__badge" id="notif-badge" style="display:none">0</span></button>
-    <button class="avatar" id="avatar-btn" type="button" aria-label="Account">${esc(initialsFor(profile))}</button>`;
+    <button class="avatar" id="avatar-btn" type="button" aria-label="Account">${avatarContent(profile)}</button>`;
+  bindAvatarFallback(topActions);
   document.getElementById("notif-btn")?.addEventListener("click", () => {
     tab = "notifications";
     flash = null;
@@ -1789,7 +1830,7 @@ function renderAccount() {
   const p = profile!;
   viewEl().innerHTML = `<div class="pagehead"><span class="eyebrow">Profile</span><h1>Account</h1><p class="muted">Your details, Google sign-in and session.</p></div>${flashHtml()}
     <div class="card profilecard">
-      <span class="profilecard__avatar" aria-hidden="true">${esc(initialsFor(p))}</span>
+      <span class="profilecard__avatar" aria-hidden="true">${avatarContent(p)}</span>
       <div class="profilecard__id">
         <b>${esc(p.full_name || "No name yet")}</b>
         <span class="muted">${esc(p.email)}</span>
@@ -1814,6 +1855,7 @@ function renderAccount() {
       <div><b>Sign out of this device</b><p class="muted">You'll need to sign in with Google again.</p></div>
       <button class="btn btn--ghost" id="account-logout" type="button"><svg width="18" height="18" aria-hidden="true"><use href="/icons.svg#log-out"></use></svg>Log out</button>
     </div>`;
+  bindAvatarFallback(viewEl());
 
   const nameForm = document.getElementById("name-form") as HTMLFormElement | null;
   nameForm?.addEventListener("submit", async (e) => {

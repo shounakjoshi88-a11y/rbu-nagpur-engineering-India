@@ -111,7 +111,7 @@ flowchart TB
   highest supported display refresh rate.
 - `AndroidManifest.xml` registers the `in.rbu.eiadmin://auth-callback` deep link, FCM defaults and
   required permissions.
-- Current version: 1.4 (versionCode 5). minSdk 26, target 36, compile 37.
+- Current version: 1.5 (versionCode 6). minSdk 26, target 36, compile 37.
 
 ### API (`backend`)
 

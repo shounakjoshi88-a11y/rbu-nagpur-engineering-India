@@ -1111,6 +1111,25 @@ html.is-ready .brand__mark {
   background: var(--mark-ink);
   border-color: var(--mark-ink);
   color: var(--paper);
+  padding: 0;
+  overflow: hidden;
+}
+.avatar-img,
+.profilecard__avatar img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  border-radius: inherit;
+}
+.avatar-fallback {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+.avatar-fallback[hidden] {
+  display: none;
 }
 
 /* ---------- main / nav ---------- */
@@ -1914,6 +1933,7 @@ textarea:focus-visible {
   font-weight: 760;
   font-size: 1.1rem;
   box-shadow: 0 8px 18px rgb(21 36 32 / 0.2);
+  overflow: hidden;
 }
 .profilecard__id {
   display: grid;

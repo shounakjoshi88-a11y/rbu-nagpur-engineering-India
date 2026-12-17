@@ -10,7 +10,7 @@ rate request.
 |---|---|
 | App name | `EI Admin` |
 | Application ID / namespace | `in.rbu.eiadmin` |
-| Version | `1.4` (versionCode `5`) |
+| Version | `1.5` (versionCode `6`) |
 | minSdk | 26 (Android 8.0) |
 | targetSdk | 36 (Android 16) |
 | compileSdk | 37 |
@@ -375,8 +375,8 @@ ProGuard rules; if a release-only crash appears after shrinking, inspect `mappin
 Current values in `frontend/admin/android/app/build.gradle`:
 
 ```gradle
-versionCode 5
-versionName "1.4"
+versionCode 6
+versionName "1.5"
 ```
 
 Match the web app version when behavior changes. The PWA `manifest.webmanifest` does not carry a

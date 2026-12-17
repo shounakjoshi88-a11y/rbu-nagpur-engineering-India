@@ -5,7 +5,7 @@ team profiles and candidates; submissions go to the Owner for approval. Owner-on
 approvals, invites, roles, bans and the audit log.
 
 - Web/PWA: `https://rbu-nagpur-admin.vercel.app`
-- Android app: `in.rbu.eiadmin`, version 1.4 (versionCode 5), Capacitor 9 wrapper in `android/`
+- Android app: `in.rbu.eiadmin`, version 1.5 (versionCode 6), Capacitor 9 wrapper in `android/`
 - Sign-in: Google only through Supabase Auth (PKCE), strict `@rbunagpur.in` accounts
 
 ## Commands

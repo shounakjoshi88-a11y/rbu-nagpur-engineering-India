@@ -149,7 +149,8 @@ token is persisted in `localStorage` so it survives the Google redirect.
 After sign-in, `renderMain()` removes `is-auth`, calls `renderTop()` and loads `/me` if the
 profile is not cached. The header (`renderTop()`) contains the round EI mark and wordmark on the
 left, and on the right a bell button with an unread badge (`#notif-badge`) plus a circular avatar
-button showing initials.
+button showing the signed-in user's Google profile photo, with initials as a fallback when no photo
+is available or the image fails to load.
 
 Tabs by role:
 
@@ -415,7 +416,10 @@ across submissions, approvals and accounts. Common action names are listed in
 
 ## Account tab
 
-- Shows avatar initials, full name, email and role.
+- Shows the Google profile photo (or initials fallback), full name, email and role. The photo URL
+  is read from the Supabase session `user_metadata` (`avatar_url` or `picture`), accepted only
+  over HTTPS from `*.googleusercontent.com`, and falls back to initials on any error. No extra
+  database column or API call is needed.
 - Allows editing the display name through `PATCH /me` and saves with optimistic feedback.
 - **Log out** calls `supabase.auth.signOut({ scope: "local" })`, clears the in-memory profile,
   last-rendered tab and flash state, resets the tab to Submit and returns to the login screen.
@@ -467,7 +471,7 @@ The admin `vercel.json` sends:
 ```text
 default-src 'self'; script-src 'self'; script-src-attr 'none';
 style-src 'self' 'unsafe-inline';
-img-src 'self' data: blob: https://oyqaczokmcryycxbwjia.supabase.co;
+img-src 'self' data: blob: https://oyqaczokmcryycxbwjia.supabase.co https://*.googleusercontent.com;
 connect-src 'self' https://oyqaczokmcryycxbwjia.supabase.co
   https://rbu-nagpur-api.vercel.app http://127.0.0.1:* http://localhost:*;
 frame-ancestors 'none'; base-uri 'self'; form-action 'self';
@@ -481,7 +485,9 @@ Additional headers: `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`,
 Notes:
 
 - `img-src blob:` is required because the client image pipeline shows local previews from blob
-  URLs before upload and compresses via canvas.
+  URLs before upload and compresses via canvas. `https://*.googleusercontent.com` allows Google
+  account profile photos in the top bar and Account card. The Android WebView loads the same
+  photo without a CSP header restriction because its assets are served locally.
 - `script-src 'self'` with `script-src-attr 'none'` means no inline script and no inline event
   handlers. All UI rendering in `main.ts` escapes user data with `esc()`.
 - No Google Fonts origin is needed because fonts are self-hosted.
