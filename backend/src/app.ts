@@ -28,13 +28,26 @@ export async function buildApp() {
     // @fastify/cors defaults to GET,HEAD,POST only; the admin app also sends
     // PATCH and DELETE for approvals, account edits and removals.
     methods: ["GET", "HEAD", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Authorization", "Content-Type"],
+    maxAge: 600,
   });
 
   app.setErrorHandler((err, req, reply) => {
     const e = err as Error & { statusCode?: number };
     req.log.error(e);
     const status = e.statusCode || 500;
-    if (status < 500) return reply.code(status).send({ error: e.message });
+    if (status < 500) {
+      const safe: Record<number, string> = {
+        400: "Bad request",
+        401: "Unauthorized",
+        403: "Forbidden",
+        404: "Not found",
+        413: "Request body is too large",
+        415: "Unsupported media type",
+        429: "Too many requests",
+      };
+      return reply.code(status).send({ error: safe[status] || "Request could not be processed" });
+    }
     return reply.code(500).send({ error: "Internal server error" });
   });
 

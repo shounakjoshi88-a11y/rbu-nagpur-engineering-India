@@ -1,5 +1,5 @@
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
-import { ALLOWED_DOMAIN, DISALLOWED_MESSAGE, NATIVE_AUTH_REDIRECT } from "../../config";
+import { NATIVE_AUTH_REDIRECT } from "../../config";
 import { setFlash } from "../../lib/dom";
 import { isNativeApp } from "../../lib/platform";
 import { supabase } from "../../lib/supabase";
@@ -11,12 +11,6 @@ let nativeAuthReady = false;
 const pendingNativeUrls: string[] = [];
 const handledAuthUrls = new Set<string>();
 const handledAuthCodes = new Set<string>();
-
-export function isAllowedEmail(email: unknown): boolean {
-  const e = String(email ?? "").trim().toLowerCase();
-  const at = e.lastIndexOf("@");
-  return at > 0 && at === e.indexOf("@") && e.slice(at + 1) === ALLOWED_DOMAIN;
-}
 
 export function markNativeAuthReady() {
   nativeAuthReady = true;
@@ -56,8 +50,9 @@ export async function startGoogleSignIn(): Promise<boolean> {
       options: {
         redirectTo,
         skipBrowserRedirect: native,
-        // hd is only a chooser hint; the database and API enforce the domain.
-        queryParams: { hd: ALLOWED_DOMAIN, prompt: "select_account" },
+        // Let the user choose any Google account; the API and database decide
+        // whether the account is eligible.
+        queryParams: { prompt: "select_account" },
       },
     });
     if (error) throw error;
@@ -142,20 +137,6 @@ export function onAuthEvent(event: AuthChangeEvent, s: Session | null) {
   if (event === "INITIAL_SESSION") return;
   if (event === "TOKEN_REFRESHED" && s && state.profile && state.session?.user.id === s.user.id) {
     state.session = s;
-    return;
-  }
-  if (s && !isAllowedEmail(s.user.email)) {
-    state.session = null;
-    state.profile = null;
-    state.lastRenderedTab = null;
-    setFlash("err", DISALLOWED_MESSAGE);
-    // Defer auth calls out of the listener: calling Supabase methods while
-    // the auth lock is still held inside onAuthStateChange can deadlock.
-    window.setTimeout(() => {
-      void supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
-    }, 0);
-    if (state.inviteFlow && state.pendingInviteToken) void renderAcceptInvite(state.pendingInviteToken);
-    else renderLogin();
     return;
   }
   state.session = s;

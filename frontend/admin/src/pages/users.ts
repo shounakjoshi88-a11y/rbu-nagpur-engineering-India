@@ -1,5 +1,3 @@
-import { ALLOWED_DOMAIN } from "../config";
-import { isAllowedEmail } from "../features/auth";
 import { api } from "../lib/api";
 import { copyText, esc, flashHtml, setBusy, setFlash, viewEl } from "../lib/dom";
 import { renderMain } from "../router";
@@ -20,7 +18,7 @@ export async function renderUsers(token: number) {
     <form class="card formcard" id="invite-form" novalidate>
       <div class="formcard__head"><h3>Invite a new admin</h3><span class="hintpill">Links expire automatically</span></div>
       <p class="muted formcard__lead">Share the link with the person (WhatsApp is fine). They sign in with Google to join with the chosen role. Admin links last 7 days; owner links last 2 days.</p>
-      <div class="field"><label for="inv-email">Email *</label><input id="inv-email" name="email" type="email" inputmode="email" autocapitalize="none" spellcheck="false" required placeholder="name@rbunagpur.in"></div>
+      <div class="field"><label for="inv-email">Email *</label><input id="inv-email" name="email" type="email" inputmode="email" autocapitalize="none" spellcheck="false" required placeholder="name@example.com"></div>
       <div class="field"><label for="inv-name">Full name</label><input id="inv-name" name="full_name" placeholder="e.g. Arpit Gupta"></div>
       <div class="field"><label for="inv-role">Role</label>
         <select id="inv-role" name="role"><option value="admin">Admin — can submit content</option><option value="owner">Owner — can approve, publish and manage accounts</option></select></div>
@@ -153,11 +151,11 @@ export async function renderUsers(token: number) {
       invForm.querySelector(".formcard__foot")?.before(p);
       return;
     }
-    if (!isAllowedEmail(email)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       const p = document.createElement("p");
       p.className = "msg msg--error form-alert";
       p.setAttribute("role", "alert");
-      p.textContent = `Use an @${ALLOWED_DOMAIN} email address.`;
+      p.textContent = "Enter a valid email address.";
       invForm.querySelector(".formcard__foot")?.before(p);
       return;
     }

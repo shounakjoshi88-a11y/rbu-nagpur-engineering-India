@@ -11,8 +11,9 @@ The system was designed around these constraints:
    Supabase Free for Postgres, Auth and Storage, and Firebase Spark for FCM.
 2. **No public login.** Visitors browse the website with no account. Admin and Owner functions live
    in a separate app and are never exposed on the public site.
-3. **Strict institutional access.** Only `@rbunagpur.in` Google accounts may use EI Admin. The rule
-   must be enforced server-side and in the database, not only in the UI.
+3. **Strict allowlist access.** Only Google accounts that pass the private database allowlist
+   may use EI Admin. The rule must be enforced server-side and in the database, never only in the
+   UI, and the client, API and docs never reveal the rule.
 4. **No privileged server key.** The backend must not hold a Supabase service-role key. Every query
    runs with the user's JWT (or anon for public reads) and is bounded by Row Level Security.
 5. **Phone-first operations.** Admins mostly work from phones. The admin app is a mobile-first PWA
@@ -118,7 +119,7 @@ flowchart TB
   explicit light style and requests the highest supported display refresh rate.
 - `AndroidManifest.xml` registers the `in.rbu.eiadmin://auth-callback` deep link, FCM defaults and
   required permissions, including `REQUEST_INSTALL_PACKAGES` for in-app updates.
-- Current version: 1.8 (versionCode 9). minSdk 26, target 36, compile 37. Releases are published
+- Current version: 1.9 (versionCode 10). minSdk 26, target 36, compile 37. Releases are published
   on GitHub Releases as `android-v<versionName>` tags with the signed APK attached.
 
 ### API (`backend`)
@@ -135,14 +136,15 @@ flowchart TB
   invites), `auth/` (invite acceptance), `audit.ts`, `notifications.ts` and `devices.ts`.
 - Services: Supabase clients (`anonClient`, `userClient`), audit + optional deploy hook, notify
   (in-app rows plus FCM fan-out), push (FCM HTTP v1 with RS256 service-account JWT).
-- Middleware: `authenticate` verifies the JWT, enforces the domain, calls `api_identity`, checks
+- Middleware: `authenticate` verifies the JWT, calls `api_identity`, checks
   bans, loads the profile and attaches a user-scoped database client; `requireRole`, `staffOnly`
   and `ownerOnly` guard routes.
 
 ### Supabase
 
 - **Postgres** in `ap-south-1` with tables for profiles, content (events, posts, team_members),
-  juniors, approvals, audit logs, notifications, invites, device tokens, bans and owner emails.
+  juniors, approvals, audit logs, notifications, invites, device tokens and bans. The `private`
+  schema holds the allowlist configuration and owner bootstrap addresses.
 - **Auth** with the Google provider. Sign-in is PKCE; the provider is enabled in the dashboard
   with the dedicated EI Admin Google OAuth client.
 - **Storage** bucket `content-images`, public read, 5 MB limit, image MIME allowlist and per-user
@@ -189,12 +191,13 @@ flowchart TB
 Web:
 
 1. `signInWithOAuth({ provider: "google", options: { redirectTo: origin + pathname,
-   queryParams: { hd: "rbunagpur.in", prompt: "select_account" } } })` redirects the browser.
+   queryParams: { prompt: "select_account" } } })` redirects the browser.
 2. Google returns to Supabase's callback, and Supabase redirects back to the admin origin with a
    PKCE `?code=`.
 3. Supabase JS with `detectSessionInUrl: true` exchanges the code for a session during
    `getSession()`/`onAuthStateChange`.
-4. The app checks the email domain, strips OAuth params from the URL, and calls `GET /me`.
+4. The app strips OAuth params from the URL and calls `GET /me`. Eligibility is decided by the
+   database through `api_identity()`.
 
 Android:
 
@@ -211,17 +214,17 @@ Android:
 ```mermaid
 flowchart LR
     subgraph Untrusted["Untrusted: device and browser"]
-        UI["Admin UI<br/>client domain check"]
+        UI["Admin UI<br/>no allowlist rule in client"]
         TOK["Access token in memory / storage"]
     end
 
     subgraph Trusted["Trusted server code"]
-        API["Fastify API<br/>JWT verify + domain + identity + ban + role guards"]
+        API["Fastify API<br/>JWT verify + api_identity + ban + role guards"]
     end
 
     subgraph Authority["Final authority: database"]
         RLS["RLS policies + restrictive allowed-users policy"]
-        TRG["Triggers: auth domain, role, status, email, audit"]
+        TRG["Triggers: auth eligibility, role, status, email, audit"]
         RPC["Security-definer RPCs with narrowed grants"]
         STP["Storage policies: folder + role + MIME + size"]
     end
@@ -238,7 +241,7 @@ for state and access rules, by the database:
 
 | Rule | Client check | API check | Database enforcement |
 |---|---|---|---|
-| Only `@rbunagpur.in` accounts | Yes, immediate message | `isAllowedEmail`, `api_identity` | `auth.users` trigger, `is_allowed_user()`, restrictive RLS |
+| Only eligible accounts | No client rule; generic API error | `api_identity` | `auth.users` trigger, `is_allowed_user()`, restrictive RLS |
 | Banned accounts lose access | Receives 403 reason | `api_identity.banned` check | `is_allowed_user()` blocks all RLS paths and role helpers |
 | Only Owners publish or reject | Tabs hidden | `requireRole` / explicit role check | `guard_status_change` trigger |
 | Only Owners change roles | Role selector owner only | Self-demotion and last-owner checks | `guard_role_change` trigger (GUC exception only inside `accept_invite`) |
@@ -257,11 +260,11 @@ for state and access rules, by the database:
 | Separate admin app with no public login | Minimizes attack surface on the public site and keeps admin UI focused on phone use |
 | Fastify API in front of PostgREST | Central place for validation, consistent error messages, notifications, audit writes and FCM pushes while still using the user's JWT for data access |
 | No service-role key | Removes the most damaging secret from the system; RLS remains the security boundary even if the API has a bug |
-| Google OAuth only, strict domain | Eliminates password storage and reset flows; institutional accounts are managed by the college; the domain guard blocks outsiders at auth, API and DB layers |
+| Google OAuth only, private allowlist | Eliminates password storage and reset flows; only accounts that pass the database-held allowlist can sign in, and the rule is enforced at auth, API and DB layers without exposing the rule to clients |
 | Dedicated EI Admin Google OAuth client | EI Admin has its own web client, redirect URI and secret, separate from rbu-pyq, so sign-in configuration and future branding changes can be managed independently without touching the other project |
 | Skip rbu-pyq device-binding cookie and JWT email redaction | EI API is on a different origin from the admin app and Android runs on `http://localhost`; strict cross-origin cookies would break OAuth. Short-lived JWTs, RLS and ban checks remain the boundary |
 | Invite links instead of dashboard user creation | Owner can onboard admins from a phone with no service-role key; tokens are single-use, hashed and email-bound |
-| Naive `rbu-nagpur.in` domain check in client + server + DB | UI gives fast feedback, API returns clean errors, DB guarantees truth even for direct PostgREST calls |
+| Allowlist held only in private database config, not in client, API code or docs | The client shows generic state only, the API asks the database, and PostgreSQL enforces the rule even for direct PostgREST calls without revealing the accepted pattern |
 | Updates via `guard_status_change` trigger | RLS alone cannot limit which columns change; the trigger enforces the state machine and freezes published/pending rows |
 | Client-side image compression | Saves mobile upload bandwidth and Supabase storage quota; serves crisp images at 1600 px / 800 px |
 | Client-side upscaling on display | Compensates for modest stored sizes on high-DPI screens without storing large originals |
@@ -294,7 +297,7 @@ static-first website.
 | API cold start | First request may be slower | Vercel serverless warm instance after start; UI shows loading skeletons |
 | Supabase project paused (free tier inactivity) | Queries fail until restored | Resume in Supabase dashboard or keep active with periodic light activity |
 | Google provider not enabled or redirect missing | OAuth authorize request returns HTTP 400 `Unsupported provider: provider is not enabled` or Google returns `redirect_uri_mismatch` | Configure provider and redirect URI as in authentication.md |
-| Disallowed Google account tries to sign in | Supabase may create session only if provider allows, then app/API/DB reject | App signs out locally with `Use your @rbunagpur.in Google account.`; if account insert reached `auth.users`, the trigger rejects it |
+| Ineligible Google account tries to sign in | Supabase may create a session only if the provider allows it, then the API and DB reject | App signs out locally with `You do not have access to this application.`; if account creation reached `auth.users`, the trigger rejects it |
 | Banned admin reopens app | API returns 403 with ban reason | App signs out locally and shows the reason |
 | Admin's photo still uploading | Submit pressed while processing | Form blocks submission with a message to wait a moment |
 | Old Android WebView lacks `createImageBitmap` | Image decode | Falls back to `<img>` element decoding |
@@ -305,7 +308,7 @@ static-first website.
 ## Known limitations
 
 - The admin app has no password fallback. If a Google account is unavailable, an Owner must promote
-  or invite another institutional account, or a break-glass owner must be added manually.
+  or invite another eligible account, or a break-glass owner must be added manually.
 - Free-tier Supabase can pause after a week without activity; there is no automated uptime guard in
   the repo yet.
 - Website team social links are placeholders in some cards, and Varad Aranke does not yet have a

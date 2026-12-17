@@ -6,10 +6,8 @@ export const SUPABASE_ANON_KEY =
   import.meta.env.VITE_SUPABASE_ANON_KEY || "sb_publishable_al6WwRy2wRa0xSJlP_Sjuw_yCVrR4yd";
 export const API_URL = (import.meta.env.VITE_API_URL || "http://127.0.0.1:3100").replace(/\/$/, "");
 
-// Strict institutional guardrail. The database and API enforce the same rule;
-// this client check only gives immediate feedback after Google redirects back.
-export const ALLOWED_DOMAIN = "rbunagpur.in";
-export const DISALLOWED_MESSAGE = "Use your @rbunagpur.in Google account.";
+// Access eligibility is decided only by the database's private allowlist.
+// The client never mirrors or describes that rule.
 export const NATIVE_AUTH_REDIRECT = "in.rbu.eiadmin://auth-callback";
 export const PENDING_INVITE_KEY = "ei_pending_invite";
 

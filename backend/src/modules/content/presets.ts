@@ -28,6 +28,7 @@ export function contentRoutes(app: FastifyInstance) {
     subjectType: "team_member",
     titleField: "name",
     fields: ["name", "role_title", "year", "branch", "photo_url", "photo_thumb_url", "email", "linkedin_url", "instagram_url", "sort_order"],
+    requiredFields: ["role_title"],
     orderBy: "sort_order",
     orderAsc: true,
   });

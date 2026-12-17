@@ -5,7 +5,7 @@ app through `init.ts`; the screens, features and shared helpers live in their ow
 
 - `main.ts` and `init.ts` - entry point and startup: invite token capture, auth callback cleanup,
   initial session check, first render and boot progress handoff.
-- `config.ts` - environment values, allowed domain, invite key and Android release constants.
+- `config.ts` - environment values, invite key and Android release constants.
 - `state.ts` - shared mutable session, profile, tab, flash and invite state.
 - `router.ts` - renderer registry. The shell registers the page renderers, which keeps page modules
   from importing the shell and creating a cycle.
@@ -13,8 +13,8 @@ app through `init.ts`; the screens, features and shared helpers live in their ow
 - `lib/` - API client, DOM and formatting helpers, platform check and Supabase client.
 - `components/layout/` - app shell (`shell.ts`) and top bar (`topbar.ts`).
 - `components/ui/` - avatar rendering and icon markup.
-- `features/auth/` - Google OAuth for web and Android, strict `@rbunagpur.in` guard, deep-link
-  callback handling and auth event handling.
+- `features/auth/` - Google OAuth for web and Android, deep-link callback handling and auth
+  event handling. No allowlist rule lives in the client.
 - `features/boot/` - Paper Dash loading screen: `index.ts` scene loop, `draw.ts` waves and sprite
   drawing, `quality.ts` FPS stats and adaptive resolution, `painter.ts` paper-cut background painter,
   `progress.ts` readiness handoff, plus `constants.ts` and `types.ts`.

@@ -119,7 +119,7 @@ flowchart LR
     API -->|"compressed uploads"| ST
     API -->|"FCM HTTP v1"| FCM["Firebase Cloud Messaging"]
     FCM -->|"background / closed app"| APK
-    AUTH -.->|"role checks, domain guard, bans"| DB
+    AUTH -.->|"role checks, allowlist guard, bans"| DB
 ```
 
 Key properties:
@@ -130,16 +130,18 @@ Key properties:
 - **Publishing is instant and requires no rebuild.** Approved content has `status = published` in
   Postgres; the public website reads it live from Supabase. An optional Vercel deploy hook can also
   be triggered after approval.
-- **Strict institutional authentication.** Only Google accounts on the `@rbunagpur.in` domain can
-  sign in. The rule is enforced in the browser for quick feedback, in the Fastify middleware on
-  every authenticated request, in auth triggers on `auth.users`, in RLS helper functions and in
-  restrictive RLS policies on every app table and on `storage.objects`.
+- **Strict allowlist authentication.** Only Google accounts that pass the private server-side
+  allowlist can sign in. The allowlist values live only in the live database's `private` schema
+  and are never written in the repo, client bundle, API code or error messages. The rule is
+  enforced by auth triggers on `auth.users`, in RLS helper functions and in restrictive RLS
+  policies on every app table and on `storage.objects`. The API checks the database result on
+  every request; the client does not mirror the rule.
 - **Low overhead and egress by design:** static-first public site, explicit column lists on every
   query, cached public API responses (`max-age=60, s-maxage=60, stale-while-revalidate=300`),
   client-side image compression before upload and bounded client-side image enhancement on display.
 - **The database is the final authority.** Even if a client bypassed the API and wrote directly to
   PostgREST, triggers and RLS prevent role changes, status spoofing, editing published content,
-  changing `created_by`, changing profile emails and access by banned or non-institutional accounts.
+  changing `created_by`, changing profile emails and access by banned or ineligible accounts.
 
 ### Components at a glance
 
@@ -191,7 +193,7 @@ sequenceDiagram
     participant DB as Postgres
 
     Admin->>App: Tap "Continue with Google"
-    App->>SB: signInWithOAuth(provider google, PKCE, hd=rbunagpur.in)
+    App->>SB: signInWithOAuth(provider google, PKCE, prompt=select_account)
     SB->>G: Authorization request
     G-->>SB: Callback with code
     alt Web browser
@@ -203,10 +205,8 @@ sequenceDiagram
         App->>App: Browser.close()
         App->>SB: exchangeCodeForSession(code)
     end
-    App->>App: Client domain check on session.user.email
     App->>API: GET /me with Bearer JWT
     API->>SB: auth.getUser(token)
-    API->>API: isAllowedEmail(email)?
     API->>DB: rpc("api_identity") as user
     DB-->>API: allowed, banned, banned_reason, role
     API->>DB: select profile (RLS applies)
@@ -215,17 +215,17 @@ sequenceDiagram
 ```
 
 - Both web and native clients use `flowType: "pkce"` with `detectSessionInUrl: true`.
-- OAuth requests include `queryParams: { hd: "rbunagpur.in", prompt: "select_account" }`. The `hd`
-  parameter is only a chooser hint; the domain is enforced server-side and in the database.
+- OAuth requests include `queryParams: { prompt: "select_account" }`. Eligibility is enforced
+  server-side by the private database allowlist; the client sends no domain hint and does not
+  mirror the rule.
 - On web, Supabase JS automatically handles the `?code=` callback in `init()` and the app strips
   OAuth query parameters with `cleanAuthUrl()`.
 - On Android, the app opens the authorization URL in `@capacitor/browser` (`skipBrowserRedirect:
   true`), receives the custom-scheme callback, closes the Custom Tab and exchanges the code itself.
   `App.addListener("appUrlOpen")` and `App.getLaunchUrl()` are both handled, with URL and code
   de-duplication.
-- A disallowed session is signed out locally after a `setTimeout` tick so the call does not
-  deadlock inside Supabase's auth lock. The error message is concise:
-  `Use your @rbunagpur.in Google account.`
+- An ineligible session is rejected by `GET /me` with HTTP 403 and the generic message
+  `You do not have access to this application.`, then signed out locally.
 
 ### Admin submits content, Owner approves and publishes
 
@@ -326,28 +326,26 @@ in [docs/database.md](docs/database.md).
 
 | Role | How it is granted | Capabilities |
 |---|---|---|
-| **Owner** | Seeded for `25joshiss_1@rbunagpur.in` through `owner_emails` on first Google login, or granted by an existing Owner | Approve/reject submissions, publish, edit any content, delete content, manage accounts, change roles, invite admins or owners, ban/unban users, view the audit log |
+| **Owner** | Bootstrapped through `private.owner_emails` on first Google login (seeded out of band), or granted by an existing Owner | Approve/reject submissions, publish, edit any content, delete content, manage accounts, change roles, invite admins or owners, ban/unban users, view the audit log |
 | **Admin** | Owner invite link (7 days) or role change by an Owner | Submit events, posts, team profiles and candidate registrations; view and edit own drafts/rejected rows; withdraw pending submissions; view own candidates; use notifications and account screens |
-| **User** | Default for any other eligible `@rbunagpur.in` Google account | Minimal authenticated role. Can view their own profile and notifications; the submit screen shows an "Admin access needed" card |
+| **User** | Default for any other eligible Google account | Minimal authenticated role. Can view their own profile and notifications; the submit screen shows an "Admin access needed" card |
 
-### Strict domain guard
+### Private allowlist guard
 
-- Allowed domain: `rbunagpur.in` only. The helper `is_allowed_email(p_email)` checks
-  `lower(trim(email)) ~ '^[^@[:space:]]+@rbunagpur\.in$'`, so an address must contain exactly one
-  local part and the institutional domain.
-- `ALLOWED_EMAIL_DOMAINS` in `backend/src/middleware/auth.ts` and `ALLOWED_DOMAIN` in
-  `frontend/admin/src/config.ts` both hold `rbunagpur.in`. The database function is the authority.
-- A `BEFORE INSERT OR UPDATE` trigger on `auth.users` rejects new accounts from any other domain
-  and blocks changing an account's email to a non-institutional address.
+- Eligible addresses are configured only in the live database's `private.auth_config` table,
+  seeded out of band. No address rule or owner address is committed to the repository, bundled
+  into the admin app, returned in API errors or written into docs.
+- `public.is_allowed_email(p_email)` is a `stable` `security definer` function that reads
+  `private.auth_config`; execute is revoked from `public`, `anon`, `authenticated` and
+  `service_role`.
+- A `BEFORE INSERT OR UPDATE` trigger on `auth.users` rejects new ineligible accounts and email
+  changes with a generic `42501` message. `sync_profile_email()` keeps `profiles.email` in sync.
+- Migration 10 dropped the old public `owner_emails` table and moved Owner bootstrap into
+  `private.owner_emails`. The `private` schema is not exposed through the Supabase API.
 - The database has no password provider UI in EI Admin. Sign-in is Google OAuth only.
-- Legacy non-institutional owners were demoted to `user` by migration
-  `20261217090000_auth_domain_guard.sql`, and the old personal Gmail owner account was removed
-  from the database on 2026-12-18. Any other non-institutional account is rejected with HTTP 403
-  and `{"error":"Use your @rbunagpur.in Google account."}`. Only the RBU owner account remains in
-  `auth.users`.
-- The Owner's RBU account (`25joshiss_1@rbunagpur.in`) is bootstrapped through `owner_emails`:
-  `handle_new_user()` assigns the `owner` role when that email first signs in. Existing auth
-  accounts matching `owner_emails` are promoted by the migration.
+- The previous owner account was removed from `auth.users` on 2026-12-18. Any ineligible account
+  gets HTTP 403 `{"error":"You do not have access to this application."}` from the API and the
+  client signs out locally. Only eligible accounts remain in `auth.users`.
 
 ### Google Cloud and Supabase OAuth configuration
 
@@ -377,18 +375,19 @@ Step-by-step setup and troubleshooting are in [docs/authentication.md](docs/auth
 The Owner creates accounts through invite links, with no service-role key and no manual dashboard
 user creation:
 
-1. `POST /users/invite` validates the email (must be `@rbunagpur.in`), role (`admin` or `owner`) and
-   optional full name.
+1. `POST /users/invite` validates the email shape, role (`admin` or `owner`) and optional full
+   name. The database trigger validates eligibility against the private allowlist.
 2. A 256-bit random token (32 bytes, 64 hex characters) is generated. Only its SHA-256 hash is
    stored in `invites.token_hash`; the plaintext is returned once in `acceptPath` and `acceptUrl`.
-3. Expiry is 2 days for owner invites and 7 days for admin invites. `invites_email_domain` requires
-   an institutional email, and a unique partial index allows only one pending invite per email.
+3. Expiry is 2 days for owner invites and 7 days for admin invites. The `invites_validate_email`
+   trigger normalises and validates the email against the private allowlist, and a unique partial
+   index allows only one pending invite per email.
 4. The invitee opens `https://rbu-nagpur-admin.vercel.app/#accept-invite=<token>`, signs in with
    Google and taps "Accept invite". The app saves the token under `localStorage` key
    `ei_pending_invite`, so it survives the OAuth redirect, and offers "Not now" to dismiss it
    (`dismissInvite()` clears the key and the URL hash).
 5. `POST /auth/accept-invite` hashes the token and calls the security-definer RPC `accept_invite`.
-   The RPC re-checks that the caller is an allowed, unbanned institutional user, atomically claims
+   The RPC re-checks that the caller is an allowed, unbanned eligible user, atomically claims
    the invite (`UPDATE ... WHERE accepted_at IS NULL ... AND lower(email) = caller email`), sets
    the transaction-local GUC `app.invite_grant`, and updates the caller's profile role and name.
    The role trigger only honours this GUC inside the same transaction, so it cannot be reused
@@ -411,9 +410,9 @@ Defense in depth, from client to database:
 
 | Layer | Controls |
 |---|---|
-| **Client UI** | Concise Google-only login; strict email domain check for immediate feedback; disallowed sessions signed out locally; owner-only tabs hidden for other roles; HTML escaping on every rendered value; non-owner editing rules mirrored from API |
+| **Client UI** | Concise Google-only login; no allowlist rule in the bundle; disallowed sessions signed out on a 401 or 403 from `/me`; owner-only tabs hidden for other roles; HTML escaping on every rendered value; non-owner editing rules mirrored from API |
 | **Transport and headers** | HTTPS on Vercel; Helmet on API; per-app Content-Security-Policy with `default-src 'self'`, `script-src 'self'`, `script-src-attr 'none'`, `frame-ancestors 'none'`, `base-uri 'self'`, `form-action 'self'`, `object-src 'none'`, `worker-src 'none'`; `X-Frame-Options: DENY`; `X-Content-Type-Options: nosniff`; `Referrer-Policy: strict-origin-when-cross-origin`; `Permissions-Policy: camera=(), microphone=(), geolocation=()` |
-| **API** | JWT verification with Supabase `auth.getUser(token)`; server-side domain allowlist before any profile lookup; `api_identity` RPC check for allowed and not banned; role guards (`staffOnly`, `ownerOnly`); input validation and field whitelists; CORS restricted to `ADMIN_ORIGIN` with `GET`, `HEAD`, `POST`, `PATCH`, `DELETE` and `OPTIONS` methods; body limit 256 KB; global rate limit 300 requests/minute per IP; targeted limits (invite create 20/min, invite accept 10/min, ban/unban 30/min); authorization header redacted from logs; 5xx responses return only `Internal server error` |
+| **API** | JWT verification with Supabase `auth.getUser(token)`; eligibility from the database `api_identity` RPC (allowed and not banned); role guards (`staffOnly`, `ownerOnly`); input validation and field whitelists; CORS restricted to `ADMIN_ORIGIN` with `GET`, `HEAD`, `POST`, `PATCH`, `DELETE` and `OPTIONS` methods; body limit 256 KB; global rate limit 300 requests/minute per IP; targeted limits (invite create 20/min, invite accept 10/min, ban/unban 30/min); authorization header redacted from logs; 5xx responses return only `Internal server error` |
 | **PostgreSQL** | RLS enabled on every app table; restrictive `allowed users only` policy on all 10 public tables and `storage.objects`; role-scoped permissive policies; status-guard triggers on events, posts, team_members and juniors; role-change guard trigger; profile email/id immutability trigger; auth.users domain trigger; audit actor email forced from profiles; least-privilege table grants; `SECURITY DEFINER` functions with `search_path = ''` and narrowed EXECUTE grants |
 | **Storage** | Public read bucket `content-images`; 5 MB object limit; MIME allowlist (`image/webp`, `image/jpeg`, `image/png`); inserts and updates must be under the caller's `<uid>/` folder by an admin or owner; owner may delete any object; image URL columns are CHECK-constrained to this project's storage URL or legacy `/media/` paths |
 | **Audit** | Every significant action writes to `audit_logs` with actor, action, subject and metadata; inserts are best-effort so they never break a request; Owner-only read access through `GET /audit-logs` |
@@ -650,7 +649,7 @@ stage:
 ### Android app facts
 
 - App ID `in.rbu.eiadmin`, app name `EI Admin`, namespace `in.rbu.eiadmin`.
-- Version: `versionCode 9`, `versionName "1.8"`. Published at
+- Version: `versionCode 10`, `versionName "1.9"`. Published at
   `https://github.com/shounakjoshi88-a11y/rbu-nagpur-engineering-India/releases`.
 - `minSdkVersion 26` (Android 8.0), `targetSdkVersion 36`, `compileSdkVersion 37`.
 - Tested end-to-end on Android 9 (API 28) and Android 16 (API 36, Realme RMX5004, 1080x2400,
@@ -729,7 +728,7 @@ attached. Release minification is enabled with ProGuard defaults; the beta keyst
 |---|---|---|
 | <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/vite/vite-original.svg" width="28" height="28" alt="Vite" /> | **Vite 8** | Builds the public site and the admin PWA; renders the shared header/footer shell into every page at build time |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="https://cdn.simpleicons.org/threedotjs/ffffff" /><img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/threejs/threejs-original.svg" width="28" height="28" alt="Three.js" /></picture> | **Three.js** | Deferred falling-leaves effect in the hero and the `/butterfly/` studio; loads only when visible, stops when paused, offscreen or hidden |
-| <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/fastify/fastify-original.svg" width="28" height="28" alt="Fastify" /> | **Fastify 5 + TypeScript** | API: JWT verification, domain guard, RBAC guards, content CRUD, approval queue, invites, bans, notifications, device tokens, audit log |
+| <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/fastify/fastify-original.svg" width="28" height="28" alt="Fastify" /> | **Fastify 5 + TypeScript** | API: JWT verification, allowlist and ban checks, RBAC guards, content CRUD, approval queue, invites, bans, notifications, device tokens, audit log |
 | <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/supabase/supabase-original.svg" width="28" height="28" alt="Supabase" /> | **Supabase** | Postgres database, Google OAuth via Supabase Auth, and Storage, accessed via `@supabase/supabase-js`, never with a service-role key |
 | <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/postgresql/postgresql-original.svg" width="28" height="28" alt="PostgreSQL" /> | **PostgreSQL** | Content, approvals, juniors, invites, bans, notifications, device tokens, audit logs, protected by RLS and triggers |
 | <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/capacitor/capacitor-original.svg" width="28" height="28" alt="Capacitor" /> | **Capacitor 9** | Wraps the admin PWA as EI Admin (`in.rbu.eiadmin`, minSdk 26) with native camera picker, browser, app deep links, local notifications and push |
@@ -748,7 +747,7 @@ backend/                      Fastify 5 + TypeScript API
   src/app.ts                  app wiring: helmet, rate limit, CORS, error handler, route registration
   src/server.ts               local Node server entry
   src/config/env.ts           env loading (SUPABASE_URL, SUPABASE_ANON_KEY, ADMIN_ORIGIN, FCM_SERVICE_ACCOUNT, ...)
-  src/middleware/auth.ts      authenticate (JWT + domain + identity + ban), requireRole, staffOnly, ownerOnly
+  src/middleware/auth.ts      authenticate (JWT + identity eligibility + ban), requireRole, staffOnly, ownerOnly
   src/services/               supabase clients (anon / user JWT), audit + deploy hook, notify, push (FCM HTTP v1)
   src/modules/                public.ts, content/, juniors.ts, approvals/, users/, auth/,
                               notifications.ts, devices.ts, audit.ts
@@ -793,7 +792,7 @@ skills/                       design skill notes used for the site's visual syst
 |---|---|
 | [docs/README.md](docs/README.md) | Documentation index and reading order |
 | [docs/architecture.md](docs/architecture.md) | System components, request flows, data flows, design principles, cost model and failure modes |
-| [docs/authentication.md](docs/authentication.md) | Google OAuth setup, strict domain guard, web PKCE flow, Android Custom Tab and deep-link flow, invites, bans, troubleshooting |
+| [docs/authentication.md](docs/authentication.md) | Google OAuth setup, private allowlist guard, web PKCE flow, Android Custom Tab and deep-link flow, invites, bans, troubleshooting |
 | [docs/api.md](docs/api.md) | Complete HTTP API reference: every endpoint, auth level, validation, responses, errors, rate limits and examples |
 | [docs/database.md](docs/database.md) | Tables, enums, constraints, indexes, triggers, functions, RPCs, grants, RLS policies, storage policies, migrations and recovery notes |
 | [docs/admin-app.md](docs/admin-app.md) | Admin PWA screens, submission rules, image pipeline, notifications, Paper Dash boot, styling, accessibility and PWA details |
@@ -908,8 +907,10 @@ Supabase free project `oyqaczokmcryycxbwjia`, region `ap-south-1`, cost $0/month
 | 5 | `20261211070000_security_hardening.sql` | `guard_status_change` triggers; notification insert restriction; bucket size/MIME limits; `<uid>/` folder storage policies; EXECUTE revokes |
 | 6 | `20261211080000_deep_audit_fixes.sql` | GUC-based invite grant; atomic invite claim; profile email/id guard; content freeze guards; audit actor email forcing; policy tightening; notification type CHECK; image URL shape CHECKs; least-privilege grants; `cancel_pending_approval` |
 | 7 | `20261216090000_add_device_tokens.sql` | `device_tokens` table and own/staff policies for FCM push |
-| 8 | `20261217090000_auth_domain_guard.sql` | Strict `@rbunagpur.in` guard: `is_allowed_email`, `auth.users` trigger, `bans`, `owner_emails`, `is_allowed_user`, `is_owner`, gated `current_user_role`, `api_identity`, `ban_user`, `unban_user`, `list_bans`, invite domain constraint, updated `accept_invite`, restrictive `allowed users only` RLS on all 10 app tables and `storage.objects`; legacy non-institutional owner demoted and RBU owner seeded |
+| 8 | `20261217090000_auth_domain_guard.sql` | Eligibility guard: `is_allowed_email`, `auth.users` trigger, `bans`, old `owner_emails`, `is_allowed_user`, `is_owner`, gated `current_user_role`, `api_identity`, `ban_user`, `unban_user`, `list_bans`, invite email check, updated `accept_invite`, restrictive `allowed users only` RLS on all 10 app tables and `storage.objects` |
 | 9 | `20261218090000_security_audit_fixes.sql` | Security audit fixes: revoke `anon` grants on `device_tokens`; strip `TRUNCATE`/`REFERENCES`/`TRIGGER`; revoke default privileges for future `public` objects; scope `juniors_update_staff` to owner or creator; staff-only audit inserts; tighter `notifications_insert` recipients; revoke client execute on `is_allowed_email` |
+| 10 | `20261218100000_private_allowlist.sql` | Private schema `private.auth_config` and `private.owner_emails` (values seeded out of band); `is_allowed_email` reads private config; generic auth/invite errors; `invites_validate_email` trigger replaces CHECK; last-owner-safe `guard_role_change`; atomic `submit_subject`, `decide_approval`, `register_junior` and `register_device_token` RPCs; auto-clear pending approvals; anon team_members column grants; drops `public.owner_emails` and `cancel_pending_approval` |
+| 11 | `20261218110000_device_token_guard.sql` | `register_device_token` rejects a token already linked to another account instead of reassigning it |
 
 Full details, including every column, policy expression and trigger behavior, are in
 [docs/database.md](docs/database.md).
@@ -963,7 +964,7 @@ flip cards lives on the [Team page](https://rbu-nagpur-engineering-india.vercel.
 
 | | | |
 |---|---|---|
-| <img src="frontend/web/public/media/team/shounak-joshi.webp" width="72" alt="Shounak Joshi" /> | **Shounak Joshi** ([@shounakjoshi88-a11y](https://github.com/shounakjoshi88-a11y)) | Owner: architecture, backend, database, security hardening, Google OAuth domain guard, notifications, deployments, Android app, loading screen and frontend redesigns. Authored PRs #1 and #2 |
+| <img src="frontend/web/public/media/team/shounak-joshi.webp" width="72" alt="Shounak Joshi" /> | **Shounak Joshi** ([@shounakjoshi88-a11y](https://github.com/shounakjoshi88-a11y)) | Owner: architecture, backend, database, security hardening, Google OAuth sign-in, notifications, deployments, Android app, loading screen and frontend redesigns. Authored PRs #1 and #2 |
 | <img src="frontend/web/public/media/team/arpit-gupta.webp" width="72" alt="Arpit Gupta" /> | **Arpit Gupta** ([@guptajiengineer](https://github.com/guptajiengineer)) | Collaborator: shared his GitHub account and Codex (GPT-6.3 Astra) access, which made PRs #1 and #2 possible |
 | <img src="frontend/web/public/media/team/trisha-thepale.webp" width="72" alt="Trisha Thepale" /> | **Trisha Thepale** ([@trisha10-ui](https://github.com/trisha10-ui)) | Website contributor: PR #3 Open Graph link preview tags, PR #4 floating back-to-top button, PR #6 team page year grouping, social icon links and card styling, and PR #7 updated General Secretary and Associate Secretary positions |
 | <img src="frontend/web/public/media/team/richa-chandak.webp" width="72" alt="Richa Chandak" /> | **Richa Chandak** ([@Richa220106](https://github.com/Richa220106)) | Website contributor: PR #5 Past and Upcoming event options on the Events page, including layout, JavaScript filtering and CSS styling |
@@ -1081,9 +1082,9 @@ flip cards lives on the [Team page](https://rbu-nagpur-engineering-india.vercel.
   migration added for FCM push.
 - **2026-12-17:** PR #7 by Trisha Thepale (`@trisha10-ui`): updated Aliasgher Husain and Uday Kasare
   to General Secretary and Samiksha Shukla and Swanandi Kayarkar to Associate Secretary. Google
-  OAuth restricted to `@rbunagpur.in` accounts. Migration 8 applied live: old Gmail owner demoted,
-  `25joshiss_1@rbunagpur.in` seeded as owner, restrictive RLS on all tables and storage, ban
-  system added. Backend domain guard and ban endpoints, admin Google-only PKCE sign-in, Android
+  OAuth sign-in restricted to allowlisted accounts. Migration 8 applied live: owner bootstrap and
+  eligibility checks added, restrictive RLS on all tables and storage, ban system added. Backend
+  eligibility middleware and ban endpoints, admin Google-only PKCE sign-in, Android
   Custom Tab plus deep link, simplified copy, lower mobile login card and dismissible pending
     invites shipped (`7fa2440`, `1b0ba44`); Android 1.6 (versionCode 7) adds the signed-in user's
   Google profile photo to the top bar and Account card. Debug APK verified on a
@@ -1095,7 +1096,8 @@ flip cards lives on the [Team page](https://rbu-nagpur-engineering-india.vercel.
   API CORS allowlist fixed for `PATCH` and `DELETE` (`2e0feb8`). Android 1.8 (versionCode 9) adds
   GitHub Releases distribution and the in-app update system (update pill, local notification,
   Account version card, native APK downloader and package installer handoff), signed with the
-  beta keystore that preserves the upgrade path and Firebase SHA-1.
+  beta keystore that preserves the upgrade path and Firebase SHA-1. Android 1.9 (versionCode 10)
+  ships the private-allowlist-aware client and the migration 10/11 security fixes.
 - **2026-12-18:** Full-stack security audit fixes. Migration 9 applied live (revoked `device_tokens`
   anon grants, stripped `TRUNCATE`/`REFERENCES`/`TRIGGER`, revoked future-object defaults, scoped
   junior updates to owner or creator, staff-only audit inserts, tighter notification recipients,
@@ -1103,17 +1105,18 @@ flip cards lives on the [Team page](https://rbu-nagpur-engineering-india.vercel.
   /juniors/:id` and `POST /juniors/:id/submit`. Admin CSP tightened (localhost origins removed,
   HSTS added) and the same CSP injected into the Android build. Android `allowBackup` disabled,
   backups/device transfer excluded, FileProvider narrowed to `updates/`, cleartext limited to
-  loopback hosts. The personal Gmail owner account and all its rows (approvals, audit entries,
-  device token, auth identity/sessions, auth audit entries) were removed; only
-  `25joshiss_1@rbunagpur.in` remains in `auth.users`.
+  loopback hosts. The previous owner account and its rows were removed. Later that day migration
+  10 moved the allowlist and Owner bootstrap into the private schema with out-of-band values and
+  added atomic submission/approval RPCs; migration 11 blocked device-token reassignment. The
+  client, API and docs were stripped of every allowlist hint. Only eligible accounts remain in
+  `auth.users`.
 
 ## Roadmap and open tasks
 
 - **Google OAuth end-to-end verification:** the dedicated `EI Admin` Google OAuth client is
   created and the EI Supabase Google provider is enabled with its client ID and secret. The
-  authorize endpoint returns 302 to Google. Remaining checks: sign in as
-  `25joshiss_1@rbunagpur.in` on web and Android, verify Gmail rejection, ban/unban, invite
-  acceptance and cold-launch push.
+  authorize endpoint returns 302 to Google. Remaining checks: sign in as the Owner on web and
+  Android, verify ineligible-account rejection, ban/unban, invite acceptance and cold-launch push.
 - **Admin UX polish:** continue mobile polish on forms, tables and notifications; verify spring
   interaction feel across Android 9 and Android 16 devices.
 - **Backend hardening and optimization:** review query efficiency, rate-limit tuning and audit

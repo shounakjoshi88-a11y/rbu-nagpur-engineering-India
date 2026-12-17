@@ -1,11 +1,10 @@
-import { DISALLOWED_MESSAGE, PENDING_INVITE_KEY } from "./config";
+import { PENDING_INVITE_KEY } from "./config";
 import { setFlash } from "./lib/dom";
 import { supabase } from "./lib/supabase";
 import { renderAcceptInvite, renderMain } from "./router";
 import { state } from "./state";
 import {
   cleanAuthUrl,
-  isAllowedEmail,
   markNativeAuthReady,
   onAuthEvent,
   setupNativeAuth,
@@ -48,16 +47,6 @@ async function init() {
   }
   cleanAuthUrl();
   state.session = data.session;
-  if (state.session && !isAllowedEmail(state.session.user.email)) {
-    state.session = null;
-    state.profile = null;
-    setFlash("err", DISALLOWED_MESSAGE);
-    try {
-      await supabase.auth.signOut({ scope: "local" });
-    } catch {
-      /* ignore */
-    }
-  }
   supabase.auth.onAuthStateChange((event, s) => {
     void onAuthEvent(event, s);
   });

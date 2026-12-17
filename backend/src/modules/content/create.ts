@@ -2,9 +2,14 @@ import type { FastifyInstance } from "fastify";
 import { mustAuth, staffOnly } from "../../middleware/auth.js";
 import { audit } from "../../services/audit.js";
 import { notifyOwners } from "../../services/notify.js";
-import { fail, pick, slugify, dbMsg } from "../../utils/http.js";
+import { fail, pick, slugify, dbMsg, failRpc } from "../../utils/http.js";
 import type { ContentCfg } from "./types.js";
 import { validateRow } from "./validation.js";
+
+interface SubmitResult {
+  approval?: { id: string };
+  already_pending?: boolean;
+}
 
 export function contentCreateRoute(app: FastifyInstance, cfg: ContentCfg) {
   const hasSlug = cfg.fields.includes("slug");
@@ -35,22 +40,20 @@ export function contentCreateRoute(app: FastifyInstance, cfg: ContentCfg) {
     if (error) return fail(reply, 400, dbMsg(error));
     const created = data as { id: string; [k: string]: unknown };
 
-    // One-request create + submit: the admin app sends `submit: true` so the
-    // row, its pending approval, owner notification and audit entry all land
-    // in a single round trip instead of POST -> POST.
+    // One-request create + submit: the atomic RPC flips the row to pending
+    // and inserts the single pending approval in one transaction.
     if (body.submit === true) {
-      const { error: upErr } = await db.from(cfg.table).update({ status: "pending" }).eq("id", created.id);
-      if (upErr) return fail(reply, 400, dbMsg(upErr));
-      const { data: approval, error: apprErr } = await db
-        .from("approvals")
-        .insert({ subject_type: cfg.subjectType, subject_id: created.id, submitted_by: actor.id })
-        .select("*")
-        .single();
-      if (apprErr) {
-        // Compensate: revert to draft so the row is not stranded in pending.
-        await db.from(cfg.table).update({ status: "draft" }).eq("id", created.id);
-        return fail(reply, 400, dbMsg(apprErr));
+      const { data: subjRaw, error: subErr } = await db.rpc("submit_subject", {
+        p_subject_type: cfg.subjectType,
+        p_subject_id: created.id,
+      });
+      if (subErr) {
+        // Compensate: remove the brand-new draft if the caller is allowed to.
+        await db.from(cfg.table).delete().eq("id", created.id).eq("status", "draft");
+        return failRpc(reply, subErr);
       }
+      const result = (subjRaw || {}) as SubmitResult;
+      const approval = result.approval;
       await notifyOwners(db, actor, {
         type: "approval.requested",
         title: "New approval requested",
@@ -59,7 +62,7 @@ export function contentCreateRoute(app: FastifyInstance, cfg: ContentCfg) {
         subjectId: created.id,
       });
       await audit(db, actor, `${cfg.subjectType}.submitted`, cfg.subjectType, created.id, {
-        approvalId: approval.id,
+        approvalId: approval?.id,
         [cfg.titleField]: title,
       });
       return reply.code(201).send({ data: { ...created, status: "pending" }, approval });

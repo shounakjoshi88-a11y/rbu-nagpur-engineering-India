@@ -1,4 +1,4 @@
-import { API_URL, DISALLOWED_MESSAGE } from "../../config";
+import { API_URL } from "../../config";
 import { api } from "../../lib/api";
 import { app, flashHtml, prefersReduced, setFlash, viewEl } from "../../lib/dom";
 import { supabase } from "../../lib/supabase";
@@ -37,7 +37,7 @@ async function renderMain() {
       return;
     }
     if (r.status === 401 || r.status === 403) {
-      setFlash("err", r.body.error || DISALLOWED_MESSAGE);
+      setFlash("err", r.body.error || "You do not have access to this application.");
       state.session = null;
       state.profile = null;
       state.lastRenderedTab = null;

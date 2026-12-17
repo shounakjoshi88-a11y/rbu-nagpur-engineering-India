@@ -199,8 +199,8 @@ Authentication > URL Configuration:
 | | `in.rbu.eiadmin://auth-callback` |
 
 The wildcard entries support local Vite ports. Production needs the admin origin and the Android
-custom scheme. `hd=rbunagpur.in` in the OAuth request is only a chooser hint; the database trigger
-and RLS enforce the domain for real.
+custom scheme. `prompt=select_account` opens Google's chooser. Eligibility is enforced by the
+database trigger and RLS using the private allowlist; the OAuth request sends no domain hint.
 
 Current status check before enabling or after changing configuration:
 
@@ -221,10 +221,11 @@ not enabled"}`, the Google provider is not enabled in the EI Supabase project ye
 
 ### Owner bootstrap
 
-The Owner account `25joshiss_1@rbunagpur.in` is seeded in `public.owner_emails` by migration 8.
-The first Google sign-in with that address creates a profile with role `owner`. The legacy Gmail
-owner account was removed from the database on 2026-12-18, and the domain guard rejects any
-non-institutional account. See
+The Owner address and the allowlist are seeded out of band in the live database's `private`
+schema (`private.owner_emails` and `private.auth_config`); migration 10 dropped the old public
+`owner_emails` table and no values are committed to the repository. The first Google sign-in with
+an email in `private.owner_emails` creates a profile with role `owner`. Ineligible accounts are
+rejected by the auth trigger and API. See
 [authentication.md](authentication.md#owner-bootstrap-and-recovery) for manual recovery SQL.
 
 ### Free-tier limits and pausing
@@ -294,13 +295,13 @@ API call.
 The Android app is not distributed through Play. Builds are published in the GitHub repository's
 Releases section at
 `https://github.com/shounakjoshi88-a11y/rbu-nagpur-engineering-India/releases`, tagged
-`android-v<versionName>` (for example `android-v1.8`) with the signed APK attached.
+`android-v<versionName>` (for example `android-v1.9`) with the signed APK attached.
 
 Distribution and update notes:
 
 - Build output: `frontend/admin/android/app/build/outputs/apk/release/app-release.apk`. Convenience
   copy at `EI-Admin.apk` in the repository root (gitignored).
-- Current published version: `versionCode 9`, `versionName "1.8"`.
+- Current published version: `versionCode 10`, `versionName "1.9"`.
 - The release is signed with the beta keystore `C:\Users\shoun\ei-admin-beta.jks` through the
   gitignored `frontend/admin/android/keystore.properties`. Its SHA-1 is the same as the registered
   debug fingerprint (`41:5A:50:D4:FA:B0:C5:64:3D:58:06:5F:E6:18:EC:D0:14:E2:CD:85`), so it keeps
@@ -327,8 +328,7 @@ Distribution and update notes:
    - Web: `cd frontend/web && npm ci && npm run build`.
    - Docs: run the em dash check from `docs/README.md`.
 2. Commit on a branch or directly to `main` if you are the Owner.
-   - Git identity for this repository:
-     `Shounak Joshi <25joshiss_1@rbunagpur.in>`.
+   - Git identity for this repository: use the Git identity configured locally for your commits.
 3. Push. Vercel builds only projects whose subfolder changed.
 4. Watch the three Vercel deployments or open the projects dashboard.
 5. Verify:
@@ -370,9 +370,9 @@ No paid API keys or add-ons are required.
 2. Events and Team show live rows if any exist; otherwise static fallback.
 3. Admin app loads: Paper Dash completes, login card appears without duplicate logos.
 4. Authorize endpoint returns 302 to Google.
-5. `25joshiss_1@rbunagpur.in` signs in on web and Android and sees Owner tabs.
-6. A Gmail account is rejected with `Use your @rbunagpur.in Google account.` and the API returns
-   403 with its token.
+5. The Owner account signs in on web and Android and sees Owner tabs.
+6. An ineligible Google account is rejected with `You do not have access to this application.`
+   and the API returns 403 with its token.
 7. Invite an admin, accept the link, and confirm limited tabs.
 8. Ban and unban the admin; confirm the ban reason surfaces.
 9. Submit and approve an event; it appears on the public site under Upcoming or Past correctly.

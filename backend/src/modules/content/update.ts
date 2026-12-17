@@ -27,15 +27,25 @@ export function contentUpdateRoute(app: FastifyInstance, cfg: ContentCfg) {
     if (invalid) return fail(reply, 422, invalid);
 
     if (body.status !== undefined) {
-      if (actor.role !== "owner") {
-        return fail(reply, 403, "Only the owner can change status directly; submit for approval instead");
+      if (typeof body.status !== "string" || !CONTENT_STATUSES.includes(body.status)) {
+        return fail(reply, 422, "Invalid status");
       }
-      if (!CONTENT_STATUSES.includes(body.status as string)) return fail(reply, 422, "Invalid status");
-      updates.status = body.status;
-      if (body.status === "published") updates.published_at = new Date().toISOString();
+      if (actor.role === "owner") {
+        updates.status = body.status;
+        if (body.status === "published") updates.published_at = new Date().toISOString();
+      } else {
+        if (body.status !== "draft") {
+          return fail(reply, 403, "Only the owner can publish, approve or reject content");
+        }
+        if (curStatus !== "pending" && curStatus !== "rejected") {
+          return fail(reply, 409, "Only pending or rejected content can be reverted to draft");
+        }
+        updates.status = "draft";
+      }
     }
 
-    // Non-owners may only edit draft/rejected rows; pending freezes (withdraw to draft first).
+    // Non-owners may only edit draft/rejected rows; pending freezes until
+    // they withdraw it to draft in the same request.
     if (actor.role !== "owner") {
       if (curStatus === "published" || curStatus === "approved") {
         return fail(reply, 403, "Published content can only be edited by the owner");
@@ -49,9 +59,8 @@ export function contentUpdateRoute(app: FastifyInstance, cfg: ContentCfg) {
     const { data, error } = await db.from(cfg.table).update(updates).eq("id", id).select("*").single();
     if (error) return fail(reply, 400, dbMsg(error));
 
-    if (curStatus === "pending" && updates.status === "draft") {
-      await db.rpc("cancel_pending_approval", { p_subject_type: cfg.subjectType, p_subject_id: id });
-    }
+    // A database trigger clears the pending approval whenever a subject
+    // leaves the pending state (including a revert to draft).
     await audit(db, actor, `${cfg.subjectType}.updated`, cfg.subjectType, id, { fields: Object.keys(updates) });
     return { data };
   });

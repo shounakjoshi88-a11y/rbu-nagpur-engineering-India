@@ -274,7 +274,7 @@ the SQL checks in [database.md](database.md):
 | Google sign-in returns to admin with no session | Local port not in Supabase redirect allowlist or provider not enabled | Add `http://localhost:5174/**` and the other local URLs; enable Google provider |
 | `Unsupported provider: provider is not enabled` | Google provider disabled in the EI Supabase project | Enable it in Authentication > Providers > Google |
 | Google shows `redirect_uri_mismatch` | Missing Supabase callback in Google Cloud | Add `https://oyqaczokmcryycxbwjia.supabase.co/auth/v1/callback` |
-| Admin login loops or rejects account | Account is not `@rbunagpur.in`, or banned | Use an institutional account; check `<ban reason>` shown by API |
+| Admin login loops or rejects account | Account is not eligible under `private.auth_config`, or banned | Use an eligible account; check `<ban reason>` shown by API |
 | Header/footer missing on website | Opened HTML file directly or running without Vite | Use `npm run dev` or `npm run preview` |
 | CSP error in console | New external origin not allowlisted | Add the origin to the relevant `vercel.json` CSP (and dev server headers if any) |
 | `npm run build` admin produces app that calls localhost | `VITE_API_URL` not set | Set it to the production API URL and rebuild |

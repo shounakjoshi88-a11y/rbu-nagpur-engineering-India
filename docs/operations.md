@@ -20,7 +20,7 @@ Roles:
   invites, bans, deletes content, reads audit logs.
 - **Admin:** submits events, team profiles and candidates; tracks own submissions; reads own
   notifications; edits own display name.
-- **User:** signed in with an institutional account but no admin grant yet; sees a lock card and
+- **User:** signed in with an eligible account but no admin grant yet; sees a lock card and
   can only view account settings and notifications.
 
 ## Routine tasks
@@ -29,7 +29,7 @@ Roles:
 
 1. Sign in to the admin app or open the Android app as an Owner.
 2. Open the **Accounts** tab.
-3. In **Invite a new admin**, enter the person's `@rbunagpur.in` email, optional full name and
+3. In **Invite a new admin**, enter the person's eligible email address, optional full name and
    role (`admin` or `owner`).
 4. Tap **Create invite link**. Copy or share the link. It is shown once.
    - Admin links expire after 7 days.
@@ -37,7 +37,7 @@ Roles:
    - Only one pending invite per email can exist. Delete the previous pending invite first if you
      need to reissue one.
 5. Send the link to the person (WhatsApp or email is fine).
-6. The person opens the link, taps **Continue with Google**, chooses their `@rbunagpur.in`
+6. The person opens the link, taps **Continue with Google**, chooses their eligible Google
    account and accepts. They are signed in with the chosen role immediately.
 7. Confirm the invite disappears from Pending invites and the account appears under Existing
    accounts.
@@ -229,21 +229,21 @@ data.
 
 There is no delete-account button. To remove access, either set their role to `user` (they keep a
 profile but lose admin tabs and staff permissions) or ban them (immediate full lockout). Because
-sign-in is restricted to `@rbunagpur.in`, a `user` account can still see the app shell but cannot
+sign-in is limited to eligible accounts, a `user` account can still see the app shell but cannot
 read staff content, juniors they did not create, approvals or audit logs.
 
 ### Owner lockout and recovery
 
-Sign-in depends entirely on Google. If the Owner loses access to `25joshiss_1@rbunagpur.in`:
+Sign-in depends entirely on Google. If the Owner loses access to their Google account:
 
-1. Another Owner can promote a replacement from the Accounts tab, or invite a new owner from
-   `@rbunagpur.in`.
+1. Another Owner can promote a replacement from the Accounts tab, or invite a new eligible owner
+   from the Accounts tab.
 2. If no other Owner exists, use dashboard SQL as described in
    [authentication.md](authentication.md#owner-bootstrap-and-recovery): insert the replacement
-   email into `public.owner_emails` and promote an existing profile if one exists.
-3. There is no password reset path by design. The legacy Gmail owner account was removed from
-   `auth.users` on 2026-12-18 and must not be re-added; the domain guard also rejects any
-   non-institutional account.
+   email into `private.owner_emails` and promote an existing profile if one exists.
+3. There is no password reset path by design. The previous owner account was removed from
+   `auth.users` on 2026-12-18 and the allowlist guard rejects any ineligible account. Never write
+   the live allowlist or owner values into the repository or docs.
 
 ### Break-glass checks with dashboard SQL
 
@@ -359,8 +359,8 @@ All services are on free tiers. Watch these limits:
   Google OAuth client.
 - Session missing after redirect: confirm the admin origin and `in.rbu.eiadmin://auth-callback`
   are in Supabase Redirect URLs and Site URL is the admin production URL.
-- Account rejected with the domain message: confirm the person is using an `@rbunagpur.in`
-  Google account.
+- Account rejected with the generic access message: confirm the person's email is eligible under
+  `private.auth_config` in the live database. Do not display or log the allowlist rule.
 - Banned message: check `public.bans`; unban if appropriate.
 
 ### Android notification problems
@@ -376,7 +376,7 @@ All services are on free tiers. Watch these limits:
 ### Android update problems
 
 - **No update shown:** confirm a non-draft, non-prerelease GitHub Release exists with a tag like
-  `android-v1.8` and an attached `.apk`. The check is cached for 10 minutes; tap
+  `android-v1.9` and an attached `.apk`. The check is cached for 10 minutes; tap
   **Account > Check for updates**. Make sure the release `versionName` is higher than the installed
   one (`adb shell dumpsys package in.rbu.eiadmin | Select-String "versionName|versionCode"`).
 - **Download does not start or asks for permission:** on Android 8+ enable **Install unknown apps**
@@ -409,9 +409,9 @@ All services are on free tiers. Watch these limits:
 
 - **Google OAuth end-to-end verification pending:** the dedicated `EI Admin` Google OAuth client
   is created, the EI Supabase Google provider is enabled with its client ID and secret, and the
-  authorize endpoint returns 302 to Google. Remaining manual checks: sign in as
-  `25joshiss_1@rbunagpur.in` on web and Android, confirm Gmail rejection, test invite acceptance,
-  ban/unban and closed-app push. See [authentication.md](authentication.md#troubleshooting).
+  authorize endpoint returns 302 to Google. Remaining manual checks: sign in as the Owner on web
+  and Android, confirm ineligible-account rejection, test invite acceptance, ban/unban and
+  closed-app push. See [authentication.md](authentication.md#troubleshooting).
 - **No automated tests:** rely on type checks, builds and the manual checklist in each document.
 - **Posts UI absent:** posts exist only in API and database.
 - **Withdraw/edit pending content is API only:** the admin UI exposes only Fix date for draft or

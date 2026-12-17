@@ -10,7 +10,7 @@ bars and a maximum refresh rate request.
 |---|---|
 | App name | `EI Admin` |
 | Application ID / namespace | `in.rbu.eiadmin` |
-| Version | `1.8` (versionCode `9`) |
+| Version | `1.9` (versionCode `10`) |
 | minSdk | 26 (Android 8.0) |
 | targetSdk | 36 (Android 16) |
 | compileSdk | 37 |
@@ -259,7 +259,7 @@ committed.
 
 Distributed builds are published as GitHub Releases on
 `shounakjoshi88-a11y/rbu-nagpur-engineering-India`, using tags of the form
-`android-v<version>` (for example `android-v1.8`) with the signed APK attached as a release asset.
+`android-v<version>` (for example `android-v1.9`) with the signed APK attached as a release asset.
 Draft releases, prereleases, tags without the `android-v` prefix and releases without an `.apk`
 asset are ignored.
 
@@ -441,8 +441,8 @@ ProGuard rules; if a release-only crash appears after shrinking, inspect `mappin
 Current values in `frontend/admin/android/app/build.gradle`:
 
 ```gradle
-versionCode 9
-versionName "1.8"
+versionCode 10
+versionName "1.9"
 ```
 
 Increment both for every distributed build and publish a new `android-v<versionName>` GitHub

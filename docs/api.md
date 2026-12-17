@@ -26,7 +26,7 @@ exports the Fastify handler built by `src/app.ts`.
 | Label | Meaning |
 |---|---|
 | Public | No token needed; anon role, RLS shows published rows only |
-| Auth | Any allowed, unbanned `@rbunagpur.in` signed-in user; see [authentication.md](authentication.md) |
+| Auth | Any eligible, unbanned signed-in user; see [authentication.md](authentication.md) |
 | Staff | Role `admin` or `owner` |
 | Owner | Role `owner` only |
 
@@ -37,9 +37,8 @@ Failure responses before a handler runs:
 | 401 | `{"error":"Missing access token"}` | No `Authorization: Bearer` header |
 | 401 | `{"error":"Invalid or expired token"}` | Supabase rejects the token |
 | 401 | `{"error":"Invalid or expired session"}` | `api_identity()` RPC failed or returned no identity |
-| 403 | `{"error":"Use your @rbunagpur.in Google account."}` | Auth email or profile email is outside `rbunagpur.in` |
+| 403 | `{"error":"You do not have access to this application."}` | Auth email is ineligible under the private allowlist, or no profile exists |
 | 403 | `{"error":"<ban reason>"}` | Active unexpired ban exists |
-| 403 | `{"error":"Profile not found"}` | Auth user has no `profiles` row |
 | 403 | `{"error":"Requires role: owner"}` | Route needs a higher role |
 
 ## Global behavior
@@ -442,7 +441,7 @@ ban data from `list_bans()`:
   "data": [
     {
       "id": "uuid",
-      "email": "user@rbunagpur.in",
+      "email": "user@example.com",
       "full_name": "Name",
       "role": "admin",
       "created_at": "2026-12-17T10:00:00.000Z",
@@ -505,12 +504,13 @@ Response: `{ "data": { ...updatedProfile } }`.
 
 Auth: Owner. Rate limit 20 per minute.
 
-Body: `{ "email": "name@rbunagpur.in", "full_name": "Optional", "role": "admin" | "owner" }`.
+Body: `{ "email": "name@example.com", "full_name": "Optional", "role": "admin" | "owner" }`.
 
 Validation:
 
 - Valid email shape required: 422 `A valid email is required`.
-- Domain must be `rbunagpur.in`: 422 `Use an @rbunagpur.in email address`.
+- Eligibility is checked by the database trigger against the private allowlist; ineligible
+  addresses return 422 `This email address cannot be invited.`
 - Role must be `admin` or `owner`: 422 `role must be admin or owner`.
 - Full name trimmed and capped at 120 characters.
 
@@ -531,7 +531,7 @@ Response 201:
 {
   "data": {
     "id": "uuid",
-    "email": "name@rbunagpur.in",
+    "email": "name@example.com",
     "full_name": "Name",
     "role": "admin",
     "expires_at": "2026-12-24T10:00:00.000Z",

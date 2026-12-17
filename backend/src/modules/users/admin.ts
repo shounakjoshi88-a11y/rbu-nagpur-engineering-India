@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { mustAuth, ownerOnly } from "../../middleware/auth.js";
 import { audit } from "../../services/audit.js";
 import { notify } from "../../services/notify.js";
-import { fail, ROLES, dbMsg, isUuid } from "../../utils/http.js";
+import { fail, failRpc, ROLES, isUuid } from "../../utils/http.js";
 
 /** Owner-only account administration: listing, bans and role changes. */
 export function adminUserRoutes(app: FastifyInstance) {
@@ -12,7 +12,7 @@ export function adminUserRoutes(app: FastifyInstance) {
       db.from("profiles").select("*").order("created_at", { ascending: false }).limit(200),
       db.rpc("list_bans"),
     ]);
-    if (error) return fail(reply, 400, dbMsg(error));
+    if (error) return failRpc(reply, error);
     const bans = (Array.isArray(bansRes.data) ? bansRes.data : []) as Array<{
       user_id: string;
       reason: string;
@@ -57,7 +57,7 @@ export function adminUserRoutes(app: FastifyInstance) {
         p_reason: reason,
         p_expires_at: expiresAt,
       });
-      if (error) return fail(reply, 422, dbMsg(error));
+      if (error) return failRpc(reply, error);
       await audit(db, actor, "user.banned", "profile", id, { reason, expires_at: expiresAt });
       return { data };
     },
@@ -72,7 +72,7 @@ export function adminUserRoutes(app: FastifyInstance) {
       if (!isUuid(rawId)) return fail(reply, 422, "Invalid id");
       const id = rawId.toLowerCase();
       const { data, error } = await db.rpc("unban_user", { p_user_id: id });
-      if (error) return fail(reply, 422, dbMsg(error));
+      if (error) return failRpc(reply, error);
       await audit(db, actor, "user.unbanned", "profile", id);
       return { data };
     },
@@ -99,7 +99,12 @@ export function adminUserRoutes(app: FastifyInstance) {
       }
     }
     const { data, error } = await db.from("profiles").update({ role: body.role }).eq("id", id).select("*").single();
-    if (error) return fail(reply, 400, dbMsg(error));
+    if (error) {
+      if (/last owner/i.test(error.message || "")) {
+        return fail(reply, 422, "Cannot demote the last owner account");
+      }
+      return failRpc(reply, error);
+    }
     await audit(db, actor, "user.role.changed", "profile", id, { role: body.role });
     await notify(db, id, {
       type: "role.updated",

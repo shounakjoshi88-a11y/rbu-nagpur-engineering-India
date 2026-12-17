@@ -23,7 +23,7 @@ independent build; install and run commands inside the app folder.
 | `admin` | `http://127.0.0.1:5174` or `http://localhost:5174` | Supabase Auth/Storage and the Fastify API (`VITE_API_URL`, default `http://127.0.0.1:3100`) |
 
 Admin and Owner sign-in uses Google OAuth through Supabase Auth with PKCE. There is no password
-login and no `@rbunagpur.in`-only rule relaxed anywhere: the domain check is enforced in the
-client for fast feedback, in the API and in PostgreSQL RLS.
+login. Eligibility is enforced only by the private database allowlist; the client mirrors no
+address rule, and the API and PostgreSQL RLS reject ineligible accounts with a generic message.
 
 Detailed local setup and troubleshooting: [../docs/local-development.md](../docs/local-development.md).

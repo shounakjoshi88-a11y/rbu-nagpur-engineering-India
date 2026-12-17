@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import { isAllowedEmail, mustAuth, ownerOnly } from "../../middleware/auth.js";
+import { mustAuth, ownerOnly } from "../../middleware/auth.js";
 import { audit } from "../../services/audit.js";
 import { env } from "../../config/env.js";
 import { fail, dbMsg, isEmail } from "../../utils/http.js";
@@ -12,9 +12,6 @@ export function inviteRoutes(app: FastifyInstance) {
     const body = (req.body || {}) as { email?: string; full_name?: string; role?: string };
     const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
     if (!isEmail(email)) return fail(reply, 422, "A valid email is required");
-    if (!isAllowedEmail(email)) {
-      return fail(reply, 422, "Use an @rbunagpur.in email address");
-    }
     if (body.role !== "admin" && body.role !== "owner") return fail(reply, 422, "role must be admin or owner");
     const fullName = typeof body.full_name === "string" ? body.full_name.trim().slice(0, 120) : "";
 
@@ -44,6 +41,9 @@ export function inviteRoutes(app: FastifyInstance) {
       .single();
     if (error) {
       if (error.code === "23505") return fail(reply, 409, "This email already has a pending invite");
+      if (error.code === "P0001" || error.code === "42501") {
+        return fail(reply, 422, "This email address cannot be invited.");
+      }
       return fail(reply, 400, dbMsg(error));
     }
     await audit(db, actor, "user.invited", "invite", data.id, { role: body.role });

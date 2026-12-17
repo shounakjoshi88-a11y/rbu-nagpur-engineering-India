@@ -27,8 +27,8 @@ npm start                     # tsx src/server.ts
   registration and the default serverless handler
 - `src/server.ts` - local HTTP listener using the same `buildApp()`
 - `src/config/env.ts` - environment loading and defaults
-- `src/middleware/auth.ts` - JWT verification with `auth.getUser(token)`, strict `@rbunagpur.in`
-  domain check, `api_identity()` RPC check for allowed and not banned, role guards (`staffOnly`,
+- `src/middleware/auth.ts` - JWT verification with `auth.getUser(token)`, `api_identity()` RPC
+  check for allowed and not banned (eligibility stays in the database), role guards (`staffOnly`,
   `ownerOnly`)
 - `src/modules/` - route slices: `public.ts`, `content/` (events, posts, team members),
   `juniors.ts`, `approvals/`, `users/` (profile, account admin, invites), `auth/` (invite
@@ -46,7 +46,7 @@ npm start                     # tsx src/server.ts
   invites and bans, deletes content, reads audit logs.
 - **Admin** - submits events, team profiles and candidates; tracks and resubmits own items; reads
   own notifications.
-- **User** - signed-in `@rbunagpur.in` account without an admin grant. No staff access.
+- **User** - signed-in eligible account without an admin grant. No staff access.
 
 Public routes use the anon Supabase client and return published rows only.
 

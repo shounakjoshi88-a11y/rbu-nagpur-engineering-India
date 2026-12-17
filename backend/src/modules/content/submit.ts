@@ -2,8 +2,13 @@ import type { FastifyInstance } from "fastify";
 import { mustAuth, staffOnly } from "../../middleware/auth.js";
 import { audit } from "../../services/audit.js";
 import { notifyOwners } from "../../services/notify.js";
-import { fail, isUuid, dbMsg } from "../../utils/http.js";
+import { fail, isUuid, failRpc } from "../../utils/http.js";
 import type { ContentCfg } from "./types.js";
+
+interface SubmitResult {
+  approval?: { id: string };
+  already_pending?: boolean;
+}
 
 export function contentSubmitRoute(app: FastifyInstance, cfg: ContentCfg) {
   app.post(`/${cfg.path}/:id/submit`, { preHandler: staffOnly }, async (req, reply) => {
@@ -25,32 +30,16 @@ export function contentSubmitRoute(app: FastifyInstance, cfg: ContentCfg) {
       }
     }
 
-    const { data: existing } = await db
-      .from("approvals")
-      .select("*")
-      .eq("subject_type", cfg.subjectType)
-      .eq("subject_id", id)
-      .eq("decision", "pending")
-      .maybeSingle();
-    if (existing) return { data: existing, alreadyPending: true };
+    const { data: resRaw, error } = await db.rpc("submit_subject", {
+      p_subject_type: cfg.subjectType,
+      p_subject_id: id,
+    });
+    if (error) return failRpc(reply, error);
+    const res = (resRaw || {}) as SubmitResult;
+    const approval = res.approval;
+    if (!approval) return fail(reply, 400, "Could not submit content");
+    if (res.already_pending) return { data: approval, alreadyPending: true };
 
-    if (subject.status !== "draft" && subject.status !== "rejected") {
-      return fail(reply, 409, `Cannot submit content in status '${subject.status}'`);
-    }
-
-    const { error: upErr } = await db.from(cfg.table).update({ status: "pending" }).eq("id", id);
-    if (upErr) return fail(reply, 400, dbMsg(upErr));
-
-    const { data: approval, error } = await db
-      .from("approvals")
-      .insert({ subject_type: cfg.subjectType, subject_id: id, submitted_by: actor.id })
-      .select("*")
-      .single();
-    if (error) {
-      // Compensate: revert to draft so the row is not stranded in pending.
-      await db.from(cfg.table).update({ status: "draft" }).eq("id", id);
-      return fail(reply, 400, dbMsg(error));
-    }
     const subjectTitle = subject[cfg.titleField] as string | undefined;
     await notifyOwners(db, actor, {
       type: "approval.requested",

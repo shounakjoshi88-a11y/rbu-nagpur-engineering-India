@@ -15,7 +15,7 @@ signed-in work happens here.
 | `src/lib/` | API client, DOM and formatting helpers, platform check and Supabase client |
 | `src/components/layout/` | App shell and top bar |
 | `src/components/ui/` | Avatar rendering and icon markup |
-| `src/features/auth/` | Google OAuth for web and Android, domain guard, deep links and auth events |
+| `src/features/auth/` | Google OAuth for web and Android, deep links and auth events |
 | `src/features/boot/` | Paper Dash loading screen: scene, painter, progress handoff, constants and types |
 | `src/features/images/` | Client-side image decode, crop, resize, WebP compression and upload |
 | `src/features/notifications/` | Heads-up banner, badge polling, local notifications and FCM registration |
@@ -113,15 +113,15 @@ The client uses PKCE on both web and Android.
 ### Login screen
 
 - The login card shows the EI lockup, a short headline, the **Continue with Google** button with the
-  real Google "G" icon, the strict domain note and a compact error slot.
+  real Google "G" icon and a compact error slot. It shows no allowlist hint or address rule.
 - When the user is on the login screen, `<html>` carries the `is-auth` class, which hides the
   `.top` header. On mobile (`max-width: 760px`) `<main>` gets extra top padding
   (`calc(clamp(64px, 11vh, 120px) + env(safe-area-inset-top, 0px))`) and `.login` gets
   `margin-top: 0`, which places the card lower on the screen without duplicating the EI logo.
-- Error text is short. The domain rejection message is exactly
-  `Use your @rbunagpur.in Google account.`
+- Error text is short. An ineligible account sees the generic API message
+  `You do not have access to this application.`
 - Google OAuth is started by `startGoogleSignIn()`:
-  - Query parameters: `hd=rbunagpur.in` and `prompt=select_account`.
+  - Query parameters: `prompt=select_account` only.
   - Web: `redirectTo` is `${location.origin}${location.pathname}`, browser redirects normally.
   - Android: `skipBrowserRedirect: true`, `redirectTo: "in.rbu.eiadmin://auth-callback"`, then
     the URL opens with `Browser.open()` from `@capacitor/browser`.
@@ -137,8 +137,8 @@ The client uses PKCE on both web and Android.
 - `handleAuthCallbackUrl()` closes the Custom Tab, reads `error` or `code`, and exchanges the code
   with `supabase.auth.exchangeCodeForSession(code)`.
 - `onAuthEvent` handles `SIGNED_IN`, `SIGNED_OUT`, `TOKEN_REFRESHED`, `INITIAL_SESSION` and
-  deferred callbacks. Disallowed sessions are signed out locally in a `setTimeout` to avoid the
-  Supabase auth lock deadlock.
+  deferred callbacks. There is no client-side email allowlist check; `/me` decides eligibility
+  in the database and a 401 or 403 signs the session out locally.
 
 ### Pending invite screen
 
@@ -391,7 +391,8 @@ endpoint manually if a shared phone must stop receiving an account's pushes.
 ### Invite card
 
 - Inputs: email, full name (optional), role (`admin` or `owner`).
-- Client validation mirrors the API: email shape and `@rbunagpur.in` domain, role required.
+- Client validation checks email shape and role; the placeholder is generic. Eligibility is
+  enforced by the database trigger and the API returns a generic message for ineligible addresses.
 - On success the card shows the invite link with **Copy link** and **Share** where the Web Share
   API is available. The link format is
   `https://rbu-nagpur-admin.vercel.app/#accept-invite=<64 hex chars>`.
@@ -567,8 +568,9 @@ Manual test checklist:
 
 1. First launch shows Paper Dash, then the login card with no duplicate EI logo and no header.
 2. Login card sits lower on a narrow mobile viewport.
-3. **Continue with Google** with an `@rbunagpur.in` account opens the panel.
-4. A personal Gmail account shows `Use your @rbunagpur.in Google account.` and is signed out.
+3. **Continue with Google** with an eligible account opens the panel.
+4. An ineligible Google account shows `You do not have access to this application.` and is signed
+   out.
 5. Submit an event, a team profile and a candidate. All three reach My submissions as pending.
 6. In My submissions, use Fix date on a draft or rejected event and confirm the Upcoming or Past
    preview matches the chosen date.

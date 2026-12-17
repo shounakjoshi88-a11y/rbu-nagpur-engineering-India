@@ -50,3 +50,16 @@ export function dbMsg(e: DbErrorLike | null | undefined): string {
   if (e.code === "22P02") return "Invalid value format";
   return "Database error";
 }
+
+/** Map RPC errors to clear HTTP statuses while keeping messages generic. */
+export function failRpc(reply: FastifyReply, e: DbErrorLike | null | undefined) {
+  const msg = e?.message || "";
+  if (/not found/i.test(msg)) return fail(reply, 404, "Not found");
+  if (/already decided|no longer pending|already approved|already pending|cannot submit/i.test(msg)) {
+    return fail(reply, 409, msg);
+  }
+  if (/access required|do not have access/i.test(msg)) {
+    return fail(reply, 403, msg);
+  }
+  return fail(reply, 400, dbMsg(e));
+}

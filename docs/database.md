@@ -19,10 +19,12 @@ through 9 applied.
 | 5 | `20261211070000_security_hardening.sql` | `guard_status_change` trigger; notification insert restriction; bucket 5 MB limit and MIME allowlist; own-folder storage policies; function execute revokes |
 | 6 | `20261211080000_deep_audit_fixes.sql` | Transaction-local invite grant; atomic invite claim; profile email/id guard; stricter status guards; audit actor email forcing; tightened select and insert policies; notification type allowlist; image URL shape checks; least-privilege grants; `cancel_pending_approval` |
 | 7 | `20261216090000_add_device_tokens.sql` | `device_tokens` table and policies for FCM push |
-| 8 | `20261217090000_auth_domain_guard.sql` | `is_allowed_email`, `bans`, `owner_emails`, auth email trigger, `is_allowed_user`, `is_owner`, gated `current_user_role`, `api_identity`, `ban_user`, `unban_user`, `list_bans`, invite domain constraint, eligibility check in `accept_invite`, restrictive `allowed users only` policies on all ten app tables and `storage.objects`, legacy owner demotion and institutional owner seed |
+| 8 | `20261217090000_auth_domain_guard.sql` | `is_allowed_email`, `bans`, old `owner_emails`, auth email trigger, `is_allowed_user`, `is_owner`, gated `current_user_role`, `api_identity`, `ban_user`, `unban_user`, `list_bans`, invite email check, eligibility check in `accept_invite`, restrictive `allowed users only` policies on all ten app tables and `storage.objects`, owner seed |
 | 9 | `20261218090000_security_audit_fixes.sql` | Revoke Supabase default `anon` grants on `device_tokens`; strip `TRUNCATE`, `REFERENCES`, `TRIGGER` from `anon` and `authenticated` across `public`; revoke future-object defaults for `postgres`; scope `juniors_update_staff` to owner or row creator; limit `audit_insert_own` to staff actors; limit `notifications_insert` recipients (self, owner, or admin-to-owner); revoke `is_allowed_email` execute from clients |
+| 10 | `20261218100000_private_allowlist.sql` | Private schema `private.auth_config` and `private.owner_emails` (values seeded out of band); `is_allowed_email` reads private config; generic auth and invite errors; `invites_validate_email` trigger replaces CHECK; last-owner-safe `guard_role_change`; `sync_profile_email` trigger; atomic `submit_subject`, `decide_approval`, `register_junior`, `register_device_token`; pending-approval cleanup trigger; drops `public.owner_emails` and `cancel_pending_approval`; anon `team_members` column grants |
+| 11 | `20261218110000_device_token_guard.sql` | `register_device_token` rejects a token linked to another account instead of reassigning it |
 
-Migrations are applied in filename order. Migrations 8 and 9 begin and end with `begin;` and `commit;`.
+Migrations are applied in filename order. Migrations 8 to 11 use explicit transactions.
 
 ## Enums
 
@@ -46,7 +48,7 @@ One row per `auth.users` account allowed into the system.
 | Column | Type | Notes |
 |---|---|---|
 | `id` | `uuid` | Primary key, references `auth.users(id)` on delete cascade |
-| `email` | `text` | Not null, normalised lowercase institutional email |
+| `email` | `text` | Not null, normalised lowercase email kept in sync with `auth.users` |
 | `full_name` | `text` | Display name, set from Google metadata or local part, editable by the user through `/me` |
 | `role` | `user_role` | Not null, default `user` |
 | `created_at` | `timestamptz` | Default `now()` |
@@ -189,7 +191,7 @@ Index: `notifications_user_unread_idx (user_id, is_read, created_at desc)`.
 | Column | Type | Notes |
 |---|---|---|
 | `id` | `uuid` | Primary key |
-| `email` | `text` | Not null, constrained to institutional addresses |
+| `email` | `text` | Not null, normalised and validated by the `invites_validate_email` trigger |
 | `full_name` | `text` | Optional |
 | `role` | `user_role` | Not null, check only `admin` or `owner` |
 | `token_hash` | `text` | Not null, unique SHA-256 hex hash of the invite token |
@@ -199,10 +201,12 @@ Index: `notifications_user_unread_idx (user_id, is_read, created_at desc)`.
 | `accepted_by` | `uuid` | References `profiles(id)` on delete set null |
 | `created_at` | `timestamptz` | Default `now()` |
 
-Constraints and indexes:
+Constraints, indexes and triggers:
 
 - `invites_pending_email_unique` unique partial index on `lower(email) where accepted_at is null`.
-- `invites_email_domain` check `public.is_allowed_email(email)`.
+- `invites_validate_email` `BEFORE INSERT OR UPDATE` trigger normalises `email` and calls
+  `public.is_allowed_email(email)`, raising a generic error when ineligible. It replaced the old
+  `invites_email_domain` CHECK in migration 10.
 
 ### `device_tokens`
 
@@ -219,7 +223,8 @@ One row per installed device and FCM token.
 
 Index: `device_tokens_user_id_idx (user_id)`.
 
-Upserts use `onConflict: "token"` so a token moved to another account updates its owner.
+Upserts go through the `register_device_token` RPC. A token can be refreshed by its current owner
+only; an existing token linked to another account is rejected.
 
 ### `bans`
 
@@ -235,15 +240,20 @@ Upserts use `onConflict: "token"` so a token moved to another account updates it
 RLS is enabled and all privileges are revoked from `anon` and `authenticated`. Access is only
 through `ban_user`, `unban_user` and `list_bans`.
 
-### `owner_emails`
+### `private.auth_config` and `private.owner_emails`
 
-| Column | Type | Notes |
+Migration 10 created the `private` schema and dropped the old `public.owner_emails` table. The
+private schema is not exposed through the Supabase API and all privileges are revoked from
+`public`, `anon`, `authenticated` and `service_role`.
+
+| Table | Columns | Purpose |
 |---|---|---|
-| `email` | `text` | Primary key, check lowercase institutional address |
-| `created_at` | `timestamptz` | Default `now()` |
+| `private.auth_config` | `id`, `email_domain`, `local_suffix`, `updated_at` | Single-row allowlist configuration read by `is_allowed_email` |
+| `private.owner_emails` | `email`, `created_at` | Addresses that bootstrap the Owner role on first sign-in |
 
-Seeded with `25joshiss_1@rbunagpur.in`. Used by `handle_new_user()` to assign the Owner role on
-first sign-in. RLS is enabled and all privileges are revoked from `anon` and `authenticated`.
+Both tables are seeded out of band on the live project. Their values are never committed to the
+repository or written into docs, client bundles or error messages. RLS is enabled and only
+security-definer functions and migrations access them.
 
 ## Constraints that protect content
 
@@ -273,8 +283,11 @@ and `user.joined`.
 
 | Trigger | Table | Timing | Function | Purpose |
 |---|---|---|---|---|
-| `on_auth_user_created` | `auth.users` | After insert | `handle_new_user` | Creates profile, assigns `owner` if email is in `owner_emails` |
-| `on_auth_user_email_guard` | `auth.users` | Before insert or update | `guard_auth_user_email` | Rejects non-institutional accounts and email changes to outside domains |
+| `on_auth_user_created` | `auth.users` | After insert | `handle_new_user` | Creates profile, assigns `owner` if email is in `private.owner_emails` |
+| `on_auth_user_email_guard` | `auth.users` | Before insert or update | `guard_auth_user_email` | Rejects ineligible accounts and ineligible email changes with a generic message |
+| `on_auth_user_email_sync` | `auth.users` | After update of email | `sync_profile_email` | Keeps `profiles.email` in sync |
+| `invites_validate_email` | `invites` | Before insert or update of email | `validate_invite_email` | Normalises and validates invite email against private config |
+| `events_clear_pending_approval`, `posts_clear_pending_approval`, `team_members_clear_pending_approval`, `juniors_clear_pending_approval` | content tables | After update of status | `clear_pending_approval_on_status_change` | Deletes pending approvals when a subject leaves pending |
 | `profiles_set_updated_at` | `profiles` | Before update | `set_updated_at` | Updates `updated_at` |
 | `events_set_updated_at` | `events` | Before update | `set_updated_at` | Updates `updated_at` |
 | `posts_set_updated_at` | `posts` | Before update | `set_updated_at` | Updates `updated_at` |
@@ -305,31 +318,36 @@ through. Otherwise:
      a pending item to be withdrawn to draft before editing.
    - Setting status to `published`, `approved` or `rejected` is owner-only.
 
-The API mirrors these rules with clearer messages and also calls `cancel_pending_approval` when a
-pending row is withdrawn to draft.
+The API mirrors these rules with clearer messages. Database triggers clear any pending approval
+when a subject leaves the pending state, including a revert to draft.
 
 ### `guard_role_change` rules
 
-If `new.role` differs from `old.role` and there is an authenticated caller:
+If `new.role` differs from `old.role`:
 
-- If the caller is an Owner, allowed.
-- Otherwise, allowed only when the transaction-local setting `app.invite_grant` equals
-  `auth.uid()::text`. Only `accept_invite()` sets this setting, and only for the current
-  transaction (`set_config(..., true)`).
+- Demoting an owner takes an advisory transaction lock and is rejected when no other owner would
+  remain, so concurrent requests cannot remove the last owner.
+- If there is an authenticated caller and the caller is not an Owner, the change is allowed only
+  when the transaction-local setting `app.invite_grant` equals `auth.uid()::text`. Only
+  `accept_invite()` sets this setting, and only for the current transaction
+  (`set_config(..., true)`).
 - Otherwise the trigger raises `Only the owner can change roles`.
 
 ## Functions and RPCs
 
 | Function | Security | Execute granted to | Purpose |
 |---|---|---|---|
-| `is_allowed_email(text)` | Invoker, immutable | `postgres`, `service_role` only (revoked from clients in migration 9) | Strict `@rbunagpur.in` regex check |
-| `is_allowed_user()` | Definer, stable, empty search path | `authenticated` | True when caller has an allowed institutional auth email and no active unexpired ban |
+| `is_allowed_email(text)` | Definer, stable, empty search path | Revoked from clients | Reads `private.auth_config` and validates domain and local-part suffix |
+| `is_allowed_user()` | Definer, stable, empty search path | `authenticated` | True when caller has an eligible auth email and no active unexpired ban |
 | `is_owner()` | Definer, stable, empty search path | `authenticated` | True when caller role is `owner` and `is_allowed_user()` |
 | `current_user_role()` | Definer, stable, empty search path | `authenticated` | Caller role gated by `is_allowed_user()` |
 | `api_identity()` | Definer, stable, empty search path | `authenticated` | JSON identity for API middleware: id, email, role, allowed, banned, banned_reason |
-| `handle_new_user()` | Definer, trigger | None (trigger only) | Profile provisioning and owner bootstrap |
-| `guard_auth_user_email()` | Definer, trigger | None | Auth email domain guard |
-| `guard_role_change()` | Definer, trigger | None | Role change guard |
+| `handle_new_user()` | Definer, trigger | None (trigger only) | Profile provisioning and owner bootstrap from `private.owner_emails` |
+| `guard_auth_user_email()` | Definer, trigger | None | Auth email eligibility guard with generic error |
+| `sync_profile_email()` | Definer, trigger | None | Keeps `profiles.email` aligned with `auth.users.email` |
+| `validate_invite_email()` | Definer, trigger | None | Normalises and validates invite email |
+| `clear_pending_approval_on_status_change()` | Definer, trigger | None | Deletes pending approval when subject leaves pending |
+| `guard_role_change()` | Definer, trigger | None | Role change guard and last-owner protection |
 | `guard_profile_email()` | Definer, trigger | None | Profile email and id immutability |
 | `guard_status_change()` | Definer, trigger | None | Content state machine |
 | `audit_force_email()` | Definer, trigger | None | Forces audit actor email from profile |
@@ -337,7 +355,10 @@ If `new.role` differs from `old.role` and there is an authenticated caller:
 | `unban_user(uuid)` | Definer | `authenticated` | Owner-only deactivate ban |
 | `list_bans()` | Definer, stable | `authenticated` | Owner-only list of active unexpired bans |
 | `accept_invite(text)` | Definer | `authenticated` | Atomic invite claim plus role grant |
-| `cancel_pending_approval(text, uuid)` | Definer | `authenticated` | Deletes the caller's own pending approval for a withdrawn subject |
+| `submit_subject(text, uuid)` | Definer | `authenticated` | Atomic submit: locks subject, sets pending, creates single approval |
+| `decide_approval(uuid, text, text)` | Definer | `authenticated` | Atomic owner decision: locks approval and subject, updates both or neither |
+| `register_junior(text, text, text, text, text, text, text)` | Definer | `authenticated` | Atomic candidate registration plus pending approval |
+| `register_device_token(text, text)` | Definer | `authenticated` | Registers or refreshes the caller's device token, rejecting another owner's token |
 | `set_updated_at()` | Invoker, trigger | None | Sets `updated_at = now()` |
 
 All security-definer functions use `set search_path = ''` and schema-qualified names.
@@ -349,7 +370,7 @@ Returns one JSON object for `auth.uid()`:
 ```json
 {
   "id": "uuid",
-  "email": "user@rbunagpur.in",
+  "email": "user@example.com",
   "role": "admin",
   "allowed": true,
   "banned": false,
@@ -510,10 +531,11 @@ The staff read policy lets the backend, running as the submitting staff user, lo
 staff tokens for FCM fan-out. The restrictive `allowed users only` policy still blocks banned and
 outsider accounts.
 
-### `bans` and `owner_emails`
+### `bans` and private allowlist tables
 
 RLS is enabled and there are no policies for `anon` or `authenticated`. All privileges are
-revoked. Only database migrations and security-definer functions access them.
+revoked. Only database migrations and security-definer functions access them. The `private`
+schema itself is not exposed through the Supabase API.
 
 ## Table grants
 
@@ -528,7 +550,10 @@ closed the gaps left by objects created after that point:
   sequences or functions to `anon` or `authenticated`. The `supabase_admin` defaults are managed
   by Supabase and cannot be altered from the `postgres` role, so every new migration must still
   revoke unwanted grants explicitly.
-- `is_allowed_email(text)` execute is revoked from `public`, `anon` and `authenticated`.
+- `is_allowed_email(text)` execute is revoked from `public`, `anon`, `authenticated` and
+  `service_role`.
+- `anon` has column-level `SELECT` on public team card columns only; contact columns are staff
+  only under RLS.
 
 | Role | Grants |
 |---|---|
@@ -572,7 +597,7 @@ What this means in practice:
 - Anyone can read any image in the bucket, because content images are public once uploaded.
 - Admins and Owners can upload and update only under their own `<uid>/` folder.
 - Admins can delete only their own folder objects. Owners can delete any object in the bucket.
-- Banned or non-institutional users cannot read, write or delete through authenticated requests.
+- Banned or ineligible users cannot read, write or delete through authenticated requests.
 - The API's delete flow runs as the owner and removes objects referenced by a deleted content row
   on a best-effort basis.
 

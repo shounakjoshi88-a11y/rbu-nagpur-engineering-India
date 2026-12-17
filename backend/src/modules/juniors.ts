@@ -2,9 +2,18 @@ import type { FastifyInstance } from "fastify";
 import { authenticate, requireRole, mustAuth, staffOnly } from "../middleware/auth.js";
 import { audit } from "../services/audit.js";
 import { notifyOwners } from "../services/notify.js";
-import { fail, pick, isUuid, isEmail, dbMsg } from "../utils/http.js";
+import { fail, pick, isUuid, isEmail, dbMsg, failRpc } from "../utils/http.js";
 
 const FIELDS = ["full_name", "email", "phone", "college", "year", "branch", "interests"];
+
+interface JuniorRow {
+  id: string;
+  full_name: string;
+  email: string;
+  status: string;
+  created_by: string | null;
+  [key: string]: unknown;
+}
 
 /** Junior candidate registrations: created by admins, decided by the owner. */
 export async function juniorRoutes(app: FastifyInstance) {
@@ -20,21 +29,25 @@ export async function juniorRoutes(app: FastifyInstance) {
       if (typeof v === "string" && v.length > 2000) return fail(reply, 422, `${f} is too long`);
     }
 
-    const row = { ...pick(body, FIELDS), status: "pending", created_by: actor.id };
-    const { data, error } = await db.from("juniors").insert(row).select("*").single();
-    if (error) return fail(reply, 400, dbMsg(error));
-
-    const { data: approval, error: aErr } = await db
-      .from("approvals")
-      .insert({ subject_type: "junior", subject_id: data.id, submitted_by: actor.id })
-      .select("*")
-      .single();
-    if (aErr) return fail(reply, 400, dbMsg(aErr));
+    const { data: resRaw, error } = await db.rpc("register_junior", {
+      p_full_name: body.full_name.trim(),
+      p_email: String(body.email).trim().toLowerCase(),
+      p_phone: typeof body.phone === "string" ? body.phone : null,
+      p_college: typeof body.college === "string" ? body.college : null,
+      p_year: typeof body.year === "string" ? body.year : null,
+      p_branch: typeof body.branch === "string" ? body.branch : null,
+      p_interests: typeof body.interests === "string" ? body.interests : null,
+    });
+    if (error) return failRpc(reply, error);
+    const res = (resRaw || {}) as { data?: JuniorRow; approval?: { id: string } };
+    const data = res.data;
+    const approval = res.approval;
+    if (!data || !approval) return fail(reply, 400, "Could not register candidate");
 
     await notifyOwners(db, actor, {
       type: "approval.requested",
       title: "New candidate registered",
-      body: `${String(body.full_name)} (${String(body.email)}) was registered by ${actor.email}.`,
+      body: `${data.full_name} (${data.email}) was registered by ${actor.email}.`,
       subjectType: "junior",
       subjectId: data.id,
     });
@@ -71,11 +84,31 @@ export async function juniorRoutes(app: FastifyInstance) {
     const { data: current } = await db.from("juniors").select("status, created_by").eq("id", id).maybeSingle();
     if (!current) return fail(reply, 404, "Not found");
     if (actor.role !== "owner" && current.created_by !== actor.id) return fail(reply, 404, "Not found");
-    if (actor.role !== "owner" && current.status !== "draft" && current.status !== "rejected") {
-      return fail(reply, 403, "Only draft/rejected candidates can be edited; pending ones are frozen");
+    if (actor.role !== "owner" && current.status !== "draft" && current.status !== "rejected" && current.status !== "pending") {
+      return fail(reply, 403, "Only draft or rejected candidates can be edited; approved ones are frozen");
+    }
+    if (current.status === "pending" && actor.role !== "owner") {
+      return fail(reply, 403, "Only draft or rejected candidates can be edited; pending ones are frozen");
+    }
+    if (current.status === "approved" || current.status === "published") {
+      return fail(reply, 403, "This candidate was already approved");
     }
     const updates = pick((req.body || {}) as Record<string, unknown>, FIELDS);
-    if (updates.email !== undefined && !isEmail(updates.email)) return fail(reply, 422, "A valid email is required");
+    for (const f of Object.keys(updates)) {
+      if (typeof updates[f] !== "string") return fail(reply, 422, `${f} must be a string`);
+      const v = (updates[f] as string).trim();
+      if (f === "full_name") {
+        if (!v) return fail(reply, 422, "full_name is required");
+        if (v.length > 120) return fail(reply, 422, "full_name is too long");
+        updates[f] = v;
+      } else if (f === "email") {
+        if (!isEmail(v)) return fail(reply, 422, "A valid email is required");
+        updates[f] = v.toLowerCase();
+      } else {
+        if (v.length > 2000) return fail(reply, 422, `${f} is too long`);
+        updates[f] = v;
+      }
+    }
     if (Object.keys(updates).length === 0) return fail(reply, 422, "No updatable fields provided");
     const { data, error } = await db.from("juniors").update(updates).eq("id", id).select("*").single();
     if (error) return fail(reply, 400, dbMsg(error));
@@ -100,31 +133,23 @@ export async function juniorRoutes(app: FastifyInstance) {
     const { id } = req.params as { id: string };
     if (!isUuid(id)) return fail(reply, 422, "Invalid id");
 
-    const { data: existing } = await db
-      .from("approvals")
-      .select("*")
-      .eq("subject_type", "junior")
-      .eq("subject_id", id)
-      .eq("decision", "pending")
+    const { data: junior, error: fetchErr } = await db
+      .from("juniors")
+      .select("id, full_name, created_by, status")
+      .eq("id", id)
       .maybeSingle();
-    if (existing) return { data: existing, alreadyPending: true };
-
-    const { data: junior, error: fetchErr } = await db.from("juniors").select("*").eq("id", id).maybeSingle();
     if (fetchErr || !junior) return fail(reply, 404, "Junior not found");
     if (actor.role !== "owner" && junior.created_by !== actor.id) return fail(reply, 404, "Junior not found");
-    if (junior.status === "approved" || junior.status === "published") {
-      return fail(reply, 409, "This candidate was already approved");
-    }
 
-    const { error: upErr } = await db.from("juniors").update({ status: "pending" }).eq("id", id);
-    if (upErr) return fail(reply, 400, dbMsg(upErr));
-
-    const { data: approval, error } = await db
-      .from("approvals")
-      .insert({ subject_type: "junior", subject_id: id, submitted_by: actor.id })
-      .select("*")
-      .single();
-    if (error) return fail(reply, 400, dbMsg(error));
+    const { data: resRaw, error } = await db.rpc("submit_subject", {
+      p_subject_type: "junior",
+      p_subject_id: id,
+    });
+    if (error) return failRpc(reply, error);
+    const res = (resRaw || {}) as { approval?: { id: string }; already_pending?: boolean };
+    const approval = res.approval;
+    if (!approval) return fail(reply, 400, "Could not submit candidate");
+    if (res.already_pending) return { data: approval, alreadyPending: true };
 
     await notifyOwners(db, actor, {
       type: "approval.requested",

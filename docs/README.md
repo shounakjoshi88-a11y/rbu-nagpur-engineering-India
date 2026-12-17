@@ -14,7 +14,7 @@ If you are new to the project, read in this order:
 1. [Architecture](architecture.md): what the parts are, how they talk to each other, and why the
    system is shaped this way.
 2. [Local development](local-development.md): run the website, API and admin app on your machine.
-3. [Authentication](authentication.md): Google OAuth setup, the strict `@rbunagpur.in` rule,
+3. [Authentication](authentication.md): Google OAuth setup, the private allowlist rule,
    invites, bans and session handling.
 4. [Database](database.md): schema, triggers, functions, grants and Row Level Security.
 5. [API reference](api.md): every endpoint, auth level, payload, validation rule and error.
@@ -50,10 +50,10 @@ If you are new to the project, read in this order:
 | GitHub repository | `shounakjoshi88-a11y/rbu-nagpur-engineering-India` |
 | Supabase project | `oyqaczokmcryycxbwjia` (`ap-south-1`, Free plan) |
 | Firebase project | `ei-admin-c3781` (Spark plan, FCM only) |
-| Android app ID | `in.rbu.eiadmin` (EI Admin, version 1.8, versionCode 9) |
+| Android app ID | `in.rbu.eiadmin` (EI Admin, version 1.9, versionCode 10) |
 | Android releases | `https://github.com/shounakjoshi88-a11y/rbu-nagpur-engineering-India/releases` (`android-v*` tags) |
-| Owner account | `25joshiss_1@rbunagpur.in` (bootstrapped through `owner_emails`) |
-| Allowed email domain | `rbunagpur.in` only |
+| Owner account | Bootstrapped through `private.owner_emails` (seeded out of band, not in repo) |
+| Email allowlist | Stored only in `private.auth_config` (seeded out of band, not in repo) |
 | Running cost | $0/month on free tiers |
 
 ## Quick facts
