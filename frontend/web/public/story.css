@@ -2540,7 +2540,9 @@ html[data-page="about"] .quote .brand-icon {
   align-items: center;
   position: sticky;
   top: calc(88px + env(safe-area-inset-top));
-  z-index: 3;
+  /* Above mobile .timeline article (z-index 3) so photos scroll under the
+     bar, while staying below the sticky header (z-index 10). */
+  z-index: 5;
   justify-content: center;
   gap: 12px;
   background: var(--paper);
