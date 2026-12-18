@@ -20,5 +20,7 @@ export const env = {
   // Firebase service-account JSON (whole file contents) for FCM HTTP v1 sends.
   // Empty = push disabled, in-app notifications still work.
   fcmServiceAccount: process.env.FCM_SERVICE_ACCOUNT || "",
-  trustProxy: process.env.TRUST_PROXY === "true",
+  // Behind Vercel's single edge proxy, trust one hop so rate limiting keys on
+  // the real client IP from X-Forwarded-For instead of the proxy address.
+  trustProxy: process.env.TRUST_PROXY === "true" ? true : process.env.VERCEL === "1" ? 1 : false,
 };

@@ -26,7 +26,7 @@ export async function notifyPublish(subjectType: string, subjectId: string): Pro
   const hook = process.env.VERCEL_DEPLOY_HOOK_URL || "";
   if (!hook) return;
   try {
-    await fetch(hook, { method: "POST" });
+    await fetch(hook, { method: "POST", signal: AbortSignal.timeout(10000) });
     console.log(`[publish] deploy hook fired for ${subjectType}:${subjectId}`);
   } catch (e) {
     console.error("[publish] deploy hook failed:", e);

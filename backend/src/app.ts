@@ -18,7 +18,9 @@ export async function buildApp() {
   const app = Fastify({
     logger: { redact: ["req.headers.authorization"] },
     bodyLimit: 256 * 1024,
-    trustProxy: env.trustProxy,
+    // env.trustProxy may be 1 (trust one Vercel hop); Fastify's types omit
+    // the numeric form although proxy-addr accepts it at runtime.
+    trustProxy: env.trustProxy as boolean,
   });
 
   await app.register(helmet);
@@ -49,6 +51,10 @@ export async function buildApp() {
       return reply.code(status).send({ error: safe[status] || "Request could not be processed" });
     }
     return reply.code(500).send({ error: "Internal server error" });
+  });
+
+  app.setNotFoundHandler((req, reply) => {
+    return reply.code(404).send({ error: "Not found" });
   });
 
   app.get("/", async () => ({

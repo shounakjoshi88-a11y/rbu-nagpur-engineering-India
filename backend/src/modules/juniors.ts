@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { authenticate, requireRole, mustAuth, staffOnly } from "../middleware/auth.js";
 import { audit } from "../services/audit.js";
 import { notifyOwners } from "../services/notify.js";
-import { fail, pick, isUuid, isEmail, dbMsg, failRpc } from "../utils/http.js";
+import { fail, pick, isUuid, isEmail, dbMsg, failRpc, CONTENT_STATUSES } from "../utils/http.js";
 
 const FIELDS = ["full_name", "email", "phone", "college", "year", "branch", "interests"];
 
@@ -58,6 +58,7 @@ export async function juniorRoutes(app: FastifyInstance) {
   app.get("/juniors", { preHandler: staffOnly }, async (req, reply) => {
     const { db, actor } = mustAuth(req);
     const q = req.query as { status?: string; mine?: string };
+    if (q.status && !CONTENT_STATUSES.includes(q.status)) return fail(reply, 422, "Invalid status filter");
     let query = db.from("juniors").select("*").order("created_at", { ascending: false }).limit(200);
     if (q.status) query = query.eq("status", q.status);
     // Non-owners only ever see their own registrations (PII scoping).

@@ -5,6 +5,18 @@ import { renderMain } from "../router";
 import { state } from "../state";
 import type { ApprovalRow } from "../types";
 
+/** Only allow same-origin relative paths and our own storage host as link targets. */
+function safeImageHref(raw: string): string {
+  try {
+    const url = new URL(raw, location.origin);
+    if (url.origin === location.origin) return raw;
+    if (url.protocol === "https:" && url.hostname.endsWith(".supabase.co")) return raw;
+  } catch {
+    /* fall through */
+  }
+  return "#";
+}
+
 export async function renderApprovals(token: number) {
   viewEl().innerHTML = `<div class="pagehead"><span class="eyebrow">Owner</span><h1>Approval queue</h1></div>${flashHtml()}<div class="skeleton-list" aria-label="Loading approvals"><span></span><span></span></div>`;
   const r = await api<{ data: ApprovalRow[] }>("/approvals?decision=pending");
@@ -21,7 +33,7 @@ export async function renderApprovals(token: number) {
         </header>
         <h3>${esc(a.subject_title || a.subject_id)}</h3>
         ${a.subject_type === "event" ? `<p class="muted rowmeta">${a.subject_starts_at ? `${esc(fmtEventDate(a.subject_starts_at))}${a.subject_ends_at ? ` → ${esc(fmtEventDate(a.subject_ends_at))}` : ""}` : "No date set (will show under Past events)"}${a.subject_venue ? ` · ${esc(a.subject_venue)}` : ""}</p>` : ""}
-        ${a.subject_image_url ? `<a class="approval__media" href="${esc(a.subject_image_url)}" target="_blank" rel="noopener noreferrer"><img src="${esc(a.subject_image_thumb_url || a.subject_image_url)}" ${a.subject_image_thumb_url ? `srcset="${esc(a.subject_image_thumb_url)} 480w, ${esc(a.subject_image_url)} 1600w" sizes="(max-width:800px) 100vw, 620px"` : ""} alt="" loading="lazy" decoding="async"></a>` : ""}
+        ${a.subject_image_url ? `<a class="approval__media" href="${esc(safeImageHref(a.subject_image_url))}" target="_blank" rel="noopener noreferrer"><img src="${esc(a.subject_image_thumb_url || a.subject_image_url)}" ${a.subject_image_thumb_url ? `srcset="${esc(a.subject_image_thumb_url)} 480w, ${esc(a.subject_image_url)} 1600w" sizes="(max-width:800px) 100vw, 620px"` : ""} alt="" loading="lazy" decoding="async"></a>` : ""}
         ${a.subject_description ? `<p class="approval__desc">${esc(a.subject_description)}</p>` : ""}
         <div class="field approval__comment"><label for="comment-${esc(a.id)}">Comment <small>optional · included in the decision notification</small></label>
           <input id="comment-${esc(a.id)}" name="comment" placeholder="Note for the submitter" maxlength="500"></div>

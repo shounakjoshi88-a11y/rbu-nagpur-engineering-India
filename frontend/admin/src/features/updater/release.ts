@@ -49,6 +49,34 @@ export async function resolveCurrentVersion(): Promise<string> {
   return updaterState.currentAppVersion;
 }
 
+function isGithubPageUrl(raw: string): boolean {
+  try {
+    const url = new URL(raw);
+    return (
+      url.protocol === "https:" &&
+      url.hostname === "github.com" &&
+      url.pathname.includes(`/${APP_RELEASE_REPO}/releases`)
+    );
+  } catch {
+    return false;
+  }
+}
+
+function isGithubApkUrl(raw: string): boolean {
+  try {
+    const url = new URL(raw);
+    const hostOk = url.hostname === "github.com" || url.hostname.endsWith(".githubusercontent.com");
+    return (
+      url.protocol === "https:" &&
+      hostOk &&
+      url.pathname.includes("/releases/download/") &&
+      /\.apk$/i.test(url.pathname)
+    );
+  } catch {
+    return false;
+  }
+}
+
 function readUpdateCache(): { at: number; update: AppUpdate | null } | null {
   try {
     const raw = localStorage.getItem(UPDATE_CACHE_KEY);
@@ -62,7 +90,9 @@ function readUpdateCache(): { at: number; update: AppUpdate | null } | null {
       typeof u.version !== "string" ||
       typeof u.tag !== "string" ||
       typeof u.apkUrl !== "string" ||
-      typeof u.pageUrl !== "string"
+      typeof u.pageUrl !== "string" ||
+      !isGithubPageUrl(u.pageUrl) ||
+      !isGithubApkUrl(u.apkUrl)
     ) {
       return null;
     }
@@ -127,12 +157,13 @@ async function fetchLatestAppRelease(): Promise<AppUpdate | null> {
   if (!version) return null;
   const asset = (release.assets || []).find((item) => /\.apk$/i.test(item?.name || ""));
   if (!asset || typeof asset.browser_download_url !== "string") return null;
+  if (!isGithubApkUrl(asset.browser_download_url)) return null;
   return {
     version,
     tag: release.tag_name,
     notes: typeof release.body === "string" ? release.body : "",
     pageUrl:
-      typeof release.html_url === "string"
+      typeof release.html_url === "string" && isGithubPageUrl(release.html_url)
         ? release.html_url
         : `https://github.com/${APP_RELEASE_REPO}/releases`,
     apkUrl: asset.browser_download_url,

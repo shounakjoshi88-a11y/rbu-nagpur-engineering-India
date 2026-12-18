@@ -10,7 +10,7 @@ downloader, a branded splash screen, edge-to-edge system bars and a maximum refr
 |---|---|
 | App name | `EI Admin` |
 | Application ID / namespace | `in.rbu.eiadmin` |
-| Version | `1.10` (versionCode `11`) |
+| Version | `1.11` (versionCode `12`) |
 | minSdk | 26 (Android 8.0) |
 | targetSdk | 36 (Android 16) |
 | compileSdk | 37 |
@@ -447,8 +447,8 @@ ProGuard rules; if a release-only crash appears after shrinking, inspect `mappin
 Current values in `frontend/admin/android/app/build.gradle`:
 
 ```gradle
-versionCode 11
-versionName "1.10"
+versionCode 12
+versionName "1.11"
 ```
 
 Increment both for every distributed build and publish a new `android-v<versionName>` GitHub

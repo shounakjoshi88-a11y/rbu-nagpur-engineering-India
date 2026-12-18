@@ -72,8 +72,15 @@ export function inviteRoutes(app: FastifyInstance) {
     const { data: existing } = await db.from("invites").select("accepted_at").eq("id", id).maybeSingle();
     if (!existing) return fail(reply, 404, "Invite not found");
     if (existing.accepted_at) return fail(reply, 409, "Invite was already accepted");
-    const { error } = await db.from("invites").delete().eq("id", id);
+    // Atomic: the accepted_at predicate closes the accept/revoke race.
+    const { data: deleted, error } = await db
+      .from("invites")
+      .delete()
+      .eq("id", id)
+      .is("accepted_at", null)
+      .select("id");
     if (error) return fail(reply, 400, dbMsg(error));
+    if (!deleted?.length) return fail(reply, 409, "Invite was already accepted");
     await audit(db, actor, "user.invite.revoked", "invite", id);
     return { ok: true };
   });
