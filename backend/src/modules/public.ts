@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { anonClient } from "../services/supabase.js";
 import { fail, dbMsg } from "../utils/http.js";
 
-const CACHE = "public, max-age=60, s-maxage=60, stale-while-revalidate=300";
+const CACHE = "public, max-age=60, s-maxage=300, stale-while-revalidate=600";
 
 /** Public read endpoints: published content only, explicit column lists, cached. */
 export async function publicRoutes(app: FastifyInstance) {

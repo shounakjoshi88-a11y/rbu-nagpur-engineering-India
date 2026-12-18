@@ -255,16 +255,30 @@
   if (target && target.parentElement === fallback) inspect(target);
 
   async function load() {
-    const { supabaseUrl, supabaseAnonKey } = window.SITE_CONFIG || {};
+    const { supabaseUrl, supabaseAnonKey, apiUrl } = window.SITE_CONFIG || {};
     if (!supabaseUrl || !supabaseAnonKey) return;
-    const path = team
+    const directPath = team
       ? "team_members?select=id,name,role_title,year,branch,photo_url,photo_thumb_url,sort_order,published_at&status=eq.published&order=sort_order.asc,created_at.asc&limit=200"
       : "events?select=id,title,slug,description,venue,starts_at,ends_at,image_url,image_thumb_url,published_at,created_at&status=eq.published&order=starts_at.desc.nullslast&limit=100";
-    const response = await fetch(supabaseUrl + "/rest/v1/" + path, {
-      headers: { apikey: supabaseAnonKey, Authorization: "Bearer " + supabaseAnonKey },
-    });
-    if (!response.ok) return;
-    const rows = await response.json();
+    let rows = null;
+    if (apiUrl) {
+      try {
+        const response = await fetch(apiUrl + (team ? "/public/team" : "/public/events"));
+        if (response.ok) {
+          const json = await response.json();
+          if (Array.isArray(json?.data)) rows = json.data;
+        }
+      } catch {
+        /* fall back to the direct read below */
+      }
+    }
+    if (!rows) {
+      const response = await fetch(supabaseUrl + "/rest/v1/" + directPath, {
+        headers: { apikey: supabaseAnonKey, Authorization: "Bearer " + supabaseAnonKey },
+      });
+      if (!response.ok) return;
+      rows = await response.json();
+    }
     if (!Array.isArray(rows) || !rows.length) return;
     // REST returns newest first. Read from the top of the root down in event order.
     if (!team) rows.sort((a, b) => (a.starts_at || "z").localeCompare(b.starts_at || "z"));

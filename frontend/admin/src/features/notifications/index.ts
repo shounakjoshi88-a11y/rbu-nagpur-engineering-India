@@ -209,7 +209,7 @@ export function startNotifPolling() {
   if (!visibilityBound) {
     visibilityBound = true;
     // Pause polling while the app is in the background; catch up the moment
-    // the admin returns instead of waiting for the next 25s tick.
+    // the admin returns instead of waiting for the next minute tick.
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden && state.session) void refreshNotifBadge();
     });
@@ -219,7 +219,7 @@ export function startNotifPolling() {
   void refreshNotifBadge();
   notifTimer = window.setInterval(() => {
     if (state.session && !document.hidden) void refreshNotifBadge();
-  }, 25000);
+  }, 60000);
 }
 
 export function stopNotifPolling() {
