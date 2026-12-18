@@ -60,8 +60,9 @@ If you are new to the project, read in this order:
 
 - The public site has no login. Visitors see only `status = published` rows from `events`, `posts`
   and `team_members`, plus the public `content-images` storage bucket.
-- Admin and Owner users sign in only with Google through Supabase Auth (PKCE). No password login is
-  offered in EI Admin.
+- Admin and Owner users sign in only with Google through Supabase Auth. Web prefers Google
+  Identity Services ID tokens and falls back to PKCE; Android uses PKCE through a Custom Tab. No
+  password login is offered in EI Admin.
 - The API never uses a service-role key. It forwards the caller's Supabase JWT to PostgREST so Row
   Level Security applies to every query.
 - Content flow: draft -> pending -> Owner decision -> published (or rejected). Juniors are approved

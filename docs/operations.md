@@ -357,6 +357,9 @@ All services are on free tiers. Watch these limits:
   in Authentication > Providers.
 - `redirect_uri_mismatch` from Google: add the Supabase callback URL to the dedicated `EI Admin`
   Google OAuth client.
+- Google popup shows `Error 401: invalid_client` with `no registered origin`: add the current
+  admin origin (`https://rbu-nagpur-admin.vercel.app`) to Authorized JavaScript origins of the
+  `EI Admin` Google OAuth client and wait a few minutes.
 - Session missing after redirect: confirm the admin origin and `in.rbu.eiadmin://auth-callback`
   are in Supabase Redirect URLs and Site URL is the admin production URL.
 - Account rejected with the generic access message: confirm the person's email is eligible under
@@ -408,10 +411,11 @@ All services are on free tiers. Watch these limits:
 ## Known limitations and open tasks
 
 - **Google OAuth end-to-end verification pending:** the dedicated `EI Admin` Google OAuth client
-  is created, the EI Supabase Google provider is enabled with its client ID and secret, and the
-  authorize endpoint returns 302 to Google. Remaining manual checks: sign in as the Owner on web
-  and Android, confirm ineligible-account rejection, test invite acceptance, ban/unban and
-  closed-app push. See [authentication.md](authentication.md#troubleshooting).
+  is created, includes `https://rbu-nagpur-admin.vercel.app` under Authorized JavaScript origins,
+  the EI Supabase Google provider is enabled with its client ID and secret, and the authorize
+  endpoint returns 302 to Google. Remaining manual checks: sign in as the Owner on web and Android,
+  confirm ineligible-account rejection, test invite acceptance, ban/unban and closed-app push. See
+  [authentication.md](authentication.md#troubleshooting).
 - **No automated tests:** rely on type checks, builds and the manual checklist in each document.
 - **Posts UI absent:** posts exist only in API and database.
 - **Withdraw/edit pending content is API only:** the admin UI exposes only Fix date for draft or

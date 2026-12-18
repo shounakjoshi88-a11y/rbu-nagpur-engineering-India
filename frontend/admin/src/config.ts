@@ -6,6 +6,12 @@ export const SUPABASE_ANON_KEY =
   import.meta.env.VITE_SUPABASE_ANON_KEY || "sb_publishable_al6WwRy2wRa0xSJlP_Sjuw_yCVrR4yd";
 export const API_URL = (import.meta.env.VITE_API_URL || "http://127.0.0.1:3100").replace(/\/$/, "");
 
+// Public OAuth client ID used only for the web Google Identity Services
+// button. The client secret never belongs in the client bundle.
+export const GOOGLE_GIS_CLIENT_ID =
+  import.meta.env.VITE_GOOGLE_GIS_CLIENT_ID ||
+  "873037976099-dkaj4vp4t5397e07gea7lhu444ncqi4p.apps.googleusercontent.com";
+
 // Access eligibility is decided only by the database's private allowlist.
 // The client never mirrors or describes that rule.
 export const NATIVE_AUTH_REDIRECT = "in.rbu.eiadmin://auth-callback";

@@ -1,7 +1,8 @@
 import { PENDING_INVITE_KEY } from "../config";
 import { renderTop } from "../components/layout/topbar";
 import { googleIcon } from "../components/ui/icons";
-import { startGoogleSignIn } from "../features/auth";
+import { signInWithGoogleCredential, startGoogleSignIn } from "../features/auth";
+import { canUseGoogleGis, mountGoogleGisButton } from "../features/auth/gis";
 import { api } from "../lib/api";
 import { esc, flashHtml, setBusy, setFlash, viewEl } from "../lib/dom";
 import { supabase } from "../lib/supabase";
@@ -103,22 +104,44 @@ export async function renderAcceptInvite(token: string) {
         <p class="muted">Sign in with Google to accept the invite.</p>
       </div>
       <div class="login__form">
-        <button class="btn btn--lg btn--google" id="accept-google" type="button">
-          ${googleIcon()}<span>Continue with Google</span>
-        </button>
+        <div class="google-signin" id="accept-google-slot">
+          <button class="btn btn--lg btn--google" id="accept-google" type="button">
+            ${googleIcon()}<span>Continue with Google</span>
+          </button>
+        </div>
         <button class="btn btn--ghost" id="accept-later" type="button">Not now</button>
       </div>
     </div>`;
   document.getElementById("accept-later")?.addEventListener("click", dismissInvite);
+  const slot = document.getElementById("accept-google-slot");
   const btn = document.getElementById("accept-google") as HTMLButtonElement | null;
+  let busy = false;
   btn?.addEventListener("click", async () => {
-    if (btn.disabled) return;
+    if (busy || btn.disabled) return;
+    busy = true;
     setBusy(btn, true, "Opening Google…");
     const started = await startGoogleSignIn();
+    busy = false;
     if (!started) {
       await renderAcceptInvite(token);
       return;
     }
-    setBusy(btn, false);
+    if (btn.isConnected) setBusy(btn, false);
   });
+  if (slot && btn && canUseGoogleGis()) {
+    void mountGoogleGisButton({
+      slot,
+      fallback: btn,
+      isBusy: () => busy,
+      onCredential: (credential, nonce) => {
+        busy = true;
+        void signInWithGoogleCredential(credential, nonce).then(() => {
+          busy = false;
+        });
+      },
+      onInvalidCredential: () => {
+        if (btn.isConnected) setBusy(btn, false);
+      },
+    });
+  }
 }

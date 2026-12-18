@@ -110,7 +110,7 @@ flowchart LR
         APK["EI Admin<br/>Android app<br/>Capacitor 9"]
     end
 
-    PWA -->|"Google OAuth PKCE"| AUTH["Supabase Auth<br/>Google provider"]
+    PWA -->|"GIS ID token / OAuth PKCE"| AUTH["Supabase Auth<br/>Google provider"]
     APK -->|"Custom Tab + deep link"| AUTH
     AUTH -.->|"JWT"| API
     PWA --> API["Fastify API<br/>Vercel serverless<br/>JWT forward + RBAC"]
@@ -193,15 +193,22 @@ sequenceDiagram
     participant DB as Postgres
 
     Admin->>App: Tap "Continue with Google"
-    App->>SB: signInWithOAuth(provider google, PKCE, prompt=select_account)
-    SB->>G: Authorization request
-    G-->>SB: Callback with code
-    alt Web browser
+    alt Web browser (Google Identity Services)
+        App->>G: GIS account chooser with hashed nonce
+        G-->>App: ID token credential
+        App->>SB: signInWithIdToken(provider google, token, raw nonce)
+    else Web PKCE fallback
+        App->>SB: signInWithOAuth(provider google, PKCE, prompt=select_account)
+        SB->>G: Authorization request
+        G-->>SB: Callback with code
         SB-->>App: Redirect back to admin origin with ?code
         App->>SB: supabase-js auto-detects PKCE code
     else Android app
-        SB-->>Chrome Custom Tab: Redirect to in.rbu.eiadmin://auth-callback?code
-        Chrome Custom Tab-->>App: appUrlOpen / getLaunchUrl deep link
+        App->>SB: signInWithOAuth(skipBrowserRedirect, prompt=select_account)
+        App->>G: Open authorization URL in Chrome Custom Tab
+        G-->>SB: Callback with code
+        SB-->>App: Redirect to in.rbu.eiadmin://auth-callback?code
+        App->>App: appUrlOpen / getLaunchUrl deep link
         App->>App: Browser.close()
         App->>SB: exchangeCodeForSession(code)
     end
@@ -214,16 +221,23 @@ sequenceDiagram
     App-->>Admin: Admin panel, invite screen or concise error
 ```
 
-- Both web and native clients use `flowType: "pkce"` with `detectSessionInUrl: true`.
+- Web prefers Google Identity Services on secure origins. The official GIS button is rendered over
+  the branded **Continue with Google** control, the hashed nonce goes to
+  `google.accounts.id.initialize`, and the raw nonce goes to
+  `supabase.auth.signInWithIdToken({ provider: "google", token, nonce })` after Google returns the
+  ID token. If GIS is unavailable, web falls back to Supabase OAuth with PKCE.
+- Both the web fallback and native clients use `flowType: "pkce"` with `detectSessionInUrl: true`.
 - OAuth requests include `queryParams: { prompt: "select_account" }`. Eligibility is enforced
   server-side by the private database allowlist; the client sends no domain hint and does not
   mirror the rule.
-- On web, Supabase JS automatically handles the `?code=` callback in `init()` and the app strips
-  OAuth query parameters with `cleanAuthUrl()`.
+- On the web PKCE fallback, Supabase JS automatically handles the `?code=` callback in `init()` and
+  the app strips OAuth query parameters with `cleanAuthUrl()`.
 - On Android, the app opens the authorization URL in `@capacitor/browser` (`skipBrowserRedirect:
   true`), receives the custom-scheme callback, closes the Custom Tab and exchanges the code itself.
   `App.addListener("appUrlOpen")` and `App.getLaunchUrl()` are both handled, with URL and code
   de-duplication.
+- A stale auth error flash is cleared when an existing session is found at startup or a new session
+  is established; cancellation and `/me` errors stay visible.
 - An ineligible session is rejected by `GET /me` with HTTP 403 and the generic message
   `You do not have access to this application.`, then signed out locally.
 
@@ -352,11 +366,14 @@ in [docs/database.md](docs/database.md).
 EI Admin uses its own dedicated Google OAuth client named `EI Admin`, separate from rbu-pyq. The
 configuration is:
 
-1. **Google Cloud Console**: create a **Web application** OAuth client named `EI Admin`, leave
-   Authorized JavaScript origins empty, and set the only Authorized redirect URI to
-   `https://oyqaczokmcryycxbwjia.supabase.co/auth/v1/callback`. The client ID is
+1. **Google Cloud Console**: create a **Web application** OAuth client named `EI Admin`, add
+   `https://rbu-nagpur-admin.vercel.app` to Authorized JavaScript origins, and set the only
+   Authorized redirect URI to `https://oyqaczokmcryycxbwjia.supabase.co/auth/v1/callback`. The
+   client ID is
    `873037976099-dkaj4vp4t5397e07gea7lhu444ncqi4p.apps.googleusercontent.com`. The secret is not
-   stored in the repository. The rbu-pyq client is left untouched.
+   stored in the repository. The rbu-pyq client is left untouched. The JavaScript origin enables
+   the web Google Identity Services popup; the redirect URI serves Android and the web PKCE
+   fallback.
 2. **Supabase dashboard** (project `oyqaczokmcryycxbwjia`): Authentication > Providers > Google,
    enable the provider and paste the EI Admin client ID and secret.
 3. **Supabase URL configuration**:
@@ -411,7 +428,7 @@ Defense in depth, from client to database:
 | Layer | Controls |
 |---|---|
 | **Client UI** | Concise Google-only login; no allowlist rule in the bundle; disallowed sessions signed out on a 401 or 403 from `/me`; owner-only tabs hidden for other roles; HTML escaping on every rendered value; non-owner editing rules mirrored from API |
-| **Transport and headers** | HTTPS on Vercel; Helmet on API; per-app Content-Security-Policy with `default-src 'self'`, `script-src 'self'`, `script-src-attr 'none'`, `frame-ancestors 'none'`, `base-uri 'self'`, `form-action 'self'`, `object-src 'none'`, `worker-src 'none'`; `X-Frame-Options: DENY`; `X-Content-Type-Options: nosniff`; `Referrer-Policy: strict-origin-when-cross-origin`; `Permissions-Policy: camera=(), microphone=(), geolocation=()` |
+| **Transport and headers** | HTTPS on Vercel; Helmet on API; per-app Content-Security-Policy with `default-src 'self'`, `script-src 'self'`, `script-src-attr 'none'`, `frame-ancestors 'none'`, `base-uri 'self'`, `form-action 'self'`, `object-src 'none'`, `worker-src 'none'`; the admin CSP additionally allows Google Identity Services origins (`accounts.google.com/gsi/`) for its web sign-in popup; `X-Frame-Options: DENY`; `X-Content-Type-Options: nosniff`; `Referrer-Policy: strict-origin-when-cross-origin`; `Permissions-Policy: camera=(), microphone=(), geolocation=()` |
 | **API** | JWT verification with Supabase `auth.getUser(token)`; eligibility from the database `api_identity` RPC (allowed and not banned); role guards (`staffOnly`, `ownerOnly`); input validation and field whitelists; CORS restricted to `ADMIN_ORIGIN` with `GET`, `HEAD`, `POST`, `PATCH`, `DELETE` and `OPTIONS` methods; body limit 256 KB; global rate limit 300 requests/minute per IP; targeted limits (invite create 20/min, invite accept 10/min, ban/unban 30/min); authorization header redacted from logs; 5xx responses return only `Internal server error` |
 | **PostgreSQL** | RLS enabled on every app table; restrictive `allowed users only` policy on all 10 public tables and `storage.objects`; role-scoped permissive policies; status-guard triggers on events, posts, team_members and juniors; role-change guard trigger; profile email/id immutability trigger; auth.users domain trigger; audit actor email forced from profiles; least-privilege table grants; `SECURITY DEFINER` functions with `search_path = ''` and narrowed EXECUTE grants |
 | **Storage** | Public read bucket `content-images`; 5 MB object limit; MIME allowlist (`image/webp`, `image/jpeg`, `image/png`); inserts and updates must be under the caller's `<uid>/` folder by an admin or owner; owner may delete any object; image URL columns are CHECK-constrained to this project's storage URL or legacy `/media/` paths |
@@ -591,8 +608,9 @@ Behavioral details:
 
 - Login is a single "Continue with Google" card with one round EI mark, concise copy and a lower
   card position on mobile. The top header is hidden on auth screens via `html.is-auth`.
-- Google sign-in uses the flow described above. Web builds use `detectSessionInUrl`; native builds
-  use Custom Tabs and the `in.rbu.eiadmin://auth-callback` deep link.
+- Google sign-in uses the flow described above. Web prefers GIS ID-token sign-in with a branded
+  button and an official GIS overlay, and falls back to `detectSessionInUrl` with PKCE; native
+  builds use Custom Tabs and the `in.rbu.eiadmin://auth-callback` deep link.
 - The pending invite token is stored in `localStorage` (`ei_pending_invite`) and restored after
   OAuth. The invite screen offers Accept invite, Use a different account and Not now.
 - A `401` or `403` from `GET /me` signs the user out locally and shows the returned error.
@@ -792,7 +810,7 @@ skills/                       design skill notes used for the site's visual syst
 |---|---|
 | [docs/README.md](docs/README.md) | Documentation index and reading order |
 | [docs/architecture.md](docs/architecture.md) | System components, request flows, data flows, design principles, cost model and failure modes |
-| [docs/authentication.md](docs/authentication.md) | Google OAuth setup, private allowlist guard, web PKCE flow, Android Custom Tab and deep-link flow, invites, bans, troubleshooting |
+| [docs/authentication.md](docs/authentication.md) | Google OAuth setup, private allowlist guard, web GIS ID-token flow and PKCE fallback, Android Custom Tab and deep-link flow, invites, bans, troubleshooting |
 | [docs/api.md](docs/api.md) | Complete HTTP API reference: every endpoint, auth level, validation, responses, errors, rate limits and examples |
 | [docs/database.md](docs/database.md) | Tables, enums, constraints, indexes, triggers, functions, RPCs, grants, RLS policies, storage policies, migrations and recovery notes |
 | [docs/admin-app.md](docs/admin-app.md) | Admin PWA screens, submission rules, image pipeline, notifications, Paper Dash boot, styling, accessibility and PWA details |
@@ -1109,14 +1127,18 @@ flip cards lives on the [Team page](https://rbu-nagpur-engineering-india.vercel.
   10 moved the allowlist and Owner bootstrap into the private schema with out-of-band values and
   added atomic submission/approval RPCs; migration 11 blocked device-token reassignment. The
   client, API and docs were stripped of every allowlist hint. Only eligible accounts remain in
-  `auth.users`.
+  `auth.users`. Later that day the web admin sign-in added Google Identity Services ID tokens with
+  the branded button overlay and PKCE fallback, the admin CSP allowed the GIS origins, the `EI
+  Admin` OAuth client gained the production Authorized JavaScript origin, and stale auth error
+  flashes now clear when a session is present or established.
 
 ## Roadmap and open tasks
 
 - **Google OAuth end-to-end verification:** the dedicated `EI Admin` Google OAuth client is
-  created and the EI Supabase Google provider is enabled with its client ID and secret. The
-  authorize endpoint returns 302 to Google. Remaining checks: sign in as the Owner on web and
-  Android, verify ineligible-account rejection, ban/unban, invite acceptance and cold-launch push.
+  created, its Authorized JavaScript origins include `https://rbu-nagpur-admin.vercel.app`, and
+  the EI Supabase Google provider is enabled with its client ID and secret. The authorize endpoint
+  returns 302 to Google. Remaining checks: sign in as the Owner on web and Android, verify
+  ineligible-account rejection, ban/unban, invite acceptance and cold-launch push.
 - **Admin UX polish:** continue mobile polish on forms, tables and notifications; verify spring
   interaction feel across Android 9 and Android 16 devices.
 - **Backend hardening and optimization:** review query efficiency, rate-limit tuning and audit

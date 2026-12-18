@@ -39,6 +39,10 @@ function handleAuthFailure(message: string) {
   }
 }
 
+export function clearAuthErrorFlash() {
+  if (state.flash?.kind === "err") state.flash = null;
+}
+
 export async function startGoogleSignIn(): Promise<boolean> {
   if (loginBusy) return false;
   loginBusy = true;
@@ -64,6 +68,29 @@ export async function startGoogleSignIn(): Promise<boolean> {
     return true;
   } catch (err) {
     setFlash("err", authErrorMessage(err));
+    return false;
+  } finally {
+    loginBusy = false;
+  }
+}
+
+export async function signInWithGoogleCredential(credential: string, nonce: string): Promise<boolean> {
+  if (loginBusy) return false;
+  loginBusy = true;
+  try {
+    const { error } = await supabase.auth.signInWithIdToken({
+      provider: "google",
+      token: credential,
+      nonce,
+    });
+    if (error) {
+      handleAuthFailure("Google sign in failed. Please try again.");
+      return false;
+    }
+    clearAuthErrorFlash();
+    return true;
+  } catch {
+    handleAuthFailure("Google sign in failed. Please try again.");
     return false;
   } finally {
     loginBusy = false;
@@ -147,10 +174,14 @@ export function onAuthEvent(event: AuthChangeEvent, s: Session | null) {
     return;
   }
   if (state.inviteFlow) {
-    if (s && state.pendingInviteToken) void renderAcceptInvite(state.pendingInviteToken);
+    if (s) {
+      clearAuthErrorFlash();
+      if (state.pendingInviteToken) void renderAcceptInvite(state.pendingInviteToken);
+    }
     return;
   }
   if (s) {
+    clearAuthErrorFlash();
     state.profile = null;
     void renderMain();
   }

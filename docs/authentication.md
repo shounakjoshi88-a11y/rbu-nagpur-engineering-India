@@ -43,13 +43,16 @@ configure:
 |---|---|
 | Application type | Web application |
 | Name | `EI Admin` |
-| Authorized JavaScript origins | Leave empty |
+| Authorized JavaScript origins | `https://rbu-nagpur-admin.vercel.app` |
 | Authorized redirect URIs | `https://oyqaczokmcryycxbwjia.supabase.co/auth/v1/callback` |
 
-No JavaScript origin is needed because EI Admin never calls Google Identity Services from the
-browser. Supabase performs the code exchange on its server, so Google only needs the Supabase
-callback as the redirect URI. The Android app also uses this same web client through Supabase,
-not a separate Android OAuth client.
+The authorized JavaScript origin lets the web admin app load Google Identity Services and receive
+an ID token from Google's account chooser popup. The redirect URI is still required for the Android
+Custom Tab flow and for the web fallback that uses Supabase OAuth with PKCE. For local web testing,
+add the local dev origins (`http://localhost:5173`, `http://localhost:5174`,
+`http://127.0.0.1:5173`, `http://127.0.0.1:5174`) to the same field. Google can take a few minutes
+to apply origin changes. The Android app uses this same web client through Supabase, not a separate
+Android OAuth client.
 
 The OAuth consent screen belongs to the Google Cloud project containing this client. If the
 client is in its own project, manage the EI Admin consent screen there. If it shares a Google
@@ -119,24 +122,43 @@ createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
 });
 ```
 
-Flow:
+The web app prefers the Google Identity Services (GIS) ID-token flow on secure origins:
 
-1. The user taps **Continue with Google** on the login card.
-2. `startGoogleSignIn()` calls `supabase.auth.signInWithOAuth` with `provider: "google"`.
-   `redirectTo` is `${location.origin}${location.pathname}`. The only query parameter is
-   `prompt=select_account`, so the Google account chooser is always available.
-3. Supabase redirects the browser to Google. Google returns to
-   `https://oyqaczokmcryycxbwjia.supabase.co/auth/v1/callback` with an authorization code.
-4. Supabase redirects back to the admin origin with a PKCE `?code=...`.
-5. Because `detectSessionInUrl` is true, `supabase.auth.getSession()` in `init()` exchanges the
-   code for a session. `onAuthStateChange` also fires as the session settles.
-6. `cleanAuthUrl()` removes `code`, `error`, `error_code`, `error_description` and `state` from the
+1. The login card and the invite sign-in card keep the branded **Continue with Google** button as
+   the visible control.
+2. `frontend/admin/src/features/auth/gis.ts` loads `https://accounts.google.com/gsi/client`,
+   generates a random 32-byte nonce, hashes it with SHA-256 and calls
+   `google.accounts.id.initialize` with the public web client ID (`GOOGLE_GIS_CLIENT_ID`), the
+   hashed nonce, `ux_mode: "popup"` and `auto_select: false`.
+3. `google.accounts.id.renderButton` renders the official GIS button over the branded button. The
+   official button is the click target, so clicking opens Google's account chooser popup while the
+   card keeps its own button styling. The official button is the focusable control and
+   `aria-hidden` plus `tabindex="-1"` are set on the visual fallback while GIS is active. If GIS
+   fails to mount, the branded button is restored as the click target.
+4. When the user chooses an account, Google returns an ID token credential to the callback. The app
+   calls `supabase.auth.signInWithIdToken({ provider: "google", token: credential, nonce })` with the
+   raw nonce. Supabase verifies the token with Google and creates the session.
+5. `onAuthStateChange` (`SIGNED_IN`) clears any stale error flash, sets the in-memory session and
+   calls `renderMain()`, which calls `GET /me`. A 401 or 403 response signs the user out locally and
+   shows the API error.
+6. If GIS is unavailable because the script was blocked, the context is not secure or Web Crypto is
+   missing, the branded button falls back to `startGoogleSignIn()`. That calls
+   `supabase.auth.signInWithOAuth` with `provider: "google"`,
+   `redirectTo: ${location.origin}${location.pathname}`, and the only query parameter
+   `prompt=select_account`. In the redirect flow, Google returns to Supabase's callback, Supabase
+   redirects back with a PKCE `?code=...`, and `detectSessionInUrl` plus `getSession()` in `init()`
+   exchange the code for a session.
+7. `cleanAuthUrl()` removes `code`, `error`, `error_code`, `error_description` and `state` from the
    address bar with `history.replaceState`.
-7. With a session, `renderMain()` calls `GET /me`. A 401 or 403 response signs the user out
-   locally and shows the API error, such as the generic access message or a ban reason.
 
-The client does not mirror or display the allowlist rule. Eligibility is decided by the database
-when `/me` calls `api_identity()`.
+The client never sees the Google client secret. It only sends the ID token and nonce to Supabase
+Auth. Eligibility is still decided by the database when `/me` calls `api_identity()`. The client
+does not mirror or display the allowlist rule.
+
+The admin Content Security Policy allows the GIS script, style, connection and frame origins:
+`https://accounts.google.com/gsi/client` in `script-src`, `https://accounts.google.com/gsi/style`
+in `style-src`, and `https://accounts.google.com/gsi/` in `connect-src` and `frame-src`. Native
+Android builds do not load GIS; they always use the Custom Tab flow below.
 
 ## Android sign-in flow (EI Admin app)
 
@@ -446,6 +468,9 @@ Owners can suspend any non-owner account without deleting it.
 - Sign out from the Account tab uses local scope, clears in-memory profile and tab state and
   returns to the login screen.
 - If `/me` returns 401 or 403, the app clears the session locally and shows the API error.
+- A stale auth error flash is cleared when an existing session is found at startup or when a new
+  session is established. Errors set later by `/me` (API unreachable, ineligible account, ban) or by
+  a cancelled sign-in remain visible.
 - If the API is unreachable, the login screen shows a message naming the configured API base URL.
 - An ineligible account that completes Google OAuth is rejected by `/me` with
   `You do not have access to this application.`, signed out locally, and shown the generic message.
@@ -487,6 +512,8 @@ triggers and ban checks.
 |---|---|---|
 | Authorize endpoint returns 400 `Unsupported provider: provider is not enabled` | Google provider not enabled in EI Supabase project | Enable Google in Authentication > Providers and paste client ID and secret |
 | Google shows `redirect_uri_mismatch` | Supabase callback URI missing from the EI Admin Google client | Add `https://oyqaczokmcryycxbwjia.supabase.co/auth/v1/callback` to the `EI Admin` web client |
+| Google popup shows `Error 401: invalid_client` with `no registered origin` | Current admin origin missing from Authorized JavaScript origins of the `EI Admin` OAuth client | Add `https://rbu-nagpur-admin.vercel.app` (and local dev origins if testing locally), save, wait a few minutes and retry |
+| GIS script blocked in browser console | CSP missing `accounts.google.com` or network blocked | Confirm the admin CSP allows the GIS script, style, connection and frame origins; the button falls back to the PKCE redirect when GIS fails |
 | Google sign-in returns to the site with no session | Redirect URL not allowlisted in Supabase, or `redirectTo` origin mismatch | Add the admin origin, localhost ports and `in.rbu.eiadmin://auth-callback` |
 | Android sign-in opens browser but never returns | Deep link not registered or old APK installed | Confirm manifest intent filter, reinstall the APK, check `adb logcat` for the custom scheme intent |
 | Login loops back to Google | Browser session is for an ineligible account and the app signs out | Use an eligible Google account or choose another account in Google |
@@ -499,9 +526,10 @@ triggers and ban checks.
 
 Run this after configuring the provider or changing auth code:
 
-1. Authorize endpoint returns 302 with a Google `Location`.
-2. Web: sign in with the eligible Owner account. The panel opens and the Accounts and Approvals
-   tabs are visible.
+1. Authorize endpoint returns 302 with a Google `Location`, and the `EI Admin` OAuth client lists
+   `https://rbu-nagpur-admin.vercel.app` under Authorized JavaScript origins.
+2. Web: clicking **Continue with Google** opens Google's account chooser popup and signs in with
+   the eligible Owner account. The panel opens and the Accounts and Approvals tabs are visible.
 3. Web: attempt an ineligible Google account. The login screen shows the generic access message
    `You do not have access to this application.` and signs out locally.
 4. Android: sign in with the same eligible account. A Custom Tab opens and returns to the

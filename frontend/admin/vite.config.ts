@@ -17,7 +17,7 @@ function appVersion(): string {
 }
 
 const APP_CSP =
-  "default-src 'self'; script-src 'self'; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://oyqaczokmcryycxbwjia.supabase.co https://*.googleusercontent.com; connect-src 'self' https://oyqaczokmcryycxbwjia.supabase.co https://rbu-nagpur-api.vercel.app https://api.github.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; worker-src 'none'";
+  "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://oyqaczokmcryycxbwjia.supabase.co https://*.googleusercontent.com; connect-src 'self' https://oyqaczokmcryycxbwjia.supabase.co https://rbu-nagpur-api.vercel.app https://api.github.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; worker-src 'none'";
 
 // Android WebViews load the built index.html from the APK, where HTTP response
 // headers (vercel.json) do not apply. Inject the same policy as a meta tag in

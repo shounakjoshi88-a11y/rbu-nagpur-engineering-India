@@ -351,11 +351,21 @@ rather than as decoration.
 
 ## SEO and metadata
 
-Each page has a unique `<title>`, `meta description`, Open Graph and Twitter description and the
-shared favicon. Open Graph and Twitter preview tags were added across all six pages in PR #3 by
-Trisha Thepale. The pages are static HTML, so crawlers see full content without executing
-JavaScript. `og:image` is not currently set on every page; add absolute image URLs if richer
-social cards are wanted.
+Each page has a unique `<title>`, `meta description`, Open Graph and Twitter description, a shared
+`og:image` (`/media/cover.jpg`), favicon and responsive viewport. Open Graph and Twitter preview
+tags were added across all six pages in PR #3 by Trisha Thepale. The pages are static HTML, so
+crawlers see full content without executing JavaScript.
+
+`public/robots.txt` allows crawling and points to
+`https://rbu-nagpur-engineering-india.vercel.app/sitemap.xml`. `public/sitemap.xml` lists all six
+canonical pages. The `chapter-seo` Vite plugin in `vite.config.ts` injects a canonical link,
+`robots` index/follow meta, sitemap link, image dimensions and alt text, `twitter:url`, and a
+shared Organization and WebSite JSON-LD block into every page's `<head>`. The JSON-LD script is
+allowed by its SHA-256 hash in the public CSP; update the hash in `frontend/web/vercel.json` if the
+structured-data object changes.
+
+After a deploy, request indexing of the sitemap in Google Search Console for the production
+property. Search Console verification is managed outside the repository.
 
 ## Contributor changes
 
@@ -381,7 +391,7 @@ placeholders awaiting real account links.
 ```text
 Content-Security-Policy:
   default-src 'self';
-  script-src 'self';
+  script-src 'self' 'sha256-/kv3L1JWR4X67/mx4raURiSNDaWvx94Jj9rP2KU8mzg=';
   script-src-attr 'none';
   style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
   font-src 'self' https://fonts.gstatic.com;
@@ -400,9 +410,11 @@ Permissions-Policy: camera=(), microphone=(), geolocation=()
 
 Notes:
 
-- `script-src 'self'` forbids inline scripts. A new schema should be added to `connect-src` if
-  another origin is needed; if the Supabase project ref changes, update CSP, `site-config.js`,
-  `dynamic.js` URLs and the database URL constraints together.
+- `script-src 'self'` forbids inline executable scripts. The single SHA-256 hash allows the
+  non-executable JSON-LD structured-data block injected by the `chapter-seo` Vite plugin. A new
+  schema should be added to `connect-src` if another origin is needed; if the Supabase project ref
+  changes, update CSP, `site-config.js`, `dynamic.js` URLs and the database URL constraints
+  together.
 - `img-src blob:` is needed for `upscale.js` blob outputs.
 - `style-src` permits inline styles because motion script sets custom properties and generated
   roots apply inline positioning. Fonts are self-hosted, although `fonts.googleapis.com` and

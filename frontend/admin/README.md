@@ -8,7 +8,7 @@ approvals, invites, roles, bans and the audit log.
 - Android app: `in.rbu.eiadmin`, version 1.9 (versionCode 10), Capacitor 9 wrapper in `android/`
 - Android releases: GitHub Releases tagged `android-v<version>` with the signed APK attached
 - In-app updates: version pill, local notification, Account version card and native APK installer
-- Sign-in: Google only through Supabase Auth (PKCE), eligibility enforced by the private database allowlist
+- Sign-in: Google only through Supabase Auth. Web prefers Google Identity Services ID tokens with a PKCE fallback; Android uses Custom Tabs and PKCE. Eligibility is enforced by the private database allowlist.
 
 ## Commands
 

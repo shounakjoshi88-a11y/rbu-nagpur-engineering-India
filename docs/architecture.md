@@ -42,7 +42,7 @@ flowchart TB
     end
 
     subgraph Supabase["Supabase project oyqaczokmcryycxbwjia (ap-south-1, free)"]
-        AUTH["Auth<br/>Google provider<br/>PKCE"]
+        AUTH["Auth<br/>Google provider<br/>ID token + PKCE"]
         PG[("PostgreSQL<br/>RLS + triggers + RPCs")]
         ST[("Storage<br/>content-images bucket")]
     end
@@ -58,7 +58,8 @@ flowchart TB
 
     A --> ADM
     N -->|"bundled web assets"| ADM
-    A -->|"PKCE redirect"| AUTH
+    A -->|"GIS ID token / PKCE fallback"| AUTH
+    A -->|"GIS account chooser"| GID
     N -->|"Custom Tab + deep link"| AUTH
     AUTH <--> GID
     AUTH --> PG
@@ -145,8 +146,9 @@ flowchart TB
 - **Postgres** in `ap-south-1` with tables for profiles, content (events, posts, team_members),
   juniors, approvals, audit logs, notifications, invites, device tokens and bans. The `private`
   schema holds the allowlist configuration and owner bootstrap addresses.
-- **Auth** with the Google provider. Sign-in is PKCE; the provider is enabled in the dashboard
-  with the dedicated EI Admin Google OAuth client.
+- **Auth** with the Google provider. Web sign-in uses Google Identity Services ID tokens when
+  available and falls back to Supabase OAuth PKCE; Android uses PKCE through a Custom Tab. The
+  provider is enabled in the dashboard with the dedicated EI Admin Google OAuth client.
 - **Storage** bucket `content-images`, public read, 5 MB limit, image MIME allowlist and per-user
   folder write policies.
 - **Security model** is in the database: RLS on all tables, restrictive allowed-user policies,
@@ -190,12 +192,17 @@ flowchart TB
 
 Web:
 
-1. `signInWithOAuth({ provider: "google", options: { redirectTo: origin + pathname,
-   queryParams: { prompt: "select_account" } } })` redirects the browser.
-2. Google returns to Supabase's callback, and Supabase redirects back to the admin origin with a
-   PKCE `?code=`.
-3. Supabase JS with `detectSessionInUrl: true` exchanges the code for a session during
-   `getSession()`/`onAuthStateChange`.
+1. On secure origins, Google Identity Services loads the official button over the branded
+   **Continue with Google** control. The hashed nonce goes to
+   `google.accounts.id.initialize` and the raw nonce goes to
+   `supabase.auth.signInWithIdToken({ provider: "google", token, nonce })` after Google returns
+   the ID token credential.
+2. If GIS is unavailable, the fallback calls
+   `signInWithOAuth({ provider: "google", options: { redirectTo: origin + pathname,
+   queryParams: { prompt: "select_account" } } })` to redirect the browser.
+3. In the PKCE fallback, Google returns to Supabase's callback, and Supabase redirects back to the
+   admin origin with a PKCE `?code=`. Supabase JS with `detectSessionInUrl: true` exchanges the
+   code for a session during `getSession()`/`onAuthStateChange`.
 4. The app strips OAuth params from the URL and calls `GET /me`. Eligibility is decided by the
    database through `api_identity()`.
 

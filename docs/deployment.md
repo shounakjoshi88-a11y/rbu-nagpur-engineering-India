@@ -107,8 +107,11 @@ npx --yes vercel --prod --yes
 `frontend/web/vercel.json` and `frontend/admin/vercel.json` both send CSP, `X-Frame-Options:
 DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` and
 `Permissions-Policy: camera=(), microphone=(), geolocation=()`. The admin app additionally sends
-`Strict-Transport-Security: max-age=63072000; includeSubDomains` and injects the same CSP as a
-meta tag in the Android build. The exact policies are documented in [website.md](website.md) and
+`Strict-Transport-Security: max-age=63072000; includeSubDomains`, injects the same CSP as a meta
+tag in the Android build, and allows Google Identity Services origins in its CSP
+(`https://accounts.google.com/gsi/client` for scripts, `https://accounts.google.com/gsi/style` for
+styles, `https://accounts.google.com/gsi/` for connections and frames) for the web ID-token
+sign-in flow. The exact policies are documented in [website.md](website.md) and
 [admin-app.md](admin-app.md).
 
 If the Supabase project ref ever changes, update all of these together:
@@ -242,17 +245,22 @@ EI Admin uses a dedicated Google OAuth client named `EI Admin`, separate from rb
 
 - Application type: **Web application**
 - Client ID: `873037976099-dkaj4vp4t5397e07gea7lhu444ncqi4p.apps.googleusercontent.com`
-- Authorized JavaScript origins: empty. EI Admin never calls Google Identity Services from the
-  browser. Supabase handles the code exchange on its server and then redirects back to the admin
-  origin or the Android custom scheme.
+- Authorized JavaScript origins: `https://rbu-nagpur-admin.vercel.app` (the web app loads Google
+  Identity Services and receives the ID token popup from this origin; add local dev origins only if
+  local GIS testing is needed)
 - Authorized redirect URIs: only
-  `https://oyqaczokmcryycxbwjia.supabase.co/auth/v1/callback`.
+  `https://oyqaczokmcryycxbwjia.supabase.co/auth/v1/callback` (used by the Android Custom Tab flow
+  and the web PKCE fallback)
 - Client secret: stored only in Supabase Authentication > Providers > Google. Never commit it or
   put it in a `VITE_*` variable.
 
 The OAuth consent screen belongs to the Google Cloud project that contains this client. Configure
 its app name and support email for EI Admin if it is in its own project; if it shares a Google
 Cloud project, it shares that project's consent screen. The rbu-pyq client stays untouched.
+
+Configured on 2026-12-18: the `EI Admin` OAuth client has
+`https://rbu-nagpur-admin.vercel.app` in Authorized JavaScript origins and keeps the Supabase
+callback as its only redirect URI. Google can take a few minutes to apply origin changes.
 
 Verification from 2026-12-17: the Supabase authorize endpoint returns HTTP 302 and redirects to
 `accounts.google.com` with this client ID, and Google accepts the request and advances to its
@@ -369,7 +377,8 @@ No paid API keys or add-ons are required.
 1. Website loads on mobile and desktop; navigation and footer render.
 2. Events and Team show live rows if any exist; otherwise static fallback.
 3. Admin app loads: Paper Dash completes, login card appears without duplicate logos.
-4. Authorize endpoint returns 302 to Google.
+4. Authorize endpoint returns 302 to Google, and the web login button opens Google's account
+   chooser popup.
 5. The Owner account signs in on web and Android and sees Owner tabs.
 6. An ineligible Google account is rejected with `You do not have access to this application.`
    and the API returns 403 with its token.
@@ -389,7 +398,8 @@ No paid API keys or add-ons are required.
 | Browser CORS error calling API | Admin origin missing from `ADMIN_ORIGIN` | Include `https://rbu-nagpur-admin.vercel.app` and redeploy API |
 | API returns 500 at `/` | Old build before the root route fix or missing default export | Confirm `api/index.ts` and `src/app.ts` default export; redeploy |
 | Rate limits apply to all users together | `TRUST_PROXY` not set | Set `TRUST_PROXY=true` in Vercel and redeploy |
-| CSP blocks images or API | Supabase project ref changed or new origin added | Update CSP `img-src` and `connect-src` in both `vercel.json` files |
+| CSP blocks images or API | Supabase project ref changed or new origin added | Update CSP `img-src`, `connect-src` and the Google Identity Services entries in the admin `vercel.json` |
+| GIS popup shows `Error 401: invalid_client` with `no registered origin` | Admin origin missing from Authorized JavaScript origins | Add `https://rbu-nagpur-admin.vercel.app` to the `EI Admin` OAuth client and wait a few minutes |
 | Push never arrives on closed app | `FCM_SERVICE_ACCOUNT` missing, wrong JSON, or SHA-1 not in Firebase | Set env var, add fingerprint, refresh `google-services.json`, rebuild APK |
 | Docs-only push shows some deployments skipped | Ignored Build Step works as designed | No action; deploy manually if a rebuild is truly wanted |
 | Changes pushed by another account blocked | Branch protection requires Vercel checks and one approval | Open a PR and get approval, or use the Owner account |

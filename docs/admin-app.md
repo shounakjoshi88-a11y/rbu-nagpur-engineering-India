@@ -108,7 +108,8 @@ createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
 });
 ```
 
-The client uses PKCE on both web and Android.
+The web app prefers Google Identity Services and uses ID tokens on secure origins; Android and the
+web fallback use PKCE.
 
 ### Login screen
 
@@ -120,11 +121,26 @@ The client uses PKCE on both web and Android.
   `margin-top: 0`, which places the card lower on the screen without duplicating the EI logo.
 - Error text is short. An ineligible account sees the generic API message
   `You do not have access to this application.`
-- Google OAuth is started by `startGoogleSignIn()`:
+- Auth starts with Google Identity Services on secure web origins:
+  - `features/auth/gis.ts` loads `https://accounts.google.com/gsi/client`, creates a random nonce,
+    hashes it with SHA-256 and calls `google.accounts.id.initialize` with the hashed nonce,
+    `ux_mode: "popup"` and `auto_select: false`.
+  - The official GIS button is rendered over the branded **Continue with Google** button, so the
+    card keeps its visual style and the click opens Google's compact account chooser popup. The
+    official button is the focusable control; the visual button is hidden from assistive
+    technology while GIS is active.
+  - On credential, `signInWithGoogleCredential()` calls
+    `supabase.auth.signInWithIdToken({ provider: "google", token, nonce })` with the raw nonce.
+  - If GIS cannot load or is unavailable, the branded button falls back to
+    `startGoogleSignIn()`.
+- `startGoogleSignIn()` uses Supabase OAuth with PKCE:
   - Query parameters: `prompt=select_account` only.
-  - Web: `redirectTo` is `${location.origin}${location.pathname}`, browser redirects normally.
+  - Web fallback: `redirectTo` is `${location.origin}${location.pathname}`, browser redirects
+    normally.
   - Android: `skipBrowserRedirect: true`, `redirectTo: "in.rbu.eiadmin://auth-callback"`, then
     the URL opens with `Browser.open()` from `@capacitor/browser`.
+- A stale error flash is cleared when a session already exists at startup or when sign-in
+  establishes a session; cancellation and `/me` errors remain visible.
 
 ### Auth callback handling
 
@@ -514,11 +530,14 @@ with a message naming the configured API URL.
 The admin `vercel.json` sends:
 
 ```text
-default-src 'self'; script-src 'self'; script-src-attr 'none';
-style-src 'self' 'unsafe-inline';
+default-src 'self';
+script-src 'self' https://accounts.google.com/gsi/client;
+script-src-attr 'none';
+style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style;
 img-src 'self' data: blob: https://oyqaczokmcryycxbwjia.supabase.co https://*.googleusercontent.com;
 connect-src 'self' https://oyqaczokmcryycxbwjia.supabase.co
-  https://rbu-nagpur-api.vercel.app https://api.github.com;
+  https://rbu-nagpur-api.vercel.app https://api.github.com https://accounts.google.com/gsi/;
+frame-src https://accounts.google.com/gsi/;
 frame-ancestors 'none'; base-uri 'self'; form-action 'self';
 object-src 'none'; worker-src 'none'
 ```
@@ -539,6 +558,8 @@ Notes:
   account profile photos in the top bar and Account card. The Android WebView loads the same
   photo without a CSP header restriction because its assets are served locally.
 - `connect-src` includes `https://api.github.com` for the web update check.
+- The Google Identity Services entries allow the official GIS script, styles, callbacks and button
+  iframe used by web sign-in. Native builds do not load GIS, so the same policy remains safe there.
 - `script-src 'self'` with `script-src-attr 'none'` means no inline script and no inline event
   handlers. All UI rendering in `src/pages/` and shared modules escapes user data with `esc()`.
 - No Google Fonts origin is needed because fonts are self-hosted.

@@ -88,6 +88,44 @@ html.is-auth .top {
 .login__form .btn {
   width: 100%;
 }
+.google-signin {
+  position: relative;
+  width: 100%;
+}
+.google-signin__gis {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+}
+.google-signin--gis .google-signin__gis {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  align-items: stretch;
+  height: 100%;
+  opacity: 0.01;
+  overflow: hidden;
+}
+.google-signin--gis .google-signin__gis > div {
+  display: flex;
+  width: 100% !important;
+  height: 100% !important;
+}
+.google-signin--gis .google-signin__gis > div > div:first-child {
+  display: flex;
+  flex: 1;
+  width: 100% !important;
+}
+.google-signin--gis .google-signin__gis [role="button"] {
+  width: 100% !important;
+  max-width: none !important;
+  height: 100% !important;
+}
+.google-signin--gis:focus-within .btn {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
 .login__note {
   margin: 16px 0 0;
   text-align: center;

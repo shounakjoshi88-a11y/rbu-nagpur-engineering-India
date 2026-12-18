@@ -5,6 +5,7 @@ import { renderAcceptInvite, renderMain } from "./router";
 import { state } from "./state";
 import {
   cleanAuthUrl,
+  clearAuthErrorFlash,
   markNativeAuthReady,
   onAuthEvent,
   setupNativeAuth,
@@ -47,6 +48,7 @@ async function init() {
   }
   cleanAuthUrl();
   state.session = data.session;
+  if (state.session) clearAuthErrorFlash();
   supabase.auth.onAuthStateChange((event, s) => {
     void onAuthEvent(event, s);
   });
