@@ -124,11 +124,14 @@ web fallback use PKCE.
 - Auth starts with Google Identity Services on secure web origins:
   - `features/auth/gis.ts` loads `https://accounts.google.com/gsi/client`, creates a random nonce,
     hashes it with SHA-256 and calls `google.accounts.id.initialize` with the hashed nonce,
-    `ux_mode: "popup"` and `auto_select: false`.
+    `ux_mode: "popup"`, `auto_select: false` and `use_fedcm_for_button: true`.
   - The official GIS button is rendered over the branded **Continue with Google** button, so the
-    card keeps its visual style and the click opens Google's compact account chooser popup. The
-    official button is the focusable control; the visual button is hidden from assistive
-    technology while GIS is active.
+    card keeps its visual style and the click opens Google's account chooser (the native FedCM
+    card in supported Chrome, the classic popup elsewhere). The official button is the focusable
+    control; the visual button is hidden from assistive technology while GIS is active. After the
+    button renders, `google.accounts.id.prompt()` is called once (with no moment listener) so
+    supported Chrome can show its native FedCM card on the sign-in screen; a skipped or dismissed
+    prompt leaves the button available.
   - On credential, `signInWithGoogleCredential()` calls
     `supabase.auth.signInWithIdToken({ provider: "google", token, nonce })` with the raw nonce.
   - If GIS cannot load or is unavailable, the branded button falls back to

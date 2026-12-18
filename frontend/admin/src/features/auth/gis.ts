@@ -19,6 +19,7 @@ interface IdConfiguration {
   ux_mode?: "popup" | "redirect";
   auto_select?: boolean;
   cancel_on_tap_outside?: boolean;
+  use_fedcm_for_button?: boolean;
 }
 
 interface ButtonConfiguration {
@@ -34,6 +35,8 @@ interface ButtonConfiguration {
 interface GoogleIdentity {
   initialize(config: IdConfiguration): void;
   renderButton(parent: HTMLElement, options: ButtonConfiguration): void;
+  prompt?: () => void;
+  cancel?: () => void;
 }
 
 declare global {
@@ -174,6 +177,11 @@ export async function mountGoogleGisButton(opts: MountGoogleGisOptions): Promise
     if (closed) return;
     closed = true;
     window.removeEventListener("resize", onResize);
+    try {
+      api.cancel?.();
+    } catch {
+      // No prompt is showing; nothing to cancel.
+    }
     if (releaseActiveGis === cleanup) releaseActiveGis = null;
   };
   const showFallback = () => {
@@ -214,6 +222,7 @@ export async function mountGoogleGisButton(opts: MountGoogleGisOptions): Promise
       ux_mode: "popup",
       auto_select: false,
       cancel_on_tap_outside: true,
+      use_fedcm_for_button: true,
       callback: (response) => {
         const credential = typeof response?.credential === "string" ? response.credential : "";
         if (!credential) {
@@ -248,6 +257,17 @@ export async function mountGoogleGisButton(opts: MountGoogleGisOptions): Promise
   if (!host.childElementCount) {
     showFallback();
     return false;
+  }
+  if (typeof api.prompt === "function" && opts.slot.isConnected && !opts.isBusy()) {
+    try {
+      // No moment listener is passed: a skipped or dismissed prompt needs
+      // no handling (the button stays available), a returned credential
+      // arrives via the initialize callback, and the prompt moment status
+      // methods are removed under FedCM.
+      api.prompt();
+    } catch {
+      // One Tap is unavailable in this browser; the button flow still works.
+    }
   }
   return true;
 }

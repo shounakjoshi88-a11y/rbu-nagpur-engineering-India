@@ -129,12 +129,17 @@ The web app prefers the Google Identity Services (GIS) ID-token flow on secure o
 2. `frontend/admin/src/features/auth/gis.ts` loads `https://accounts.google.com/gsi/client`,
    generates a random 32-byte nonce, hashes it with SHA-256 and calls
    `google.accounts.id.initialize` with the public web client ID (`GOOGLE_GIS_CLIENT_ID`), the
-   hashed nonce, `ux_mode: "popup"` and `auto_select: false`.
+   hashed nonce, `ux_mode: "popup"`, `auto_select: false` and `use_fedcm_for_button: true`.
 3. `google.accounts.id.renderButton` renders the official GIS button over the branded button. The
-   official button is the click target, so clicking opens Google's account chooser popup while the
-   card keeps its own button styling. The official button is the focusable control and
-   `aria-hidden` plus `tabindex="-1"` are set on the visual fallback while GIS is active. If GIS
-   fails to mount, the branded button is restored as the click target.
+   official button is the click target, so clicking opens Google's account chooser while the card
+   keeps its own button styling. In FedCM-supported Chrome the click uses the FedCM button flow and
+   Chrome shows its native sign-in card; in other browsers the click opens the classic Google
+   account chooser popup. The official button is the focusable control and `aria-hidden` plus
+   `tabindex="-1"` are set on the visual fallback while GIS is active. If GIS fails to mount, the
+   branded button is restored as the click target. After the button renders, the app calls
+   `google.accounts.id.prompt()` once (with no moment listener), so supported Chrome can also show
+   the native FedCM card on the sign-in screen itself. A skipped or dismissed prompt leaves the
+   button available, and the deprecated `use_fedcm_for_prompt` flag is not used.
 4. When the user chooses an account, Google returns an ID token credential to the callback. The app
    calls `supabase.auth.signInWithIdToken({ provider: "google", token: credential, nonce })` with the
    raw nonce. Supabase verifies the token with Google and creates the session.
@@ -157,8 +162,10 @@ does not mirror or display the allowlist rule.
 
 The admin Content Security Policy allows the GIS script, style, connection and frame origins:
 `https://accounts.google.com/gsi/client` in `script-src`, `https://accounts.google.com/gsi/style`
-in `style-src`, and `https://accounts.google.com/gsi/` in `connect-src` and `frame-src`. Native
-Android builds do not load GIS; they always use the Custom Tab flow below.
+in `style-src`, and `https://accounts.google.com/gsi/` in `connect-src` and `frame-src` (the
+`connect-src` prefix also covers the FedCM config fetch at
+`https://accounts.google.com/gsi/fedcm.json`). Native Android builds do not load GIS; they always
+use the Custom Tab flow below.
 
 ## Android sign-in flow (EI Admin app)
 
@@ -514,6 +521,7 @@ triggers and ban checks.
 | Google shows `redirect_uri_mismatch` | Supabase callback URI missing from the EI Admin Google client | Add `https://oyqaczokmcryycxbwjia.supabase.co/auth/v1/callback` to the `EI Admin` web client |
 | Google popup shows `Error 401: invalid_client` with `no registered origin` | Current admin origin missing from Authorized JavaScript origins of the `EI Admin` OAuth client | Add `https://rbu-nagpur-admin.vercel.app` (and local dev origins if testing locally), save, wait a few minutes and retry |
 | GIS script blocked in browser console | CSP missing `accounts.google.com` or network blocked | Confirm the admin CSP allows the GIS script, style, connection and frame origins; the button falls back to the PKCE redirect when GIS fails |
+| FedCM card does not appear in Chrome | Third-party sign-in setting off, prompt dismissed recently (cooldown), no Google session, or unsupported browser | The branded button still opens the account chooser; no action needed unless sign-in itself fails |
 | Google sign-in returns to the site with no session | Redirect URL not allowlisted in Supabase, or `redirectTo` origin mismatch | Add the admin origin, localhost ports and `in.rbu.eiadmin://auth-callback` |
 | Android sign-in opens browser but never returns | Deep link not registered or old APK installed | Confirm manifest intent filter, reinstall the APK, check `adb logcat` for the custom scheme intent |
 | Login loops back to Google | Browser session is for an ineligible account and the app signs out | Use an eligible Google account or choose another account in Google |

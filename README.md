@@ -222,10 +222,12 @@ sequenceDiagram
 ```
 
 - Web prefers Google Identity Services on secure origins. The official GIS button is rendered over
-  the branded **Continue with Google** control, the hashed nonce goes to
-  `google.accounts.id.initialize`, and the raw nonce goes to
+  the branded **Continue with Google** control with `use_fedcm_for_button: true`, a one-time
+  `prompt()` after render lets supported Chrome show its native FedCM sign-in card, the hashed
+  nonce goes to `google.accounts.id.initialize`, and the raw nonce goes to
   `supabase.auth.signInWithIdToken({ provider: "google", token, nonce })` after Google returns the
-  ID token. If GIS is unavailable, web falls back to Supabase OAuth with PKCE.
+  ID token (Supabase performs the server-side verification). If GIS is unavailable, web falls back
+  to Supabase OAuth with PKCE.
 - Both the web fallback and native clients use `flowType: "pkce"` with `detectSessionInUrl: true`.
 - OAuth requests include `queryParams: { prompt: "select_account" }`. Eligibility is enforced
   server-side by the private database allowlist; the client sends no domain hint and does not
