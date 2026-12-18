@@ -67,8 +67,9 @@ chapter at Ramdeobaba University, Nagpur:
   the Owner to submit events, team profiles and candidate registrations, review approvals, manage
   invites and accounts, ban or unban users, read notifications and inspect the audit log.
 - **EI Admin Android app** (`frontend/admin/android`): the same admin PWA wrapped with Capacitor 9,
-  with native image picking, Google OAuth through a Custom Tab and deep link, local notifications
-  and Firebase Cloud Messaging push for closed-app alerts.
+  with native image picking, Google sign-in through the Credential Manager account sheet (Custom
+  Tab and deep link fallback), local notifications and Firebase Cloud Messaging push for closed-app
+  alerts.
 - **API** (`backend`): a Fastify 5 + TypeScript service deployed as a Vercel serverless function. It
   validates requests, guards roles, forwards the caller's Supabase JWT to PostgREST, writes audit
   entries, creates notifications and sends FCM pushes. It never uses a service-role key.
@@ -111,7 +112,7 @@ flowchart LR
     end
 
     PWA -->|"GIS ID token / OAuth PKCE"| AUTH["Supabase Auth<br/>Google provider"]
-    APK -->|"Custom Tab + deep link"| AUTH
+    APK -->|"Credential Manager / Custom Tab"| AUTH
     AUTH -.->|"JWT"| API
     PWA --> API["Fastify API<br/>Vercel serverless<br/>JWT forward + RBAC"]
     APK --> API
@@ -203,7 +204,11 @@ sequenceDiagram
         G-->>SB: Callback with code
         SB-->>App: Redirect back to admin origin with ?code
         App->>SB: supabase-js auto-detects PKCE code
-    else Android app
+    else Android app (Credential Manager)
+        App->>G: System account chooser sheet with hashed nonce
+        G-->>App: ID token credential
+        App->>SB: signInWithIdToken(provider google, token, raw nonce)
+    else Android app (Custom Tab fallback)
         App->>SB: signInWithOAuth(skipBrowserRedirect, prompt=select_account)
         App->>G: Open authorization URL in Chrome Custom Tab
         G-->>SB: Callback with code
@@ -234,10 +239,13 @@ sequenceDiagram
   mirror the rule.
 - On the web PKCE fallback, Supabase JS automatically handles the `?code=` callback in `init()` and
   the app strips OAuth query parameters with `cleanAuthUrl()`.
-- On Android, the app opens the authorization URL in `@capacitor/browser` (`skipBrowserRedirect:
-  true`), receives the custom-scheme callback, closes the Custom Tab and exchanges the code itself.
-  `App.addListener("appUrlOpen")` and `App.getLaunchUrl()` are both handled, with URL and code
-  de-duplication.
+- On Android, sign-in first tries Credential Manager: the local `GoogleCredential` plugin shows the
+  system account chooser sheet and returns an ID token, exchanged through
+  `signInWithIdToken` with the raw nonce. Dismissing the sheet shows the cancelled message. If
+  Credential Manager is unavailable, the app opens the authorization URL in `@capacitor/browser`
+  (`skipBrowserRedirect: true`), receives the custom-scheme callback, closes the Custom Tab and
+  exchanges the code itself. `App.addListener("appUrlOpen")` and `App.getLaunchUrl()` are both
+  handled, with URL and code de-duplication.
 - A stale auth error flash is cleared when an existing session is found at startup or a new session
   is established; cancellation and `/me` errors stay visible.
 - An ineligible session is rejected by `GET /me` with HTTP 403 and the generic message
@@ -612,7 +620,8 @@ Behavioral details:
   card position on mobile. The top header is hidden on auth screens via `html.is-auth`.
 - Google sign-in uses the flow described above. Web prefers GIS ID-token sign-in with a branded
   button and an official GIS overlay, and falls back to `detectSessionInUrl` with PKCE; native
-  builds use Custom Tabs and the `in.rbu.eiadmin://auth-callback` deep link.
+  builds prefer the Credential Manager account sheet and fall back to Custom Tabs with the
+  `in.rbu.eiadmin://auth-callback` deep link.
 - The pending invite token is stored in `localStorage` (`ei_pending_invite`) and restored after
   OAuth. The invite screen offers Accept invite, Use a different account and Not now.
 - A `401` or `403` from `GET /me` signs the user out locally and shows the returned error.
@@ -812,7 +821,7 @@ skills/                       design skill notes used for the site's visual syst
 |---|---|
 | [docs/README.md](docs/README.md) | Documentation index and reading order |
 | [docs/architecture.md](docs/architecture.md) | System components, request flows, data flows, design principles, cost model and failure modes |
-| [docs/authentication.md](docs/authentication.md) | Google OAuth setup, private allowlist guard, web GIS ID-token flow and PKCE fallback, Android Custom Tab and deep-link flow, invites, bans, troubleshooting |
+| [docs/authentication.md](docs/authentication.md) | Google OAuth setup, private allowlist guard, web GIS ID-token flow and PKCE fallback, Android Credential Manager and Custom Tab fallback flow, invites, bans, troubleshooting |
 | [docs/api.md](docs/api.md) | Complete HTTP API reference: every endpoint, auth level, validation, responses, errors, rate limits and examples |
 | [docs/database.md](docs/database.md) | Tables, enums, constraints, indexes, triggers, functions, RPCs, grants, RLS policies, storage policies, migrations and recovery notes |
 | [docs/admin-app.md](docs/admin-app.md) | Admin PWA screens, submission rules, image pipeline, notifications, Paper Dash boot, styling, accessibility and PWA details |

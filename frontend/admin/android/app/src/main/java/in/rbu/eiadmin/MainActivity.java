@@ -26,6 +26,10 @@ public class MainActivity extends BridgeActivity {
         // and opens Android's package installer from inside the app.
         registerPlugin(AppUpdaterPlugin.class);
 
+        // Local Capacitor plugin: Android Credential Manager Google sign-in
+        // sheet returning an ID token to the web layer.
+        registerPlugin(GoogleCredentialPlugin.class);
+
         super.onCreate(savedInstanceState);
 
         // Explicit light style: dark icons on transparent bars over the light

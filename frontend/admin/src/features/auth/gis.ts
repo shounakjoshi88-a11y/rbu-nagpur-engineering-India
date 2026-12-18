@@ -77,6 +77,12 @@ async function sha256Hex(value: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+/** Raw nonce for server verification plus its SHA-256 hash for Google. */
+export async function createGoogleNonce(): Promise<{ nonce: string; hashedNonce: string }> {
+  const nonce = randomNonce();
+  return { nonce, hashedNonce: await sha256Hex(nonce) };
+}
+
 function loadGis(): Promise<GoogleIdentity> {
   const ready = gis();
   if (ready) return Promise.resolve(ready);
@@ -148,8 +154,7 @@ export async function mountGoogleGisButton(opts: MountGoogleGisOptions): Promise
   let nonce: string;
   let hashedNonce: string;
   try {
-    nonce = randomNonce();
-    hashedNonce = await sha256Hex(nonce);
+    ({ nonce, hashedNonce } = await createGoogleNonce());
   } catch {
     return false;
   }

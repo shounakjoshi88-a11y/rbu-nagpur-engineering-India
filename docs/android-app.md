@@ -1,16 +1,16 @@
 # Android app (EI Admin)
 
 The Android app is the installable native wrapper around the admin PWA. It uses Capacitor 9 to
-run the built `frontend/admin/dist` bundle inside a WebView and adds native capabilities: Chrome
-Custom Tabs for Google sign-in, app deep links, camera/gallery selection, local notifications,
-FCM push notifications, an in-app update downloader, a branded splash screen, edge-to-edge system
-bars and a maximum refresh rate request.
+run the built `frontend/admin/dist` bundle inside a WebView and adds native capabilities: the
+Android Credential Manager account chooser for Google sign-in (Chrome Custom Tab fallback), app
+deep links, camera/gallery selection, local notifications, FCM push notifications, an in-app update
+downloader, a branded splash screen, edge-to-edge system bars and a maximum refresh rate request.
 
 | Item | Value |
 |---|---|
 | App name | `EI Admin` |
 | Application ID / namespace | `in.rbu.eiadmin` |
-| Version | `1.9` (versionCode `10`) |
+| Version | `1.10` (versionCode `11`) |
 | minSdk | 26 (Android 8.0) |
 | targetSdk | 36 (Android 16) |
 | compileSdk | 37 |
@@ -68,6 +68,12 @@ frontend/admin/
 - `@capacitor/camera`
 - `@capacitor/local-notifications`
 - `@capacitor/push-notifications` (includes Firebase Messaging)
+
+Two local plugins live in the app module and are registered in `MainActivity` with
+`registerPlugin(...)`: `AppUpdater` (APK download and install) and `GoogleCredential`
+(Credential Manager Google sign-in; see below). The app module also builds Kotlin sources
+(AGP 9 built-in Kotlin support) against `androidx.credentials`, the Play services credential
+provider and `googleid` from `app/build.gradle`.
 
 ## Capacitor configuration
 
@@ -204,24 +210,24 @@ Dash renderer and CSS spring animations, scrolling and the boot scene run at 120
 
 These assets match the PWA icons in `frontend/admin/public/`.
 
-## Google sign-in deep link
+## Google sign-in
 
-The Android OAuth flow is described in detail in
-[authentication.md](authentication.md#android-sign-in-flow-ei-admin-app). Native pieces:
+Native sign-in has two layers, described in detail in
+[authentication.md](authentication.md#android-sign-in-flow-ei-admin-app):
 
-1. `startGoogleSignIn()` in `src/features/auth/index.ts` sees `Capacitor.isNativePlatform()`, requests the
-   Supabase OAuth URL with `skipBrowserRedirect: true` and
-   `redirectTo: "in.rbu.eiadmin://auth-callback"`, then opens it in a Chrome Custom Tab with
-   `Browser.open({ url })`.
-2. Supabase and Google complete the OAuth exchange, then redirect the Custom Tab to
-   `in.rbu.eiadmin://auth-callback?code=...`.
-3. Android resolves the custom scheme through the manifest intent filter and delivers the URL to
-   the single-task `MainActivity`.
-4. `@capacitor/app` emits `appUrlOpen`; `App.getLaunchUrl()` covers a cold start from the deep
-   link.
-5. `handleAuthCallbackUrl()` closes the Custom Tab with `Browser.close()`, validates the URL,
-   exchanges the PKCE code with `supabase.auth.exchangeCodeForSession(code)` and relies on
-   `onAuthStateChange` to enter the panel.
+1. **Credential Manager (preferred):** `startGoogleSignIn()` calls the local `GoogleCredential`
+   plugin (`GoogleCredentialPlugin.kt`). It shows Android's system account chooser sheet and
+   returns a Google ID token, which the web layer exchanges through
+   `supabase.auth.signInWithIdToken` with the raw nonce. Dismissing the sheet shows the cancelled
+   message; any other failure falls through to the Custom Tab flow. This needs an Android OAuth
+   client ID (package `in.rbu.eiadmin` + release SHA-1) in the same Google Cloud project as the
+   web client, otherwise Play services returns "No credentials available".
+2. **Custom Tab fallback:** Supabase OAuth with `skipBrowserRedirect: true` and
+   `redirectTo: "in.rbu.eiadmin://auth-callback"`, opened with `Browser.open({ url })` in a Chrome
+   Custom Tab. Supabase and Google complete the exchange, then redirect the Custom Tab to the
+   custom scheme; `@capacitor/app` delivers the URL (`appUrlOpen` / `App.getLaunchUrl()`),
+   `handleAuthCallbackUrl()` closes the tab with `Browser.close()` and exchanges the PKCE code
+   with `supabase.auth.exchangeCodeForSession(code)`.
 
 The same Supabase redirect URL `in.rbu.eiadmin://auth-callback` must be allowlisted in the
 Supabase dashboard. The Custom Tab must return to the app; if it stays open after Google,
@@ -441,8 +447,8 @@ ProGuard rules; if a release-only crash appears after shrinking, inspect `mappin
 Current values in `frontend/admin/android/app/build.gradle`:
 
 ```gradle
-versionCode 10
-versionName "1.9"
+versionCode 11
+versionName "1.10"
 ```
 
 Increment both for every distributed build and publish a new `android-v<versionName>` GitHub
@@ -459,6 +465,7 @@ the installable app.
 | Gradle daemon runs out of memory or gets killed | Too much heap on a busy machine | Use `--no-daemon --max-workers=2` and the reduced `-Dorg.gradle.jvmargs` flags above |
 | White screen after login | Web asset copy stale or CSP blocking API | Run `npm run build` with production `VITE_API_URL`, then `npx cap sync android`, reinstall, inspect `adb logcat` |
 | OAuth Custom Tab does not return | Deep link filter missing or redirect not allowlisted | Confirm manifest filter, Supabase `in.rbu.eiadmin://auth-callback`, and reinstall the APK |
+| Credential Manager sheet never appears (Custom Tab opens instead) | Android OAuth client missing for the release signing fingerprint, or Google changes not yet propagated | Create the `EI Admin Android` client in the web client's Google Cloud project with package `in.rbu.eiadmin` and the release SHA-1, wait a few minutes, retry; `adb logcat` tag `GoogleCredential` shows the failure |
 | Status bar icons white or invisible in dark mode | Auto system bar style followed dark mode | `MainActivity` uses explicit `SystemBarStyle.light`; confirm latest APK is installed |
 | Animation stuck at 60 Hz | Display mode not selected on resume | `applyMaxRefreshRate()` runs on create and resume; check `dumpsys display` for active mode |
 | Push not received when app closed | Missing `FCM_SERVICE_ACCOUNT`, missing release SHA-1 in Firebase, or notifications disabled | Configure backend key, add fingerprint, download new `google-services.json`, rebuild, grant notification permission |

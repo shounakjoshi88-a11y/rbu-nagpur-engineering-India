@@ -164,32 +164,49 @@ The admin Content Security Policy allows the GIS script, style, connection and f
 `https://accounts.google.com/gsi/client` in `script-src`, `https://accounts.google.com/gsi/style`
 in `style-src`, and `https://accounts.google.com/gsi/` in `connect-src` and `frame-src` (the
 `connect-src` prefix also covers the FedCM config fetch at
-`https://accounts.google.com/gsi/fedcm.json`). Native Android builds do not load GIS; they always
-use the Custom Tab flow below.
+`https://accounts.google.com/gsi/fedcm.json`). Native Android builds do not load GIS; they use the
+Credential Manager flow below, with the Custom Tab flow as fallback.
 
 ## Android sign-in flow (EI Admin app)
 
-The Android app runs inside Capacitor and cannot use a normal in-page redirect to an HTTP origin.
-It uses a Chrome Custom Tab plus a custom-scheme deep link.
+On native, `startGoogleSignIn()` first tries Android Credential Manager through the local
+`GoogleCredential` Capacitor plugin (`GoogleCredentialPlugin.kt`, registered in `MainActivity`):
 
-1. `startGoogleSignIn()` detects `Capacitor.isNativePlatform()`.
-2. It calls `supabase.auth.signInWithOAuth` with `skipBrowserRedirect: true`, `prompt=select_account`
-   and `redirectTo: "in.rbu.eiadmin://auth-callback"`.
-3. Supabase JS returns an authorization URL instead of navigating.
-4. The app opens that URL with `Browser.open({ url })` from `@capacitor/browser`, which shows a
-   Chrome Custom Tab.
-5. Supabase's callback redirects to `in.rbu.eiadmin://auth-callback?code=...`.
-6. Android matches the intent filter in `AndroidManifest.xml` (`scheme="in.rbu.eiadmin"`,
-   `host="auth-callback"`, action `VIEW`, categories `DEFAULT` and `BROWSABLE`) and brings the
-   single-task `MainActivity` to the front.
-7. `setupNativeAuth()` registers `App.addListener("appUrlOpen", ...)` and also checks
-   `App.getLaunchUrl()` for a cold launch from the deep link.
-8. Incoming URLs received before setup completes are queued in `pendingNativeUrls` and flushed once
-   `nativeAuthReady` becomes true.
-9. `handleAuthCallbackUrl()` de-duplicates by full URL (`handledAuthUrls`) and by code
-   (`handledAuthCodes`), closes the Custom Tab with `Browser.close()`, reads `error` or
-   `code` from the URL and calls `supabase.auth.exchangeCodeForSession(code)`.
-10. Success is handled by `onAuthStateChange` (`SIGNED_IN`), which loads `/me` and the panel.
+1. The web layer creates a nonce (raw value kept for Supabase, SHA-256 hash sent to Google) and
+   calls the plugin with the public web client ID (`GOOGLE_GIS_CLIENT_ID`) as `serverClientId` and
+   the hashed nonce.
+2. The plugin builds a Google ID option (no authorized-accounts filter, no auto-select), then calls
+   `CredentialManager.getCredential`. Android shows its system account chooser sheet ("Choose an
+   account for EI Admin").
+3. On success the plugin returns the Google ID token and the web layer calls
+   `supabase.auth.signInWithIdToken({ provider: "google", token, nonce })` with the raw nonce, the
+   same exchange as web GIS. `onAuthStateChange` (`SIGNED_IN`) then loads `/me` and the panel.
+4. If the user dismisses the sheet, the login screen shows the cancelled message and no other flow
+   starts. Any other failure (no credential provider, no credentials, registration not yet
+   propagated) falls through to the Custom Tab fallback below.
+
+Credential Manager authorization also needs an **Android** OAuth client ID in the same Google Cloud
+project as the `EI Admin` web client (named `EI Admin Android`), registered with the app package
+name `in.rbu.eiadmin` and the release signing certificate SHA-1 fingerprint. Without it Play
+services rejects the request ("No credentials available") and the fallback flow takes over.
+
+### Custom Tab fallback
+
+1. `startGoogleSignIn()` calls `supabase.auth.signInWithOAuth` with `skipBrowserRedirect: true`,
+   `prompt=select_account` and `redirectTo: "in.rbu.eiadmin://auth-callback"`.
+2. Supabase JS returns an authorization URL instead of navigating. The app opens it with
+   `Browser.open({ url })` from `@capacitor/browser`, which shows a Chrome Custom Tab.
+3. Supabase's callback redirects to `in.rbu.eiadmin://auth-callback?code=...`. Android matches the
+   intent filter in `AndroidManifest.xml` (`scheme="in.rbu.eiadmin"`, `host="auth-callback"`,
+   action `VIEW`, categories `DEFAULT` and `BROWSABLE`) and brings the single-task `MainActivity`
+   to the front.
+4. `setupNativeAuth()` registers `App.addListener("appUrlOpen", ...)` and also checks
+   `App.getLaunchUrl()` for a cold launch from the deep link. URLs received before setup completes
+   are queued in `pendingNativeUrls` and flushed once `nativeAuthReady` becomes true.
+5. `handleAuthCallbackUrl()` de-duplicates by full URL (`handledAuthUrls`) and by code
+   (`handledAuthCodes`), closes the Custom Tab with `Browser.close()`, reads `error` or `code` from
+   the URL and calls `supabase.auth.exchangeCodeForSession(code)`. Success is handled by
+   `onAuthStateChange` (`SIGNED_IN`), which loads `/me` and the panel.
 
 On the Supabase side, the dedicated EI Admin Google client and callback URI are used. The custom
 scheme is only the final redirect back to the app.

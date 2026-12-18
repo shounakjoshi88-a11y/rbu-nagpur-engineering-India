@@ -5,6 +5,7 @@ import { isNativeApp } from "../../lib/platform";
 import { supabase } from "../../lib/supabase";
 import { renderAcceptInvite, renderLogin, renderMain } from "../../router";
 import { state } from "../../state";
+import { getNativeGoogleCredential } from "./google-credential";
 
 let loginBusy = false;
 let nativeAuthReady = false;
@@ -48,6 +49,22 @@ export async function startGoogleSignIn(): Promise<boolean> {
   loginBusy = true;
   try {
     const native = isNativeApp();
+    if (native) {
+      // Prefer the native Credential Manager sheet (Android 14+ system
+      // chooser). Any unavailability falls through to the Custom Tab flow.
+      const outcome = await getNativeGoogleCredential();
+      if (outcome.status === "cancelled") {
+        setFlash("err", "Google sign in was cancelled. Try again when you are ready.");
+        return false;
+      }
+      if (outcome.status === "credential") {
+        // signInWithGoogleCredential guards on loginBusy, held by this call.
+        loginBusy = false;
+        const exchanged = await signInWithGoogleCredential(outcome.token, outcome.nonce);
+        loginBusy = true;
+        return exchanged;
+      }
+    }
     const redirectTo = native ? NATIVE_AUTH_REDIRECT : `${location.origin}${location.pathname}`;
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: "google",
