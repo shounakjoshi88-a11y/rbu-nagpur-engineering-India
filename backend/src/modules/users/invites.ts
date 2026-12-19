@@ -47,7 +47,7 @@ export function inviteRoutes(app: FastifyInstance) {
       return fail(reply, 400, dbMsg(error));
     }
     await audit(db, actor, "user.invited", "invite", data.id, { role: body.role });
-    const base = (env.adminOrigin[0] || "").replace(/\/$/, "");
+    const base = (env.publicAdminOrigin || "").replace(/\/$/, "");
     return reply.code(201).send({
       data,
       acceptPath: `/#accept-invite=${token}`,
