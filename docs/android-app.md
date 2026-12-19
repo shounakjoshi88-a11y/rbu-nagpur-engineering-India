@@ -287,8 +287,10 @@ layer as `channel`. Each APK reads only its own channel's tags:
 - Drafts, prereleases and releases without an `.apk` asset are ignored on both channels.
 
 `android-v1.12` (versionCode 13) is the stable 1.12 release and `android-1.12-vivo` (versionCode
-14) is the vivo/iQOO variant of 1.12, published before the channel split. From the next version
-onward both channels are built and published together from the same `versionCode` and
+14) is the vivo/iQOO variant of 1.12, published before the channel split. The `android-1.12-vivo`
+asset was refreshed with the channel-aware vivo build so new vivo installs follow the vivo channel;
+an earlier copy downloaded before the refresh follows stable until its next update. From the next
+version onward both channels are built and published together from the same `versionCode` and
 `versionName`.
 
 How the app checks and updates:
