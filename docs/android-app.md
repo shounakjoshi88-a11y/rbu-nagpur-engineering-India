@@ -267,15 +267,29 @@ committed.
 ## In-app updates
 
 Distributed builds are published as GitHub Releases on
-`shounakjoshi88-a11y/rbu-nagpur-engineering-India`, using tags of the form
-`android-v<version>` (for example `android-v1.9`) with the signed APK attached as a release asset.
-Draft releases, prereleases, tags without the `android-v` prefix and releases without an `.apk`
-asset are ignored.
+`shounakjoshi88-a11y/rbu-nagpur-engineering-India` in **two update channels**, one release per
+channel for every version:
 
-Device-specific same-version fixes use `android-<version>-vivo` (for example
-`android-1.12-vivo`). That tag does not start with `android-v`, so older clients and non-vivo
-phones never see it; the current updater only reads it on vivo/iQOO devices (reported by the
-native `AppUpdater.getInstallInfo()` plugin method).
+| Channel | Release tag | Built with | Who follows it |
+|---|---|---|---|
+| `stable` | `android-v<version>` (e.g. `android-v1.13`) | default (`-PupdateChannel` omitted or `stable`) | Normal APKs (non-vivo devices, web admin download). Original `FileProvider` install handoff. |
+| `vivo` | `android-<version>-vivo` (e.g. `android-1.13-vivo`) | `-PupdateChannel=vivo` | vivo/iQOO APKs only. Same visible `versionName`; higher `versionCode`. `PackageInstaller.Session` install handoff with Downloads fallback. |
+
+The channel is compiled into each APK: the `updateChannel` Gradle property writes the
+`update_channel` string resource, which `AppUpdaterPlugin.getInstallInfo()` returns to the web
+layer as `channel`. Each APK reads only its own channel's tags:
+
+- A `stable` APK only considers `android-v<version>` tags and ignores `android-*-vivo` tags (and any
+  tag ending in `-vivo`).
+- A `vivo` APK only considers `android-<version>-vivo` tags and ignores `android-v*` tags.
+- The `vivo` tag does not start with `android-v`, so older clients and standard `stable` releases
+  never see it.
+- Drafts, prereleases and releases without an `.apk` asset are ignored on both channels.
+
+`android-v1.12` (versionCode 13) is the stable 1.12 release and `android-1.12-vivo` (versionCode
+14) is the vivo/iQOO variant of 1.12, published before the channel split. From the next version
+onward both channels are built and published together from the same `versionCode` and
+`versionName`.
 
 How the app checks and updates:
 
@@ -284,12 +298,14 @@ How the app checks and updates:
 2. On sign-in, on returning to the foreground and every 30 minutes while visible, the admin app
    requests `https://api.github.com/repos/.../releases?per_page=15`. Native builds use
    `CapacitorHttp`; web builds use `fetch` and the admin CSP allows `https://api.github.com`.
-   Results are cached in `localStorage` (`ei_update_cache_v1`) for 10 minutes, and the Account tab
-   offers **Check for updates** to force a fresh check.
-3. Versions are compared numerically (`1.10` is newer than `1.9`). When a newer release exists, a
-   fixed bottom update pill appears on every tab except Account and a local notification on channel
-   `approvals` announces `EI Admin <version> is ready to install` once per release tag. Dismissing
-   the pill is remembered per session; the Account card still shows the update.
+   Results are cached in `localStorage` (`ei_update_cache_v1`, stamped with the channel) for 10
+   minutes, and the Account tab offers **Check for updates** to force a fresh check.
+3. Versions are compared numerically (`1.10` is newer than `1.9`). The release is selected with
+   `parseReleaseTag(tag, channel)` from `getUpdateChannel()` so each APK only sees its own channel.
+   When a newer release exists, a fixed bottom update pill appears on every tab except Account and
+   a local notification on channel `approvals` announces `EI Admin <version> is ready to install`
+   once per release tag. Dismissing the pill is remembered per session; the Account card still
+   shows the update.
 4. Tapping **Install** calls the native `AppUpdater.downloadAndInstall({ url, version })` plugin.
    `AppUpdaterPlugin.java` accepts only HTTPS asset URLs on `github.com` under this repository's
    `/releases/download/` path and redirects only to GitHub release hosts. It streams the APK to
@@ -434,29 +450,38 @@ Build and publish a release:
 ```powershell
 cd D:\Q_project\projects\rbu-nagpur-engineering-India
 # 1. Bump versionCode and versionName in frontend/admin/android/app/build.gradle, commit and push.
-# 2. Build, verify the push, and create the GitHub Release with the APK attached:
+# 2. Build both channels, verify the push, and create both GitHub Releases:
 pwsh -File scripts\release-android.ps1 -Notes "What changed in this release."
 ```
 
-`scripts/release-android.ps1` builds the admin web bundle with the production API URL, runs
-`npx cap sync android`, runs `gradlew.bat assembleRelease` with the bounded memory flags, copies
-the APK to `EI-Admin.apk` in the repository root (gitignored), checks that local `HEAD` matches
-`origin/main`, and runs `gh release create android-v<versionName> <apk>`. It refuses to overwrite
-an existing release for the same version. To publish an already built APK without rebuilding, pass
-`-SkipBuild`. Use `-Prerelease` only for a test build that existing apps should ignore. Pass
-`-VivoVariant` to publish the same build under `android-<versionName>-vivo` instead (same visible
-versionName, higher versionCode); the standard `android-v1.12` release already exists, so the
-vivo/iQOO fix was published with `-SkipBuild -VivoVariant`.
+**From now on every Android version ships two releases: `android-v<version>` (stable/normal) and
+`android-<version>-vivo` (vivo/iQOO).** `scripts/release-android.ps1` defaults to `-Channel both`,
+which builds the admin web bundle with the production API URL once, runs `npx cap sync android`,
+then runs `gradlew.bat :app:assembleRelease -PupdateChannel=<channel>` with the bounded memory flags
+for `stable` and `vivo`, saving
+`frontend/admin/android/app/build/outputs/release-channels/EI-Admin-<version>-<channel>.apk` for
+each. It copies the stable APK to `EI-Admin.apk` in the repository root (gitignored), checks that
+local `HEAD` matches `origin/main`, refuses to overwrite an existing release tag, and creates:
 
-Release output: `frontend/admin/android/app/build/outputs/apk/release/app-release.apk`.
-Verify signature and version before publishing:
+- `android-v<version>`: title `EI Admin <version> (stable)`, marked GitHub Latest, default notes.
+- `android-<version>-vivo`: title `EI Admin <version> (vivo/iQOO)`, not marked Latest, default
+  notes.
+
+Options: `-Channel stable` or `-Channel vivo` to build/publish only one channel; `-VivoNotes` /
+`-VivoNotesFile` for separate vivo release notes; `-NotesFile` for notes file; `-SkipBuild` to
+publish the prebuilt `release-channels` APKs without rebuilding; `-Prerelease` only for a test
+build that existing apps should ignore (applies to every channel in the run).
+
+Verify both channel APKs before publishing (the `update_channel` string differs; the signature and
+version match):
 
 ```powershell
-& "D:\Android\Sdk\build-tools\36.0.0\apksigner.bat" verify --print-certs `
-  frontend\admin\android\app\build\outputs\apk\release\app-release.apk
-& "D:\Android\Sdk\build-tools\36.0.0\aapt2.exe" dump badging `
-  frontend\admin\android\app\build\outputs\apk\release\app-release.apk |
-  Select-String "package:|versionCode"
+foreach ($ch in "stable","vivo") {
+  $a = "frontend\admin\android\app\build\outputs\release-channels\EI-Admin-<version>-$ch.apk"
+  & "D:\Android\Sdk\build-tools\36.0.0\apksigner.bat" verify --print-certs $a
+  & "D:\Android\Sdk\build-tools\36.0.0\aapt2.exe" dump badging $a | Select-String "package:|versionCode"
+  & "D:\Android\Sdk\build-tools\36.0.0\aapt2.exe" dump resources $a | Select-String "update_channel"
+}
 ```
 
 Release minification is enabled (`minifyEnabled true`). Capacitor and its plugins ship consumer
@@ -473,12 +498,14 @@ versionName "1.12"
 ```
 
 This is the vivo/iQOO variant of 1.12: the standard 1.12 release (`android-v1.12`, versionCode 13)
-is unchanged for every other phone. Increment both values for every future distributed build and
-publish a new `android-v<versionName>` GitHub Release (the vivo/iQOO install path is device-gated,
-so it can ship in the normal release from now on). `versionName` drives the in-app update
-comparison and is injected into the web bundle at build time by `vite.config.ts`; `versionCode` is
-Android's install-time upgrade check. The PWA `manifest.webmanifest` does not carry a version; the
-Android version is the release identifier for the installable app.
+is unchanged for every other phone. From the next version onward, bump `versionCode` and
+`versionName` together and publish **both** channels (`scripts/release-android.ps1` does this by
+default): `android-v<versionName>` for stable/normal APKs and `android-<versionName>-vivo` for
+vivo/iQOO APKs. Both channels share the same `versionCode` and `versionName` per version; each
+channel only needs to increase monotonically for devices on that channel. `versionName` drives the
+in-app update comparison and is injected into the web bundle at build time by `vite.config.ts`;
+`versionCode` is Android's install-time upgrade check. The PWA `manifest.webmanifest` does not
+carry a version; the Android version is the release identifier for the installable app.
 
 ## Android troubleshooting
 
@@ -493,7 +520,7 @@ Android version is the release identifier for the installable app.
 | Animation stuck at 60 Hz | Display mode not selected on resume | `applyMaxRefreshRate()` runs on create and resume; check `dumpsys display` for active mode |
 | Push not received when app closed | Missing `FCM_SERVICE_ACCOUNT`, missing release SHA-1 in Firebase, or notifications disabled | Configure backend key, add fingerprint, download new `google-services.json`, rebuild, grant notification permission |
 | Play Protect warns on sideloaded APK | App installed from outside Play | Expected for sideloaded beta builds; tap More details, then Install anyway |
-| Update pill does not appear | No `android-v*` release with an APK, or cached check is under 10 minutes old | Publish a release with a higher `versionName`, then tap Check for updates in Account |
+| Update pill does not appear | No release with an APK for this APK's channel, or cached check is under 10 minutes old | Publish the matching channel release (`android-v*` for stable, `android-*-vivo` for vivo) with a higher `versionName`, then tap Check for updates in Account |
 | Update download says permission required | Android has not allowed installs from EI Admin yet | Tap Settings on the pill, enable Install unknown apps for EI Admin, then return to the app |
 | vivo / iQOO update dialog says "Installation failed / Check the APK" (V-Appstore installer) | Older builds handed the APK to vivo's V-Appstore via `ACTION_VIEW` | Install the vivo/iQOO variant (`android-1.12-vivo` or later, which uses `PackageInstaller.Session` on vivo/iQOO only), or download the APK in Chrome and open it from Files/Downloads |
 | vivo update pill says "Update saved to Downloads" | System installer session declined or failed, APK copied to public Downloads | Tap Open Downloads (or open Files/Downloads) and tap `ei-admin-<version>.apk` |

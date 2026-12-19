@@ -636,15 +636,21 @@ Behavioral details:
 
 ### In-app updates
 
-Android releases are published on GitHub Releases as `android-v<versionName>` tags with the
-signed APK attached. The admin app checks the latest non-prerelease release after sign-in, on
-returning to the foreground and every 30 minutes (cached for 10 minutes), compares `versionName`
-numerically, and offers the update. On Android, the local `AppUpdater` Capacitor plugin downloads
-the APK into app cache, shows progress, asks for the **Install unknown apps** permission when
-needed, and opens Android's package installer through the app's FileProvider. The installed app
-stays on the same beta signing key (SHA-1
-`41:5A:50:D4:FA:B0:C5:64:3D:58:06:5F:E6:18:EC:D0:14:E2:CD:85`) so updates install over older
-builds and FCM keeps working. See [docs/android-app.md](docs/android-app.md#in-app-updates) and
+Android releases are published on GitHub Releases in **two update channels**, one release per
+channel for every version: `android-v<versionName>` (stable, normal APKs) and
+`android-<versionName>-vivo` (vivo/iQOO APKs). Each APK has its channel compiled in through the
+`updateChannel` Gradle property (`update_channel` string resource, read by
+`AppUpdater.getInstallInfo()`), and its updater only reads its own channel's tags, so normal phones
+see only stable releases and vivo/iQOO phones see only vivo releases. The admin app checks the
+latest non-prerelease release of its channel after sign-in, on returning to the foreground and
+every 30 minutes (cached for 10 minutes), compares `versionName` numerically, and offers the
+update. On Android, the local `AppUpdater` Capacitor plugin downloads the APK into app cache and
+shows progress. Standard APKs ask for the **Install unknown apps** permission when needed and open
+Android's package installer through the app's FileProvider; vivo/iQOO APKs commit the APK through
+`PackageInstaller.Session` and fall back to saving it in public Downloads. The installed app stays
+on the same beta signing key (SHA-1 `41:5A:50:D4:FA:B0:C5:64:3D:58:06:5F:E6:18:EC:D0:14:E2:CD:85`)
+so updates install over older builds and FCM keeps working. See
+[docs/android-app.md](docs/android-app.md#in-app-updates) and
 [docs/deployment.md](docs/deployment.md#android-artifact).
 
 ### Paper Dash boot sequence
@@ -722,9 +728,11 @@ distributed signed release is built and published to GitHub Releases with:
 pwsh -File scripts\release-android.ps1 -Notes "What changed in this release."
 ```
 
-The script builds the web bundle and release APK, copies `EI-Admin.apk` at the repository root
-(gitignored), verifies the push state and creates the `android-v<versionName>` release with the APK
-attached. Release minification is enabled with ProGuard defaults; the beta keystore and
+The script builds the web bundle once, then builds and publishes both channel APKs:
+`android-v<versionName>` (stable, all normal phones, marked GitHub Latest, copied to `EI-Admin.apk`
+at the repository root, gitignored) and `android-<versionName>-vivo` (vivo/iQOO only, not marked
+Latest). It verifies the push state before creating each release and refuses to overwrite existing
+tags. Release minification is enabled with ProGuard defaults; the beta keystore and
 `android/keystore.properties` stay out of git. See
 [docs/android-app.md](docs/android-app.md#release-build) and
 [docs/deployment.md](docs/deployment.md#android-artifact) for signing and verification.

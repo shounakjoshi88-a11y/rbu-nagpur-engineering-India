@@ -302,14 +302,27 @@ API call.
 
 The Android app is not distributed through Play. Builds are published in the GitHub repository's
 Releases section at
-`https://github.com/shounakjoshi88-a11y/rbu-nagpur-engineering-India/releases`, tagged
-`android-v<versionName>` (for example `android-v1.9`) with the signed APK attached.
+`https://github.com/shounakjoshi88-a11y/rbu-nagpur-engineering-India/releases` in two update
+channels, one release per channel for every version:
+
+- `android-v<versionName>` (for example `android-v1.13`): stable channel, built with the default
+  `updateChannel=stable`, published as GitHub Latest. Normal APKs and the web admin download use
+  this release; non-vivo devices update from it.
+- `android-<versionName>-vivo` (for example `android-1.13-vivo`): vivo channel, built with
+  `-PupdateChannel=vivo`. Only vivo/iQOO APKs follow it. The tag does not start with `android-v`,
+  so older clients and stable builds never pick it up.
+
+Each APK has its channel compiled into the `update_channel` string resource and its in-app updater
+only reads that channel's tags. The 1.12 split happened mid-cycle: `android-v1.12` is the stable
+1.12 release (versionCode 13) and `android-1.12-vivo` is the vivo/iQOO variant of 1.12 (versionCode
+14). From the next version onward both channels are built and published together from the same
+`versionCode` and `versionName`.
 
 Distribution and update notes:
 
-- Build output: `frontend/admin/android/app/build/outputs/apk/release/app-release.apk`. Convenience
-  copy at `EI-Admin.apk` in the repository root (gitignored).
-- Current published version: `versionCode 10`, `versionName "1.9"`.
+- Build outputs: `frontend/admin/android/app/build/outputs/release-channels/EI-Admin-<version>-stable.apk`
+  and `EI-Admin-<version>-vivo.apk`. The stable APK is also copied to `EI-Admin.apk` in the
+  repository root (gitignored).
 - The release is signed with the beta keystore `C:\Users\shoun\ei-admin-beta.jks` through the
   gitignored `frontend/admin/android/keystore.properties`. Its SHA-1 is the same as the registered
   debug fingerprint (`41:5A:50:D4:FA:B0:C5:64:3D:58:06:5F:E6:18:EC:D0:14:E2:CD:85`), so it keeps
@@ -317,12 +330,16 @@ Distribution and update notes:
   `google-services.json`. Back up the keystore and passwords; never commit them.
 - Bump `versionCode` and `versionName` in `frontend/admin/android/app/build.gradle`, commit and push,
   then run `pwsh -File scripts\release-android.ps1 -Notes "..."` from the repository root. The
-  script rebuilds web and Android, checks that local `HEAD` equals `origin/main`, and creates the
-  GitHub Release. It refuses to replace an existing tag.
-- Installed apps check GitHub Releases for the newest `android-v*` release. When it is newer than
-  the installed `versionName`, Android users get a bottom update pill and local notification with
-  an Install action that downloads the APK and opens the package installer. Web admin users see the
-  release in the Account tab and can download the APK in a new tab.
+  script rebuilds web and Android for both channels, checks that local `HEAD` equals `origin/main`,
+  and creates both GitHub Releases. It refuses to replace existing tags. Pass `-Channel stable` or
+  `-Channel vivo` to build and publish only one channel.
+- Installed apps check GitHub Releases for the newest release of their own channel. When it is
+  newer than the installed `versionName`, Android users get a bottom update pill and local
+  notification with an Install action that downloads the APK and hands it to the installer. Web
+  admin users see the release in the Account tab and can download the stable APK in a new tab.
+- Stable APKs hand the APK to Android's package installer through FileProvider. vivo/iQOO APKs use
+  `PackageInstaller.Session` (avoids vivo's V-Appstore installer) and fall back to saving the APK to
+  public Downloads if the session cannot be started.
 - Play Protect may warn on sideloaded builds. Tap **More details**, then **Install anyway**.
 - Only install the EI Admin app on the Owner's phone; do not touch other apps or device settings.
 - A draft or prerelease GitHub Release is ignored by the in-app updater, which allows testing a

@@ -13,7 +13,7 @@ export type InstallResultEvent = {
 
 export interface AppUpdaterPlugin {
   canInstall(): Promise<{ granted: boolean }>;
-  getInstallInfo(): Promise<{ vivo: boolean }>;
+  getInstallInfo(): Promise<{ vivo: boolean; channel: "stable" | "vivo" }>;
   openDownloads(): Promise<void>;
   downloadAndInstall(options: {
     url: string;

@@ -83,6 +83,26 @@ public class AppUpdaterPlugin extends Plugin {
                 || brand.contains("iqoo");
     }
 
+    /**
+     * Update channel compiled into this APK: "vivo" for builds made with
+     * -PupdateChannel=vivo, otherwise "stable". Each channel only follows its
+     * own GitHub release tags.
+     */
+    static String updateChannel(Context context) {
+        try {
+            int id = context
+                    .getResources()
+                    .getIdentifier("update_channel", "string", context.getPackageName());
+            if (id != 0) {
+                String value = context.getString(id);
+                if (value != null && "vivo".equalsIgnoreCase(value.trim())) return "vivo";
+            }
+        } catch (Exception ignored) {
+            // fall through to stable
+        }
+        return "stable";
+    }
+
     private boolean canInstallPackages(Context context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true;
         return context.getPackageManager().canRequestPackageInstalls();
@@ -245,6 +265,7 @@ public class AppUpdaterPlugin extends Plugin {
     public void getInstallInfo(PluginCall call) {
         JSObject result = new JSObject();
         result.put("vivo", isVivoFamilyDevice());
+        result.put("channel", updateChannel(getContext()));
         call.resolve(result);
     }
 

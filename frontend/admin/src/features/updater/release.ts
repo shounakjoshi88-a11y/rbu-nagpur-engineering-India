@@ -78,12 +78,34 @@ function isGithubApkUrl(raw: string): boolean {
   }
 }
 
-function readUpdateCache(): { at: number; update: AppUpdate | null } | null {
+export type UpdateChannel = "stable" | "vivo";
+
+let channelPromise: Promise<UpdateChannel> | null = null;
+
+/** Update channel compiled into the installed APK (stable on web and normal builds). */
+export function getUpdateChannel(): Promise<UpdateChannel> {
+  if (!channelPromise) {
+    channelPromise = (async () => {
+      if (!isNativeApp()) return "stable";
+      try {
+        const info = await AppUpdater.getInstallInfo();
+        return info?.channel === "vivo" ? "vivo" : "stable";
+      } catch {
+        return "stable";
+      }
+    })();
+  }
+  return channelPromise;
+}
+
+function readUpdateCache(
+  channel: UpdateChannel,
+): { at: number; update: AppUpdate | null } | null {
   try {
     const raw = localStorage.getItem(UPDATE_CACHE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as { at?: unknown; update?: unknown };
-    if (typeof parsed.at !== "number") return null;
+    const parsed = JSON.parse(raw) as { at?: unknown; channel?: unknown; update?: unknown };
+    if (typeof parsed.at !== "number" || parsed.channel !== channel) return null;
     if (parsed.update === null) return { at: parsed.at, update: null };
     if (!parsed.update || typeof parsed.update !== "object") return null;
     const u = parsed.update as Partial<AppUpdate>;
@@ -114,9 +136,9 @@ function readUpdateCache(): { at: number; update: AppUpdate | null } | null {
   }
 }
 
-function writeUpdateCache(update: AppUpdate | null) {
+function writeUpdateCache(channel: UpdateChannel, update: AppUpdate | null) {
   try {
-    localStorage.setItem(UPDATE_CACHE_KEY, JSON.stringify({ at: Date.now(), update }));
+    localStorage.setItem(UPDATE_CACHE_KEY, JSON.stringify({ at: Date.now(), channel, update }));
   } catch {
     /* storage may be unavailable */
   }
@@ -124,28 +146,23 @@ function writeUpdateCache(update: AppUpdate | null) {
 
 const VIVO_RELEASE_TAG = /^android-(\d[\w.+-]*)-vivo$/i;
 
-function parseReleaseTag(tag: string): { version: string; vivo: boolean } | null {
-  if (tag.startsWith(APP_RELEASE_PREFIX)) {
-    const version = tag.slice(APP_RELEASE_PREFIX.length);
-    return version ? { version, vivo: false } : null;
+/**
+ * Each channel only reads its own release tags:
+ * - stable: android-v<version> (never a -vivo tag)
+ * - vivo: android-<version>-vivo (never matched by older clients or stable builds)
+ */
+function parseReleaseTag(tag: string, channel: UpdateChannel): string | null {
+  if (channel === "vivo") {
+    const vivoMatch = VIVO_RELEASE_TAG.exec(tag);
+    return vivoMatch?.[1] ? vivoMatch[1] : null;
   }
-  // Same-version device-specific builds use android-<version>-vivo so older
-  // clients (which only read android-v* tags) never pick them up.
-  const vivoMatch = VIVO_RELEASE_TAG.exec(tag);
-  if (vivoMatch?.[1]) return { version: vivoMatch[1], vivo: true };
-  return null;
+  if (!tag.startsWith(APP_RELEASE_PREFIX)) return null;
+  const version = tag.slice(APP_RELEASE_PREFIX.length);
+  if (!version || /-vivo$/i.test(version)) return null;
+  return version;
 }
 
-async function isVivoDevice(): Promise<boolean> {
-  try {
-    const info = await AppUpdater.getInstallInfo();
-    return Boolean(info?.vivo);
-  } catch {
-    return false;
-  }
-}
-
-async function fetchLatestAppRelease(): Promise<AppUpdate | null> {
+async function fetchLatestAppRelease(channel: UpdateChannel): Promise<AppUpdate | null> {
   let status: number;
   let text: string;
   if (isNativeApp()) {
@@ -171,21 +188,18 @@ async function fetchLatestAppRelease(): Promise<AppUpdate | null> {
   if (status !== 200) throw new Error(`GitHub releases returned ${status}`);
   const list = JSON.parse(text) as unknown;
   if (!Array.isArray(list)) throw new Error("Unexpected releases response");
-  const vivoDevice = isNativeApp() ? await isVivoDevice() : false;
   let release: GitHubRelease | undefined;
   let tag = "";
   let version = "";
   for (const item of list as GitHubRelease[]) {
     if (!item || item.draft || item.prerelease) continue;
     if (typeof item.tag_name !== "string") continue;
-    const parsed = parseReleaseTag(item.tag_name);
-    if (!parsed) continue;
-    // The vivo/iQOO-only installer-fix release is hidden from other phones.
-    if (parsed.vivo && !vivoDevice) continue;
+    const parsedVersion = parseReleaseTag(item.tag_name, channel);
+    if (!parsedVersion) continue;
     if (!(item.assets || []).some((asset) => /\.apk$/i.test(asset?.name || ""))) continue;
     release = item;
     tag = item.tag_name;
-    version = parsed.version;
+    version = parsedVersion;
     break;
   }
   if (!release || !tag) return null;
@@ -207,11 +221,12 @@ async function fetchLatestAppRelease(): Promise<AppUpdate | null> {
 }
 
 export async function getLatestAppRelease(force: boolean): Promise<AppUpdate | null> {
+  const channel = await getUpdateChannel();
   if (!force) {
-    const cached = readUpdateCache();
+    const cached = readUpdateCache(channel);
     if (cached && Date.now() - cached.at < UPDATE_CACHE_MS) return cached.update;
   }
-  const latest = await fetchLatestAppRelease();
-  writeUpdateCache(latest);
+  const latest = await fetchLatestAppRelease(channel);
+  writeUpdateCache(channel, latest);
   return latest;
 }
