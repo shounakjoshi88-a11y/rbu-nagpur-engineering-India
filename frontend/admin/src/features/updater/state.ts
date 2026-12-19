@@ -7,6 +7,7 @@ export const updaterState = {
   status: "idle" as UpdaterStatus,
   percent: 0,
   error: "",
+  savedPath: "",
   dismissedTag: null as string | null,
   lastMessage: "",
   checkedOnce: false,

@@ -32,7 +32,15 @@ export async function checkForAppUpdate(
       if (latest && compareAppVersions(latest.version, updaterState.currentAppVersion) > 0) {
         const isNew = updaterState.latestUpdate?.tag !== latest.tag;
         updaterState.latestUpdate = latest;
-        if (updaterState.status !== "downloading" && updaterState.status !== "installer") {
+        if (isNew) {
+          updaterState.savedPath = "";
+          if (updaterState.status === "saved") updaterState.status = "available";
+        }
+        if (
+          updaterState.status !== "downloading" &&
+          updaterState.status !== "installer" &&
+          updaterState.status !== "saved"
+        ) {
           updaterState.status = "available";
           updaterState.error = "";
           updaterState.percent = 0;
@@ -45,7 +53,12 @@ export async function checkForAppUpdate(
       }
       updaterState.latestUpdate = null;
       updaterState.pendingInstallPermission = false;
-      if (updaterState.status !== "downloading" && updaterState.status !== "installer") {
+      updaterState.savedPath = "";
+      if (
+        updaterState.status !== "downloading" &&
+        updaterState.status !== "installer" &&
+        updaterState.status !== "saved"
+      ) {
         updaterState.status = "idle";
         updaterState.percent = 0;
       }
@@ -114,6 +127,14 @@ async function startUpdateInstall() {
     window.open(update.apkUrl, "_blank", "noopener");
     return;
   }
+  if (updaterState.status === "saved") {
+    try {
+      await AppUpdater.openDownloads();
+    } catch {
+      /* user can still open Files/Downloads manually */
+    }
+    return;
+  }
   if (updaterState.status === "downloading") return;
   updaterState.status = "downloading";
   updaterState.percent = 0;
@@ -130,6 +151,9 @@ async function startUpdateInstall() {
     if (result?.status === "permission_required") {
       updaterState.pendingInstallPermission = true;
       updaterState.status = "permission";
+    } else if (result?.status === "saved_to_downloads") {
+      updaterState.savedPath = result.path || "";
+      updaterState.status = "saved";
     } else {
       updaterState.status = "installer";
     }
@@ -176,7 +200,7 @@ async function handleUpdaterResume() {
     renderUpdatePill();
     refreshAccountUpdateCard();
   }
-  void checkForAppUpdate(false, true);
+  if (updaterState.status !== "saved") void checkForAppUpdate(false, true);
 }
 
 export function startUpdaterPolling() {
@@ -217,6 +241,28 @@ export async function setupAppUpdater() {
     });
   } catch {
     /* progress events are optional */
+  }
+  try {
+    await AppUpdater.addListener("installResult", (event) => {
+      const status = event?.status;
+      if (status === "confirm_required") {
+        if (updaterState.status !== "downloading") updaterState.status = "installer";
+      } else if (status === "saved_to_downloads") {
+        updaterState.savedPath = event.path || "";
+        updaterState.status = "saved";
+      } else if (status === "cancelled") {
+        if (updaterState.status === "installer") updaterState.status = "available";
+      } else if (status === "failed") {
+        updaterState.status = "error";
+        updaterState.error = "The system installer didn't finish. Try again.";
+      } else if (status === "success") {
+        void checkForAppUpdate(true, true);
+      }
+      renderUpdatePill();
+      refreshAccountUpdateCard();
+    });
+  } catch {
+    /* install result events are optional */
   }
   try {
     const { App } = await import("@capacitor/app");

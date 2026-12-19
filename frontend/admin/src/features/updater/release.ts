@@ -8,6 +8,7 @@ import {
 } from "../../config";
 import { isNativeApp } from "../../lib/platform";
 import type { AppUpdate, GitHubRelease } from "../../types";
+import { AppUpdater } from "./plugin";
 import { updaterState } from "./state";
 
 export function getCurrentAppVersion(): string {
@@ -121,6 +122,29 @@ function writeUpdateCache(update: AppUpdate | null) {
   }
 }
 
+const VIVO_RELEASE_TAG = /^android-(\d[\w.+-]*)-vivo$/i;
+
+function parseReleaseTag(tag: string): { version: string; vivo: boolean } | null {
+  if (tag.startsWith(APP_RELEASE_PREFIX)) {
+    const version = tag.slice(APP_RELEASE_PREFIX.length);
+    return version ? { version, vivo: false } : null;
+  }
+  // Same-version device-specific builds use android-<version>-vivo so older
+  // clients (which only read android-v* tags) never pick them up.
+  const vivoMatch = VIVO_RELEASE_TAG.exec(tag);
+  if (vivoMatch?.[1]) return { version: vivoMatch[1], vivo: true };
+  return null;
+}
+
+async function isVivoDevice(): Promise<boolean> {
+  try {
+    const info = await AppUpdater.getInstallInfo();
+    return Boolean(info?.vivo);
+  } catch {
+    return false;
+  }
+}
+
 async function fetchLatestAppRelease(): Promise<AppUpdate | null> {
   let status: number;
   let text: string;
@@ -147,20 +171,30 @@ async function fetchLatestAppRelease(): Promise<AppUpdate | null> {
   if (status !== 200) throw new Error(`GitHub releases returned ${status}`);
   const list = JSON.parse(text) as unknown;
   if (!Array.isArray(list)) throw new Error("Unexpected releases response");
-  const release = (list as GitHubRelease[]).find((item) => {
-    if (!item || item.draft || item.prerelease) return false;
-    if (typeof item.tag_name !== "string" || !item.tag_name.startsWith(APP_RELEASE_PREFIX)) return false;
-    return (item.assets || []).some((asset) => /\.apk$/i.test(asset?.name || ""));
-  });
-  if (!release || typeof release.tag_name !== "string") return null;
-  const version = release.tag_name.slice(APP_RELEASE_PREFIX.length);
-  if (!version) return null;
+  const vivoDevice = isNativeApp() ? await isVivoDevice() : false;
+  let release: GitHubRelease | undefined;
+  let tag = "";
+  let version = "";
+  for (const item of list as GitHubRelease[]) {
+    if (!item || item.draft || item.prerelease) continue;
+    if (typeof item.tag_name !== "string") continue;
+    const parsed = parseReleaseTag(item.tag_name);
+    if (!parsed) continue;
+    // The vivo/iQOO-only installer-fix release is hidden from other phones.
+    if (parsed.vivo && !vivoDevice) continue;
+    if (!(item.assets || []).some((asset) => /\.apk$/i.test(asset?.name || ""))) continue;
+    release = item;
+    tag = item.tag_name;
+    version = parsed.version;
+    break;
+  }
+  if (!release || !tag) return null;
   const asset = (release.assets || []).find((item) => /\.apk$/i.test(item?.name || ""));
   if (!asset || typeof asset.browser_download_url !== "string") return null;
   if (!isGithubApkUrl(asset.browser_download_url)) return null;
   return {
     version,
-    tag: release.tag_name,
+    tag,
     notes: typeof release.body === "string" ? release.body : "",
     pageUrl:
       typeof release.html_url === "string" && isGithubPageUrl(release.html_url)

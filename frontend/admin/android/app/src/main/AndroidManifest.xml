@@ -55,6 +55,15 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
+
+        <!-- Result broadcast for the vivo/iQOO PackageInstaller.Session update path -->
+        <receiver
+            android:name=".InstallResultReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="in.rbu.eiadmin.action.INSTALL_RESULT" />
+            </intent-filter>
+        </receiver>
     </application>
 
     <!-- Permissions -->

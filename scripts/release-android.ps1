@@ -2,7 +2,8 @@ param(
   [string]$Notes = "",
   [string]$NotesFile = "",
   [switch]$SkipBuild,
-  [switch]$Prerelease
+  [switch]$Prerelease,
+  [switch]$VivoVariant
 )
 
 $ErrorActionPreference = "Stop"
@@ -22,7 +23,9 @@ if (-not $codeMatch.Success -or -not $nameMatch.Success) {
 }
 $versionCode = $codeMatch.Groups[1].Value
 $versionName = $nameMatch.Groups[1].Value
-$tag = "android-v$versionName"
+# Device-specific same-version builds use android-<version>-vivo (no leading
+# "android-v"), so older clients never see them and only vivo/iQOO devices do.
+$tag = if ($VivoVariant) { "android-$versionName-vivo" } else { "android-v$versionName" }
 
 if (-not (Test-Path $keystoreProps)) {
   throw "Missing $keystoreProps. Create signing properties before building a release APK."
@@ -83,7 +86,11 @@ try {
   } elseif ($Notes) {
     $releaseArgs += @("--notes", $Notes)
   } else {
-    $defaultNotes = "EI Admin $versionName (versionCode $versionCode)`n`nInstall this APK to update the EI Admin Android app. Signed-in devices on older versions see an update pill and a notification inside the app."
+    $defaultNotes = if ($VivoVariant) {
+      "EI Admin $versionName (vivo/iQOO variant, versionCode $versionCode)`n`nSame versionName as the standard 1.12 release; this build switches vivo and iQOO devices to Android's PackageInstaller.Session update path with a Downloads fallback. Other manufacturers keep the existing install path."
+    } else {
+      "EI Admin $versionName (versionCode $versionCode)`n`nInstall this APK to update the EI Admin Android app. Signed-in devices on older versions see an update pill and a notification inside the app."
+    }
     $releaseArgs += @("--notes", $defaultNotes)
   }
   if ($Prerelease) { $releaseArgs += "--prerelease" }

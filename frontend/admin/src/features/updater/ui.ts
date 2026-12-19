@@ -63,6 +63,10 @@ export function renderUpdatePill() {
     sub = "Confirm in the installer, then reopen EI Admin.";
     actionLabel = "Installer";
     disabled = true;
+  } else if (updaterState.status === "saved") {
+    title = "Update saved to Downloads";
+    sub = `Open ${updaterState.savedPath || "the APK"} from Files or Downloads to install.`;
+    actionLabel = "Downloads";
   } else if (updaterState.status === "error") {
     title = "Update needs another try";
     sub = updaterState.error || "Check your connection and try again.";
@@ -111,6 +115,9 @@ function updateActionMarkup(update: AppUpdate): string {
     statusLine = "Installer opened. Confirm the update there, then reopen EI Admin.";
     actionLabel = "Installer opened";
     disabled = true;
+  } else if (updaterState.status === "saved") {
+    statusLine = `Saved to ${updaterState.savedPath || "Downloads"}. Open it from Files or Downloads to finish the update; your sign-in is kept.`;
+    actionLabel = "Open Downloads";
   } else if (updaterState.status === "error") {
     statusLine = updaterState.error || "Couldn't install the update. Try again.";
     actionLabel = "Retry";

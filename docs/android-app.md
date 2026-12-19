@@ -10,7 +10,7 @@ downloader, a branded splash screen, edge-to-edge system bars and a maximum refr
 |---|---|
 | App name | `EI Admin` |
 | Application ID / namespace | `in.rbu.eiadmin` |
-| Version | `1.12` (versionCode `13`) |
+| Version | `1.12` (versionCode `14`; vivo/iQOO variant release `android-1.12-vivo`) |
 | minSdk | 26 (Android 8.0) |
 | targetSdk | 36 (Android 16) |
 | compileSdk | 37 |
@@ -41,6 +41,9 @@ frontend/admin/
         java/in/rbu/eiadmin/MainActivity.java
         java/in/rbu/eiadmin/AppUpdaterPlugin.java
                                  Local Capacitor plugin: APK download and package installer
+                                 (PackageInstaller.Session on vivo/iQOO, FileProvider elsewhere)
+        java/in/rbu/eiadmin/InstallResultReceiver.java
+                                 Session result receiver; launches confirmation / saves to Downloads
         res/
           values/styles.xml      AppTheme, NoActionBar, NoActionBarLaunch (Theme.SplashScreen)
           values/strings.xml     app_name, title_activity_main, package_name, custom_url_scheme
@@ -269,6 +272,11 @@ Distributed builds are published as GitHub Releases on
 Draft releases, prereleases, tags without the `android-v` prefix and releases without an `.apk`
 asset are ignored.
 
+Device-specific same-version fixes use `android-<version>-vivo` (for example
+`android-1.12-vivo`). That tag does not start with `android-v`, so older clients and non-vivo
+phones never see it; the current updater only reads it on vivo/iQOO devices (reported by the
+native `AppUpdater.getInstallInfo()` plugin method).
+
 How the app checks and updates:
 
 1. `vite.config.ts` reads `versionName` from `android/app/build.gradle` and injects it as
@@ -285,10 +293,20 @@ How the app checks and updates:
 4. Tapping **Install** calls the native `AppUpdater.downloadAndInstall({ url, version })` plugin.
    `AppUpdaterPlugin.java` accepts only HTTPS asset URLs on `github.com` under this repository's
    `/releases/download/` path and redirects only to GitHub release hosts. It streams the APK to
-   `cacheDir/updates/ei-admin-<version>.apk`, emits `downloadProgress` percentages, then opens
-   Android's package installer through the `FileProvider` URI. If the device does not yet allow
-   installs from EI Admin, the plugin opens the **Install unknown apps** settings screen for the
-   app; when the user returns, the app re-checks the permission and restarts the download.
+   `cacheDir/updates/ei-admin-<version>.apk` and emits `downloadProgress` percentages, then picks
+   the install handoff by device family:
+   - **vivo / iQOO** (`Build.MANUFACTURER` or `Build.BRAND` contains `vivo` or `iqoo`): commits
+     the APK through Android's own `PackageInstaller.Session` API instead of `ACTION_VIEW`, because
+     vivo's V-Appstore installer intercepts package-archive `ACTION_VIEW` intents and fails with
+     "Check the APK". `InstallResultReceiver` handles the session result: it launches the system
+     confirmation Intent (`STATUS_PENDING_USER_ACTION`), forwards progress to the web layer as
+     `installResult`, and on a non-cancel failure copies the APK to public Downloads (MediaStore,
+     API 29+) and reports `saved_to_downloads` so the pill/card offer **Open Downloads**.
+   - **Every other manufacturer**: the original `FileProvider` URI `ACTION_VIEW` handoff,
+     unchanged.
+   If the device does not yet allow installs from EI Admin, the plugin opens the **Install unknown
+   apps** settings screen for the app; when the user returns, the app re-checks the permission and
+   restarts the download.
 5. On the web build there is no native installer: the update card offers **Download APK**, which
    opens the release asset URL in a new tab.
 
@@ -425,7 +443,10 @@ pwsh -File scripts\release-android.ps1 -Notes "What changed in this release."
 the APK to `EI-Admin.apk` in the repository root (gitignored), checks that local `HEAD` matches
 `origin/main`, and runs `gh release create android-v<versionName> <apk>`. It refuses to overwrite
 an existing release for the same version. To publish an already built APK without rebuilding, pass
-`-SkipBuild`. Use `-Prerelease` only for a test build that existing apps should ignore.
+`-SkipBuild`. Use `-Prerelease` only for a test build that existing apps should ignore. Pass
+`-VivoVariant` to publish the same build under `android-<versionName>-vivo` instead (same visible
+versionName, higher versionCode); the standard `android-v1.12` release already exists, so the
+vivo/iQOO fix was published with `-SkipBuild -VivoVariant`.
 
 Release output: `frontend/admin/android/app/build/outputs/apk/release/app-release.apk`.
 Verify signature and version before publishing:
@@ -447,15 +468,17 @@ ProGuard rules; if a release-only crash appears after shrinking, inspect `mappin
 Current values in `frontend/admin/android/app/build.gradle`:
 
 ```gradle
-versionCode 13
+versionCode 14
 versionName "1.12"
 ```
 
-Increment both for every distributed build and publish a new `android-v<versionName>` GitHub
-Release. `versionName` drives the in-app update comparison and is injected into the web bundle at
-build time by `vite.config.ts`; `versionCode` is Android's install-time upgrade check. The PWA
-`manifest.webmanifest` does not carry a version; the Android version is the release identifier for
-the installable app.
+This is the vivo/iQOO variant of 1.12: the standard 1.12 release (`android-v1.12`, versionCode 13)
+is unchanged for every other phone. Increment both values for every future distributed build and
+publish a new `android-v<versionName>` GitHub Release (the vivo/iQOO install path is device-gated,
+so it can ship in the normal release from now on). `versionName` drives the in-app update
+comparison and is injected into the web bundle at build time by `vite.config.ts`; `versionCode` is
+Android's install-time upgrade check. The PWA `manifest.webmanifest` does not carry a version; the
+Android version is the release identifier for the installable app.
 
 ## Android troubleshooting
 
@@ -472,6 +495,8 @@ the installable app.
 | Play Protect warns on sideloaded APK | App installed from outside Play | Expected for sideloaded beta builds; tap More details, then Install anyway |
 | Update pill does not appear | No `android-v*` release with an APK, or cached check is under 10 minutes old | Publish a release with a higher `versionName`, then tap Check for updates in Account |
 | Update download says permission required | Android has not allowed installs from EI Admin yet | Tap Settings on the pill, enable Install unknown apps for EI Admin, then return to the app |
+| vivo / iQOO update dialog says "Installation failed / Check the APK" (V-Appstore installer) | Older builds handed the APK to vivo's V-Appstore via `ACTION_VIEW` | Install the vivo/iQOO variant (`android-1.12-vivo` or later, which uses `PackageInstaller.Session` on vivo/iQOO only), or download the APK in Chrome and open it from Files/Downloads |
+| vivo update pill says "Update saved to Downloads" | System installer session declined or failed, APK copied to public Downloads | Tap Open Downloads (or open Files/Downloads) and tap `ei-admin-<version>.apk` |
 | Update fails with signature error in installer | New APK signed with a different keystore than the installed app | Use the same beta keystore, or uninstall the old app once and reinstall |
 | App cannot reach local API over HTTP | Non-loopback host blocked by network security config | Use `adb reverse tcp:3100 tcp:3100` with `http://127.0.0.1:3100`; `localhost`, `127.0.0.1` and `10.0.2.2` are the only cleartext hosts |
 

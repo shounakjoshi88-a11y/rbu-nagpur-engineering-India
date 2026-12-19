@@ -54,7 +54,7 @@ export interface AppUpdate {
   publishedAt: string;
 }
 
-export type UpdaterStatus = "idle" | "available" | "permission" | "downloading" | "installer" | "error";
+export type UpdaterStatus = "idle" | "available" | "permission" | "downloading" | "installer" | "saved" | "error";
 
 export interface SubItem {
   id: string;
