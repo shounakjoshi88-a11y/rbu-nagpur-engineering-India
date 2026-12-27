@@ -4,10 +4,21 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Events — Engineering India RBU</title>
-    <meta
-      name="description"
-      content="From social initiatives to technical challenges, every Engineering India event is an opportunity to learn, connect, contribute, and turn ideas into action."
-    />
+  <meta
+  name="description"
+  content="From social initiatives to technical challenges, every Engineering India event is an opportunity to learn, connect, contribute, and turn ideas into action."
+/>
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Engineering India RBU" />
+<meta property="og:title" content="Events — Engineering India RBU" />
+<meta property="og:description" content="From social initiatives to technical challenges, every Engineering India event is an opportunity to learn, connect, contribute, and turn ideas into action." />
+<meta property="og:url" content="https://rbu-nagpur-engineering-india.vercel.app/events.html" />
+<meta property="og:image" content="https://rbu-nagpur-engineering-india.vercel.app/media/cover.jpg" />
+<meta property="og:locale" content="en_IN" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Events — Engineering India RBU" />
+<meta name="twitter:description" content="From social initiatives to technical challenges, every Engineering India event is an opportunity to learn, connect, contribute, and turn ideas into action." />
+<meta name="twitter:image" content="https://rbu-nagpur-engineering-india.vercel.app/media/cover.jpg" />
 
     <meta name="theme-color" content="#faf9f5" />
     <meta name="color-scheme" content="light" />
@@ -17,7 +28,8 @@
     <link rel="stylesheet" href="/site.css" />
     <script defer="" src="/js/site.js"></script>
     <script defer="" src="/site-config.js"></script>
-    <script defer="" src="/dynamic.js"></script>
+    <script defer="" src="/upscale.js"></script>
+  <script defer="" src="/dynamic.js"></script>
     <link rel="stylesheet" href="/story.css" />
   </head>
   <body>
@@ -44,6 +56,10 @@
       </section>
       <section class="wrap directory" data-kind="events">
         <div class="tools" hidden="">
+          <div class="view-switch" role="group" aria-label="Event timeframe">
+            <button type="button" data-timeframe="past" aria-pressed="true">Past events</button>
+            <button type="button" data-timeframe="upcoming" aria-pressed="false">Upcoming events</button>
+          </div>
           <div class="view-switch" role="group" aria-label="Event layout">
             <button type="button" data-view="timeline" aria-pressed="true">Timeline</button>
             <button type="button" data-view="gallery" aria-pressed="false">Gallery</button>
@@ -64,6 +80,38 @@
         <div class="canopy" aria-hidden="true"></div>
         <div class="grid events timeline" id="events-dynamic" hidden=""></div>
         <div class="grid events timeline" id="events-static">
+          <article id="abhyudaya-upcoming" data-category="Culture" data-timeframe="upcoming">
+            <img
+              src="/media/abhyudaya-25.webp"
+              srcset="/media/small/abhyudaya-25.webp 640w, /media/abhyudaya-25.webp 1280w"
+              sizes="auto, (min-width: 900px) 46vw, 100vw"
+              width="800"
+              height="560"
+              alt="The festival team behind colourful letters spelling Abhyudaya"
+              loading="lazy"
+            />
+            <div class="info">
+              <p class="meta">Culture</p>
+              <h2>Abhyudaya</h2>
+              <p class="where">
+                <time datetime="2027-01">January 2027</time>
+                · Nagpur
+              </p>
+              <div class="story">
+                <p>
+                  Engineering students from across Nagpur come together for debates, cultural performances,
+                  and technical challenges—including Ultimate Socio Technocrat, where participants use
+                  engineering to address a social issue.
+                </p>
+                <ul>
+                  <li>Ultimate Socio Technocrat — engineering for social impact</li>
+                  <li>Inter-college debates &amp; group discussions</li>
+                  <li>Cultural performances &amp; chapter showcase</li>
+                </ul>
+              </div>
+                        <img class="lively-art event-spot" src="/art/open-stage.svg" alt="" aria-hidden="true" width="200" height="200" loading="lazy" />
+          </div>
+          </article>
           <article id="friendship-day" data-category="Outreach">
             <img
               src="/media/friendship-day.webp"
@@ -77,6 +125,7 @@
             <div class="info">
               <p class="meta">Outreach</p>
               <h2>Friendship Day Celebration</h2>
+            <img class="lively-art event-spot event-spot--beside" src="/art/handprints.svg" alt="" aria-hidden="true" width="200" height="200" loading="lazy" />
               <p class="where">
                 <time datetime="2025-08-04">4 August 2025</time>
                 · Kasturchand Park
@@ -93,7 +142,7 @@
                   <li>Chocolates &amp; sweet moments shared with everyone</li>
                 </ul>
               </div>
-            </div>
+          </div>
           </article>
           <article id="independence-day" data-category="Outreach">
             <img
@@ -124,7 +173,8 @@
                   <li>Talent Showcase &amp; jamming with songs, dance and music</li>
                 </ul>
               </div>
-            </div>
+                        <img class="lively-art event-spot" src="/art/sapling.svg" alt="" aria-hidden="true" width="200" height="200" loading="lazy" />
+          </div>
           </article>
           <article id="central-orientation" data-category="Community">
             <img
@@ -341,7 +391,8 @@
                   <li>Coordinated with the team for seamless event execution</li>
                 </ul>
               </div>
-            </div>
+                        <img class="lively-art event-spot" src="/art/open-stage.svg" alt="" aria-hidden="true" width="200" height="200" loading="lazy" />
+          </div>
           </article>
           <article id="airport-event" data-category="Culture">
             <img
@@ -405,7 +456,8 @@
                   <li>Video analysis tested observation and presentation skills</li>
                 </ul>
               </div>
-            </div>
+                        <img class="lively-art event-spot" src="/art/hands-on-engineering.svg" alt="" aria-hidden="true" width="200" height="200" loading="lazy" />
+          </div>
           </article>
           <article id="chatbot" data-category="Technical">
             <img
@@ -436,7 +488,8 @@
                   <li>Interacted with Prabodh Mahajan Ji through an online session from London</li>
                 </ul>
               </div>
-            </div>
+                        <img class="lively-art event-spot" src="/art/hands-on-engineering.svg" alt="" aria-hidden="true" width="200" height="200" loading="lazy" />
+          </div>
           </article>
           <article id="infocepts" data-category="Technical">
             <img
@@ -467,7 +520,8 @@
                   <li>Connected classroom concepts with real-world industry practices</li>
                 </ul>
               </div>
-            </div>
+                        <img class="lively-art event-spot" src="/art/hands-on-engineering.svg" alt="" aria-hidden="true" width="200" height="200" loading="lazy" />
+          </div>
           </article>
         </div>
         <div class="empty" hidden="">
@@ -482,42 +536,9 @@
         </button>
         <div class="detail"></div>
       </dialog>
-      <section id="festival" class="alt">
-        <div class="wrap split section">
-          <img
-            src="/media/abhyudaya-25.webp"
-            srcset="/media/small/abhyudaya-25.webp 640w, /media/abhyudaya-25.webp 1280w"
-            sizes="auto, (min-width: 900px) 46vw, 100vw"
-            width="800"
-            height="560"
-            alt="The festival team behind colourful letters spelling Abhyudaya"
-            loading="lazy"
-          />
-          <div>
-            <p class="label">Annual festival</p>
-            <h2>Abhyudaya</h2>
-            <p lang="sa">परं वैभवं नेतुमेतत् स्वराष्ट्रम्</p>
-            <p>
-              Each year, engineering students from across Nagpur come together for debates, cultural
-              performances and technical challenges. In Ultimate Socio Technocrat, participants use
-              engineering to address a social issue.
-            </p>
-            <p>
-              On 8 February 2026, students met at Smruti Mandir Parisar in Reshimbagh for
-              <a href="https://www.instagram.com/reel/DUIzqfJDOVm/">Abhyudaya ’25</a>. RBU coordinators led the group discussions.
-            </p>
-            <a
-              href="https://engineering-india-website.rbu-2026.workers.dev/events/abhyudaya"
-              class="text-link"
-            >
-              Read the chapter account
-              <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
-            </a>
-          </div>
-        </div>
-      </section>
       <section class="closing">
         <div class="wrap spread">
+          <img class="lively-art closing-vine" src="/art/roots-timeline.svg" alt="" aria-hidden="true" width="600" height="1600" loading="lazy" />
           <h2>Have an idea for an event?</h2>
           <a class="btn" href="join.html">
             Join us

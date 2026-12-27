@@ -63,43 +63,150 @@ function buildIndex() {
   updateIndex();
 }
 
-const clamp01 = (value) => Math.min(1, Math.max(0, value));
+// Twisting roots down the centre of the whole timeline: five phase-shifted
+// sine strands weave over each other, revealed from the top as you scroll
+// (the growth tip follows a point 75% down the screen). Mounted on the
+// timeline element, which should be as tall as the whole timeline.
+function rootsSVG(H, W = 72) {
+  let seed = 5;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const mid = W / 2, f = (n) => n.toFixed(1);
+  const path = (pts, w, col) => `<path d="M${pts.map((p) => f(p[0]) + " " + f(p[1])).join("L")}" stroke="${col}" stroke-width="${w}"/>`;
+  let out = "";
+  // [width, spread, colour]
+  [[3, .25, '#332319'], [2, .6, '#4a3121'], [1.5, .85, '#332319'], [1.2, 1, '#62432c'], [.9, .75, '#4a3121']]
+    .forEach(([w, spread, col], i) => {
+      const a = rnd() * 7, b = rnd() * 7, pts = [];
+      const x = (y) => mid + W * .24 * spread * (.75 * Math.sin(y / 62 + i * 1.26 + Math.sin(y / 210 + a)) + .25 * Math.sin(y / 23 + b));
+      for (let y = 0; y <= Math.max(0, H - i * 14); y += 5) pts.push([x(y), y]);
+      let grp = '<g data-strand>' + path(pts, w, col);
+      // a few short side rootlets
+      for (let y = 40 + i * 37; y < H - 90; y += 150 + rnd() * 90) {
+        const x0 = x(y), dir = x0 > mid ? 1 : -1, len = 9 + rnd() * 10, drop = 22 + rnd() * 20;
+        grp += `<path d="M${f(x0)} ${f(y)}q${f(dir * len * .8)} ${f(drop * .25)} ${f(dir * len)} ${f(drop)}" stroke="${col}" stroke-width=".7"/>`;
+      }
+      out += grp + '</g>';
+    });
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" fill="none" stroke-linecap="round" stroke-linejoin="round">${out}</svg>`;
+}
 
-// Roots "generate" rather than fade in: the stem draws downwards with scroll
-// progress and each branch/leaves sprouts when the growth front passes it.
-function drawStrand(strand, progress) {
-  if (!strand?._rootPaths) return;
-  strand.style.setProperty("--progress", progress.toFixed(4));
-  for (const path of strand._rootPaths) {
-    const start = Number(path.dataset.start);
-    const span = Number(path.dataset.span);
-    const local = clamp01((progress - start) / span);
-    try {
-      path._len ??= path.getTotalLength();
-    } catch {
-      /* hidden strand: retry on a later frame */
-    }
-    const len = path._len || 520;
-    path.style.strokeDasharray = len.toFixed(1);
-    path.style.strokeDashoffset = (len * (1 - local)).toFixed(1);
-  }
-  for (const leaf of strand._rootLeaves)
-    leaf.classList.toggle("sprouted", progress >= Number(leaf.dataset.sprout));
-  const tip = strand._rootTip;
-  const stemLocal = clamp01(progress / 0.92);
-  if (!tip || stemLocal <= 0.01 || stemLocal >= 0.99 || !strand.getClientRects().length) {
-    if (tip) tip.style.opacity = "0";
-    return;
-  }
-  try {
-    strand._stemLength ??= strand._rootStem._len ?? strand._rootStem.getTotalLength();
-    const point = strand._rootStem.getPointAtLength(strand._stemLength * stemLocal);
-    tip.style.left = (point.x / 1.12).toFixed(2) + "%";
-    tip.style.top = (point.y / 4).toFixed(2) + "%";
-    tip.style.opacity = "1";
-  } catch {
-    tip.style.opacity = "0";
-  }
+function mountRoots(el, width = 96) {
+  if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
+  const clip = document.createElement('div');
+  clip.className = 'roots-clip';
+  clip.setAttribute('aria-hidden', 'true');
+  const fade = 'linear-gradient(#000 calc(100% - 28px), transparent)';
+  clip.style.cssText = `position:absolute;top:-36px;left:50%;z-index:-1;margin-left:${-width / 2}px;width:${width}px;height:0;overflow:hidden;pointer-events:none;-webkit-mask-image:${fade};mask-image:${fade}`;
+  el.appendChild(clip);
+  let H = 0, shown = 0;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Mobile rail centre comes from story.css (--rail) so the static canopy
+  // slice, the generated roots and the medallion share one line.
+  const mobileRail = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rail')) || 32;
+  const layout = () => {
+    // On mobile the timeline rail runs down the left edge, not the centre.
+    const mobile = matchMedia('(max-width: 740px)').matches;
+    const w = mobile ? 56 : width;
+    clip.style.left = mobile ? mobileRail() + 'px' : '50%';
+    clip.style.top = mobile ? '-44px' : '-36px';
+    // On mobile the vine draws over the canopy's lower whitespace so each
+    // strand visibly continues its static tip instead of hiding behind it.
+    clip.style.zIndex = mobile ? '2' : '-1';
+    clip.style.width = w + 'px';
+    clip.style.marginLeft = -w / 2 + 'px';
+    return w;
+  };
+  // Shift each strand sideways so its emergence point (where it crosses the
+  // canopy's bottom edge, svg y=36) lands exactly on a static strand end.
+  // Fractions measured from bough.webp: where its strands end along the width.
+  const alignToCanopy = () => {
+    const canopy = document.querySelector('.canopy');
+    const svg = clip.querySelector('svg');
+    if (!canopy || !svg) return;
+    const mobile = matchMedia('(max-width: 740px)').matches;
+    const emergeY = mobile ? 44 : 36;
+    const cr = canopy.getBoundingClientRect();
+    const clipRect = clip.getBoundingClientRect();
+    // Desktop: central cluster strand ends, as fractions of canopy width
+    // measured from bough.webp. Mobile: the bough-small slice is shifted in
+    // CSS so its one long bottom-exit bundle sits on the rail, so strands
+    // align to that bundle's exits at the canopy's bottom edge, as px
+    // offsets from the bundle centre (image x 350.5..362.2, centre 355.5,
+    // measured on bough-small.webp's bottom rows).
+    const fracs = [.4911, .4922, .4957, .5063, .5089];
+    const mobileOffsets = [-5, -2.7, 0, 2.3, 6.7];
+    const xAtY = (p, Y) => {
+      const len = p.getTotalLength();
+      if (!len) return null;
+      let prev = p.getPointAtLength(0);
+      for (let s = len / 200; s <= len; s += len / 200) {
+        const pt = p.getPointAtLength(s);
+        if (pt.y >= Y) {
+          const t = (Y - prev.y) / Math.max(1e-6, pt.y - prev.y);
+          return prev.x + (pt.x - prev.x) * t;
+        }
+        prev = pt;
+      }
+      return prev.x;
+    };
+    const strands = [...svg.querySelectorAll('g[data-strand]')].map((g) => {
+      const p = g.querySelector('path');
+      try {
+        const x36 = xAtY(p, emergeY);
+        return x36 == null ? null : { g, p, x36 };
+      } catch {
+        return null;
+      }
+    }).filter(Boolean).sort((a, b) => a.x36 - b.x36);
+    strands.forEach((s, i) => {
+      if (i >= fracs.length) return;
+      const target = mobile
+        ? clipRect.left + clipRect.width / 2 + mobileOffsets[i]
+        : cr.left + fracs[i] * cr.width;
+      const dx = target - (clipRect.left + s.x36);
+      s.dx = dx;
+      s.g.setAttribute('transform', `translate(${dx.toFixed(1)} 0)`);
+    });
+    // Centre each mobile bud on the strand bundle at the bud's own height:
+    // the twist makes the bundle wander sideways as it descends, so a fixed
+    // rail x misses it by the time the roots reach lower articles.
+    el.querySelectorAll('article').forEach((row) => {
+      const bud = row.querySelector(':scope > .bud');
+      if (!bud) return;
+      if (!mobile || el.classList.contains('gallery')) {
+        bud.style.left = '';
+        return;
+      }
+      const rr = row.getBoundingClientRect();
+      const svgY = rr.top + rr.height / 2 - clipRect.top;
+      const xs = strands
+        .map((s) => {
+          const x = xAtY(s.p, svgY);
+          return x == null || s.dx == null ? null : x + s.dx;
+        })
+        .filter((v) => v != null)
+        .sort((a, b) => a - b);
+      if (!xs.length) return;
+      const mid = xs[Math.floor(xs.length / 2)];
+      const rel = clipRect.left - rr.left + mid;
+      // The 32px medallion has a 5px paper ring, so its visual radius is
+      // 21px. Keep it at least 3px left of the row's content edge and 6px
+      // inside the viewport; clamp only rows whose strand drift would carry
+      // it past those limits.
+      const inset = parseFloat(getComputedStyle(row).paddingLeft) || 0;
+      const minRel = 27 - rr.left;
+      const maxRel = inset - 24;
+      bud.style.left = Math.max(minRel, Math.min(maxRel, rel)).toFixed(1) + 'px';
+    });
+  };
+  new ResizeObserver(() => { H = el.clientHeight; clip.innerHTML = rootsSVG(H, layout()); alignToCanopy(); if (still) shown = H; }).observe(el);
+  requestAnimationFrame(function tick() {
+    // the tip follows a point 75% down the screen
+    const goal = still ? H : Math.max(0, Math.min(H, innerHeight * .75 - el.getBoundingClientRect().top));
+    shown += (goal - shown) * .12;
+    clip.style.height = shown + 'px';
+    requestAnimationFrame(tick);
+  });
 }
 
 function drawRoots() {
@@ -122,7 +229,6 @@ function drawRoots() {
     const progress = reduced.matches
       ? 1
       : Math.min(1, Math.max(0, (innerHeight * 0.68 - top) / height));
-    drawStrand(row.querySelector(".strand"), progress);
     row.classList.toggle("reached", progress > 0.48);
   }
   if (selected !== -1) mark(selected);
@@ -143,43 +249,19 @@ const observer = new IntersectionObserver(
   { rootMargin: "25% 0px" },
 );
 
-// Root artwork as drawable strokes (same shapes as art/root.svg, split so
-// every strand/branch can sprout at its own point in the 0..1 growth range).
-const ROOT_SVG =
-  '<svg class="root-svg" viewBox="0 0 112 400" preserveAspectRatio="none" aria-hidden="true" focusable="false">' +
-  '<path class="root-main" data-start="0" data-span="0.92" d="M54 -3C40 44 78 96 56 166S41 237 57 289 48 342 54 404"/>' +
-  '<path class="root-accent" data-start="0.02" data-span="0.92" d="M56 -2C37 55 78 125 58 163S57 249 55 277 66 359 56 402"/>' +
-  '<path class="root-companion" data-start="0.05" data-span="0.9" d="M60 -3C80 72 35 86 54 171S71 263 59 299 69 357 60 404"/>' +
-  '<path class="root-thin" data-start="0.1" data-span="0.88" d="M48 -2C53 51 35 116 52 176S45 281 46 328L48 402"/>' +
-  '<path class="root-branch" data-start="0.16" data-span="0.84" d="M65 -2Q65 60 60 78T66 178Q74 216 65 242T65 402"/>' +
-  '<path class="root-branch" data-start="0.09" data-span="0.22" d="M51 43Q35 97 33 146"/>' +
-  '<path class="root-branch" data-start="0.14" data-span="0.2" d="M60 61Q79 80 74 123"/>' +
-  '<path class="root-branch" data-start="0.42" data-span="0.25" d="M54 190Q24 149 20 122"/>' +
-  '<path class="root-branch" data-start="0.45" data-span="0.3" d="M58 193Q87 145 89 71"/>' +
-  '<path class="root-branch" data-start="0.44" data-span="0.18" d="M54 193Q89 226 93 245"/>' +
-  '<path class="root-branch" data-start="0.46" data-span="0.2" d="M60 199Q22 210 30 253"/>' +
-  '<path class="root-branch" data-start="0.6" data-span="0.22" d="M58 254Q79 282 76 329"/>' +
-  '<path class="root-branch" data-start="0.76" data-span="0.2" d="M65 314Q34 322 29 365"/>' +
-  '<path class="root-leaf" data-sprout="0.3" d="M79 149Q70 123 101 115Q99 140 79 149"/>' +
-  '<path class="root-leaf" data-sprout="0.35" d="M35 159Q30 133 8 132Q9 154 35 159"/>' +
-  '<path class="root-leaf" data-sprout="0.68" d="M72 300Q92 291 85 269Q69 278 72 300"/>' +
-  '<path class="root-leaf" data-sprout="0.8" d="M38 334Q14 331 19 305Q36 311 38 334"/>' +
-  "</svg>";
-
 function grow(box) {
   for (const row of box.querySelectorAll("article")) {
-    if (row.querySelector(".strand")) continue;
-    const root = document.createElement("div");
-    root.className = "strand";
-    root.ariaHidden = "true";
-    root.innerHTML = ROOT_SVG + '<span class="root-tip"></span><span class="bud"></span>';
-    root._rootPaths = [...root.querySelectorAll("path[data-start]")];
-    root._rootStem = root._rootPaths[0];
-    root._rootLeaves = [...root.querySelectorAll(".root-leaf")];
-    root._rootTip = root.querySelector(".root-tip");
-    drawStrand(root, reduced.matches ? 1 : 0);
-    row.append(root);
+    if (!row.querySelector(":scope > .bud")) {
+      const bud = document.createElement("span");
+      bud.className = "bud";
+      bud.setAttribute("aria-hidden", "true");
+      row.append(bud);
+    }
     observer.observe(row);
+  }
+  if (!box._rootsMounted) {
+    box._rootsMounted = true;
+    mountRoots(box, 96);
   }
   queueDraw();
 }
@@ -205,9 +287,37 @@ const appear = new IntersectionObserver(
   { threshold: 0.08 },
 );
 for (const el of main.querySelectorAll(
-  ".jobs > div, .steps li, .team article, .split:not(.intro), .history-title, .closing .spread, .channels > div, .committee > div, .mentor",
+  ".jobs > div, .steps li, .team article, .split:not(.intro), .history-title, .closing .spread, .channels > div, .committee > div, .mentor, .network, .festival, .notes, .quote, .link-ledger li",
 ))
   appear.observe(el);
+
+const upayPanel = document.querySelector("#upay-panel");
+if (upayPanel) {
+  for (const trigger of document.querySelectorAll("[data-upay-toggle]")) {
+    trigger.addEventListener("click", () => {
+      const open = upayPanel.classList.toggle("open");
+      document
+        .querySelectorAll("[data-upay-toggle]")
+        .forEach((t) => t.setAttribute("aria-expanded", String(open)));
+      if (open)
+        upayPanel.scrollIntoView({
+          behavior: reduced.matches ? "auto" : "smooth",
+          block: "start",
+        });
+    });
+  }
+}
+
+const recordsPanel = document.querySelector("#records-panel");
+if (recordsPanel) {
+  const toggle = document.querySelector("[data-records-toggle]");
+  toggle?.addEventListener("click", () => {
+    const open = recordsPanel.classList.toggle("open");
+    toggle.setAttribute("aria-expanded", String(open));
+    const label = toggle.querySelector("[data-records-label]");
+    if (label) label.textContent = open ? "Hide links" : "Show all links";
+  });
+}
 
 // No WebGL context or render loop on subpages, in the background or when paused.
 const hero = document.querySelector(".hero");

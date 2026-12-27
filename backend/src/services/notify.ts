@@ -1,5 +1,6 @@
 import type { DbClient } from "./supabase.js";
 import type { Actor } from "../middleware/auth.js";
+import { sendPushToUsers } from "./push.js";
 
 export interface NotificationInput {
   type: string;
@@ -24,6 +25,7 @@ export async function notify(
     subject_id: n.subjectId || null,
   });
   if (error) console.error("[notify] insert failed:", error.message, n.type, recipientId);
+  else void sendPushToUsers(db, [recipientId], n);
 }
 
 /** Alert every owner (except the actor) about an event, one batched insert. */
@@ -50,4 +52,5 @@ export async function notifyOwners(
   if (!rows.length) return;
   const { error: insErr } = await db.from("notifications").insert(rows);
   if (insErr) console.error("[notify] batched insert failed:", insErr.message, n.type);
+  else void sendPushToUsers(db, rows.map((r) => r.user_id), n);
 }

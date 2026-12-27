@@ -11,3 +11,7 @@ npm-debug.log*
 .vite/
 resources/*.pdf
 EI-Admin.apk
+google-services.json
+keystore.properties
+*.jks
+*.keystore

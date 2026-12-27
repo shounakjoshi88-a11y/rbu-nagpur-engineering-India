@@ -1,0 +1,4 @@
+Contact: mailto:engineeringindia@rbu.ac.in
+Expires: 2027-12-18T00:00:00.000Z
+Preferred-Languages: en
+Canonical: https://rbu-nagpur-engineering-india.vercel.app/.well-known/security.txt

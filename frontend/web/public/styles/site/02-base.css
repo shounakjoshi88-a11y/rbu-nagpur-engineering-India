@@ -1,0 +1,175 @@
+:root {
+  --paper: #faf9f5;
+  --wash: #f0eee6;
+  --ink: #141413;
+  --deep: #883d29;
+  --copy: #48473f;
+  --line: #d7d4ca;
+  --border: #848077;
+  --accent: #92432e;
+  --orange: #d97757;
+  --beige: #e3dacc;
+  --stone: #b0aea5;
+  --light: #44433e;
+  --rule: #c5c1b5;
+  --serif: Newsreader, Georgia, serif;
+  --radius: 4px;
+  --gutter: clamp(18px, 5.5vw, 96px);
+  --space: clamp(52px, 6.3vw, 100px);
+}
+* {
+  box-sizing: border-box;
+}
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+[hidden] {
+  display: none !important;
+}
+html {
+  scroll-padding-top: 90px;
+  -webkit-text-size-adjust: 100%;
+  background: var(--paper);
+}
+body {
+  margin: 0;
+  font:
+    400 1rem/1.6 "Geist",
+    system-ui,
+    sans-serif;
+  color: var(--copy);
+  overflow-wrap: anywhere;
+}
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+blockquote {
+  margin: 0;
+}
+h1,
+h2,
+h3,
+blockquote {
+  font-family: var(--serif);
+  font-weight: 440;
+  line-height: 1.08;
+  letter-spacing: -0.045em;
+  color: var(--ink);
+  text-wrap: balance;
+}
+h1 {
+  font-size: clamp(3rem, 6.2vw, 6.3rem);
+  line-height: 1.01;
+}
+h2,
+blockquote {
+  font-size: clamp(2.25rem, 3.85vw, 4rem);
+}
+h3 {
+  font-size: clamp(1.4rem, 1.8vw, 1.8rem);
+  letter-spacing: -0.03em;
+}
+em {
+  color: var(--accent);
+  font-weight: 425;
+}
+p {
+  max-width: 62ch;
+}
+p + p,
+h2 + p,
+h3 + p {
+  margin-top: 16px;
+}
+.lead {
+  font-size: clamp(1.04rem, 1.35vw, 1.24rem);
+  line-height: 1.55;
+  margin-top: 22px;
+  max-width: 54ch;
+}
+.label,
+.meta {
+  font:
+    550 0.72rem/1.4 "Geist",
+    sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.label {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-bottom: 16px;
+}
+.label:before {
+  content: "";
+  height: 2px;
+  width: 30px;
+  background: var(--orange);
+}
+a {
+  color: var(--ink);
+  text-underline-offset: 4px;
+}
+a,
+button,
+input,
+select,
+textarea,
+summary {
+  touch-action: manipulation;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: var(--ink);
+}
+button,
+select,
+summary {
+  cursor: pointer;
+}
+button {
+  background: none;
+  border: 0;
+  padding: 0;
+}
+a,
+button,
+summary {
+  transition:
+    color 0.16s,
+    background-color 0.16s,
+    border-color 0.16s;
+}
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+}
+::selection {
+  background: var(--beige);
+  color: var(--ink);
+}
+img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+svg.icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}

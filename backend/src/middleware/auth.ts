@@ -4,6 +4,8 @@ import { fail } from "../utils/http.js";
 
 export type Role = "owner" | "admin" | "user";
 
+export const ACCESS_DENIED_MESSAGE = "You do not have access to this application.";
+
 export interface Actor {
   id: string;
   email: string;
@@ -29,16 +31,33 @@ export async function authenticate(req: FastifyRequest, reply: FastifyReply) {
   const { data: userData, error } = await db.auth.getUser(token);
   if (error || !userData.user) return fail(reply, 401, "Invalid or expired token");
 
+  // Eligibility is decided by the database's private allowlist only. Never
+  // mirror or describe the allowlist rule in client/API code or errors.
+  const { data: identity, error: idErr } = await db.rpc("api_identity");
+  if (idErr || !identity || typeof identity !== "object") {
+    return fail(reply, 401, "Invalid or expired session");
+  }
+  const ident = identity as {
+    allowed?: boolean;
+    banned?: boolean;
+    banned_reason?: string | null;
+    email?: string;
+  };
+  if (ident.allowed !== true) return fail(reply, 403, ACCESS_DENIED_MESSAGE);
+  if (ident.banned) {
+    return fail(reply, 403, ident.banned_reason || "Your account has been banned.");
+  }
+
   const { data: profile, error: pErr } = await db
     .from("profiles")
     .select("id, email, full_name, role")
     .eq("id", userData.user.id)
     .single();
-  if (pErr || !profile) return fail(reply, 403, "Profile not found");
+  if (pErr || !profile) return fail(reply, 403, ACCESS_DENIED_MESSAGE);
 
   req.actor = {
     id: profile.id,
-    email: profile.email,
+    email: typeof ident.email === "string" && ident.email ? ident.email : profile.email,
     fullName: profile.full_name,
     role: profile.role as Role,
     token,

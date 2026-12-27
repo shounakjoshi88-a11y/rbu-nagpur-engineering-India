@@ -46,7 +46,20 @@ export function dbMsg(e: DbErrorLike | null | undefined): string {
   if (!e) return "Database error";
   if (e.code === "23505") return "Conflict: duplicate value";
   if (e.code === "42501") return "Forbidden by database policy";
-  if (e.code === "P0001" || e.code === "425P01") return e.message || "Operation rejected";
+  if (e.code === "P0001" || e.code === "425P01") return "Operation rejected";
   if (e.code === "22P02") return "Invalid value format";
   return "Database error";
+}
+
+/** Map RPC errors to clear HTTP statuses while keeping messages generic. */
+export function failRpc(reply: FastifyReply, e: DbErrorLike | null | undefined) {
+  const msg = e?.message || "";
+  if (/not found/i.test(msg)) return fail(reply, 404, "Not found");
+  if (/already decided|no longer pending|already approved|already pending|cannot submit/i.test(msg)) {
+    return fail(reply, 409, msg);
+  }
+  if (/access required|do not have access/i.test(msg)) {
+    return fail(reply, 403, msg);
+  }
+  return fail(reply, 400, dbMsg(e));
 }

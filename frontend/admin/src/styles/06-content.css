@@ -1,0 +1,210 @@
+/* Image dropzone, upload status, lists and empty states. */
+/* ---------- image dropzone / upload status ---------- */
+.dropzone {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 14px;
+  border: 1.5px dashed var(--border);
+  border-radius: 14px;
+  background: var(--wash);
+  transition:
+    border-color 0.2s,
+    background-color 0.2s;
+}
+.dropzone[data-state="working"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--sun) 8%, var(--paper));
+}
+.dropzone[data-state="working"] .dropzone__copy b {
+  animation: softPulse 1.1s ease-in-out infinite;
+}
+.dropzone[data-state="done"] {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--ok) 36%, var(--line));
+  background: color-mix(in srgb, var(--ok) 5%, var(--paper));
+}
+.dropzone[data-state="error"] {
+  border-color: color-mix(in srgb, var(--error) 50%, var(--line));
+  background: var(--danger);
+}
+.dropzone img {
+  width: 78px;
+  height: 78px;
+  flex: none;
+  object-fit: cover;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  box-shadow: 0 6px 14px rgb(20 20 19 / 0.1);
+}
+.dropzone--portrait img {
+  border-radius: 50%;
+}
+.dropzone__copy {
+  flex: 1 1 170px;
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.dropzone__copy b {
+  font-size: 0.94rem;
+}
+.dropzone__copy small {
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+.dropzone [data-pick] {
+  flex: none;
+}
+.uploadnote {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 0.83rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.uploadnote::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--line);
+}
+.uploadnote[data-state="working"] {
+  color: var(--accent);
+  font-weight: 600;
+}
+.uploadnote[data-state="working"]::before {
+  background: var(--sun);
+  animation: softPulse 0.9s ease-in-out infinite;
+}
+.uploadnote[data-state="done"] {
+  color: var(--ink);
+}
+.uploadnote[data-state="done"]::before {
+  background: var(--ok);
+}
+.uploadnote[data-state="error"] {
+  color: var(--error);
+  font-weight: 600;
+}
+.uploadnote[data-state="error"]::before {
+  background: var(--error);
+}
+@keyframes softPulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* ---------- list sections / empty / skeleton ---------- */
+.subsec {
+  margin-top: 6px;
+}
+.subsec__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 26px 0 12px;
+}
+.subsec__head h2 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+.subsec__head h2 svg {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.listcard {
+  padding-block: 8px;
+}
+.listcard .rowitem:first-child {
+  padding-top: 14px;
+}
+.listcard .rowitem:last-child {
+  padding-bottom: 14px;
+}
+.toolrow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.emptycard {
+  text-align: center;
+  padding: 44px 24px;
+}
+.emptycard--inline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 20px 14px;
+}
+.emptycard--inline .emptycard__icon {
+  width: 42px;
+  height: 42px;
+  margin: 0;
+}
+.emptycard--inline p {
+  margin: 0;
+}
+.emptycard__icon {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  margin: 0 auto 14px;
+  border-radius: 50%;
+  background: var(--wash);
+  color: var(--accent);
+}
+.emptycard__icon svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.emptycard h2 {
+  justify-content: center;
+  font-size: 1.5rem;
+  margin-bottom: 8px;
+}
+.emptycard p {
+  max-width: 46ch;
+  margin-inline: auto;
+}
+.skeleton-list {
+  display: grid;
+  gap: 12px;
+  margin-top: 8px;
+}
+.skeleton-list span {
+  display: block;
+  height: 84px;
+  border-radius: 16px;
+  background: linear-gradient(100deg, var(--wash) 20%, #fbfaf7 40%, var(--wash) 60%);
+  background-size: 220% 100%;
+  animation: shimmer 1.15s ease-in-out infinite;
+  border: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+}
+@keyframes shimmer {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -120% 0;
+  }
+}
+

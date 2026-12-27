@@ -1,0 +1,65 @@
+/* Footer */
+.foot {
+  font-size: 0.95rem;
+  padding-top: 56px;
+}
+.foot-grid {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr 1.2fr;
+  gap: 24px;
+  padding-bottom: 32px;
+}
+html[data-page="contact"] #reach,
+html[data-page="contact"] #contact-form,
+html[data-page="contact"] #visit {
+  scroll-margin-top: 104px;
+}
+@media (max-width: 1000px) {
+  html[data-page="contact"] #reach,
+  html[data-page="contact"] #contact-form,
+  html[data-page="contact"] #visit {
+    scroll-margin-top: 84px;
+  }
+}
+.foot img {
+  margin-bottom: 20px;
+  background: var(--paper);
+  padding: 10px;
+  border-radius: 6px;
+  width: 180px;
+}
+.foot h2 {
+  color: var(--ink);
+  font:
+    660 1.08rem "Geist",
+    sans-serif;
+  letter-spacing: 0;
+  margin-bottom: 12px;
+}
+.foot a {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  color: var(--light);
+  min-height: 44px;
+  text-decoration: none;
+  font-weight: 450;
+}
+.foot nav {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  column-gap: 12px;
+}
+.foot a:focus-visible,
+.closing .btn:focus-visible {
+  outline-color: var(--accent);
+}
+.base {
+  border-top: 1px solid var(--rule);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.86rem;
+  gap: 16px;
+  padding: 16px 0 calc(16px + env(safe-area-inset-bottom));
+}

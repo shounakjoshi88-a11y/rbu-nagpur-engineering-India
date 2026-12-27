@@ -18,25 +18,29 @@ function navigation(active: string, includeJoin = true) {
 }
 
 export function header(active: string) {
+  const joinButton =
+    active === "join"
+      ? ""
+      : `<a class="btn nav-join" href="join.html">
+          Join us
+          <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
+        </a>`;
   return `<a class="skip" href="#main">Skip to content</a>
     <header class="top">
       <div class="wrap bar">
         <a class="brand" href="index.html" aria-label="Engineering India RBU, home">
-          <img class="ei" width="122" height="65" src="/media/chapter.webp" alt="Engineering India" />
+          <img class="ei" width="1440" height="764" src="/media/chapter.webp" alt="Engineering India" />
           <span aria-hidden="true"></span>
           <img
             class="rbu"
-            width="153"
-            height="54"
+            width="3456"
+            height="1216"
             src="/media/university.webp"
             alt="Ramdeobaba University, Nagpur"
           />
         </a>
         <nav class="desktop" aria-label="Primary">${navigation(active, false)}</nav>
-        <a class="btn nav-join" href="join.html"${current(active, "join")}>
-          Join us
-          <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
-        </a>
+        ${joinButton}
         <details class="menu">
           <summary aria-label="Navigation menu">
             <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#menu"></use></svg
@@ -49,11 +53,37 @@ export function header(active: string) {
 }
 
 export function footer(active: string) {
+  // The contact page already has a dedicated "Follow the chapter" ledger, so
+  // its footer swaps the shared Connect column for in-page shortcuts instead
+  // of repeating the same three social links.
+  const thirdColumn =
+    active === "contact"
+      ? `<div>
+            <h2>On this page</h2>
+            <a href="#reach">Ways to reach us</a>
+            <a href="#contact-form">Write to us</a>
+            <a href="#visit">Campus address</a>
+          </div>`
+      : `<div>
+            <h2>Connect</h2>
+            <a class="social" href="https://www.instagram.com/engineeringindia_rbu/">
+              <svg aria-hidden="true" class="icon brand-icon brand-instagram"><use href="/assets/icons.svg#instagram"></use></svg>
+              Instagram
+            </a>
+            <a class="social" href="https://www.linkedin.com/company/engineeringindia-2047/">
+              <svg aria-hidden="true" class="icon brand-icon brand-linkedin"><use href="/assets/icons.svg#linkedin"></use></svg>
+              LinkedIn
+            </a>
+            <a class="social" href="https://www.youtube.com/@EngineeringIndia_RBU">
+              <svg aria-hidden="true" class="icon brand-icon brand-youtube"><use href="/assets/icons.svg#youtube"></use></svg>
+              YouTube
+            </a>
+          </div>`;
   return `<footer class="foot">
       <div class="wrap">
         <div class="foot-grid">
           <div>
-            <img class="ei" width="122" height="65" src="/media/chapter.webp" alt="Engineering India" />
+            <img class="ei" width="1440" height="764" src="/media/chapter.webp" alt="Engineering India" />
             <p>
               Ramdeobaba University
               <br />
@@ -67,21 +97,7 @@ export function footer(active: string) {
             <h2>Explore</h2>
             <nav aria-label="Footer">${navigation(active)}</nav>
           </div>
-          <div>
-            <h2>Connect</h2>
-            <a class="social" href="https://www.instagram.com/engineeringindia_rbu/">
-              Instagram
-              <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
-            </a>
-            <a class="social" href="https://www.linkedin.com/company/engineeringindia-2047/">
-              LinkedIn
-              <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
-            </a>
-            <a class="social" href="https://www.youtube.com/@EngineeringIndia_RBU">
-              YouTube
-              <svg aria-hidden="true" class="icon"><use href="/assets/icons.svg#arrow-up-right"></use></svg>
-            </a>
-          </div>
+          ${thirdColumn}
           <div>
             <h2>Get in touch</h2>
             <a href="mailto:engineeringindia@rbu.ac.in">engineeringindia@rbu.ac.in</a>

@@ -5,30 +5,56 @@ import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import { env } from "./config/env.js";
 import { publicRoutes } from "./modules/public.js";
-import { registerContent } from "./modules/content.js";
+import { contentRoutes } from "./modules/content/index.js";
 import { juniorRoutes } from "./modules/juniors.js";
-import { approvalRoutes } from "./modules/approvals.js";
-import { userRoutes } from "./modules/users.js";
+import { approvalRoutes } from "./modules/approvals/index.js";
+import { userRoutes } from "./modules/users/index.js";
+import { authRoutes } from "./modules/auth/index.js";
 import { auditRoutes } from "./modules/audit.js";
 import { notificationRoutes } from "./modules/notifications.js";
+import { deviceRoutes } from "./modules/devices.js";
 
 export async function buildApp() {
   const app = Fastify({
     logger: { redact: ["req.headers.authorization"] },
     bodyLimit: 256 * 1024,
-    trustProxy: env.trustProxy,
+    // env.trustProxy may be 1 (trust one Vercel hop); Fastify's types omit
+    // the numeric form although proxy-addr accepts it at runtime.
+    trustProxy: env.trustProxy as boolean,
   });
 
   await app.register(helmet);
   await app.register(rateLimit, { global: true, max: 300, timeWindow: "1 minute" });
-  await app.register(cors, { origin: env.adminOrigin });
+  await app.register(cors, {
+    origin: env.adminOrigin,
+    // @fastify/cors defaults to GET,HEAD,POST only; the admin app also sends
+    // PATCH and DELETE for approvals, account edits and removals.
+    methods: ["GET", "HEAD", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Authorization", "Content-Type"],
+    maxAge: 600,
+  });
 
   app.setErrorHandler((err, req, reply) => {
     const e = err as Error & { statusCode?: number };
     req.log.error(e);
     const status = e.statusCode || 500;
-    if (status < 500) return reply.code(status).send({ error: e.message });
+    if (status < 500) {
+      const safe: Record<number, string> = {
+        400: "Bad request",
+        401: "Unauthorized",
+        403: "Forbidden",
+        404: "Not found",
+        413: "Request body is too large",
+        415: "Unsupported media type",
+        429: "Too many requests",
+      };
+      return reply.code(status).send({ error: safe[status] || "Request could not be processed" });
+    }
     return reply.code(500).send({ error: "Internal server error" });
+  });
+
+  app.setNotFoundHandler((req, reply) => {
+    return reply.code(404).send({ error: "Not found" });
   });
 
   app.get("/", async () => ({
@@ -40,39 +66,15 @@ export async function buildApp() {
 
   await publicRoutes(app);
 
-  registerContent(app, {
-    path: "events",
-    table: "events",
-    subjectType: "event",
-    titleField: "title",
-    fields: ["title", "slug", "description", "venue", "starts_at", "ends_at", "image_url", "image_thumb_url"],
-    orderBy: "starts_at",
-    orderAsc: false,
-  });
-  registerContent(app, {
-    path: "posts",
-    table: "posts",
-    subjectType: "post",
-    titleField: "title",
-    fields: ["title", "slug", "excerpt", "body", "image_url", "image_thumb_url"],
-    orderBy: "created_at",
-    orderAsc: false,
-  });
-  registerContent(app, {
-    path: "team-members",
-    table: "team_members",
-    subjectType: "team_member",
-    titleField: "name",
-    fields: ["name", "role_title", "year", "branch", "photo_url", "photo_thumb_url", "email", "linkedin_url", "instagram_url", "sort_order"],
-    orderBy: "sort_order",
-    orderAsc: true,
-  });
+  contentRoutes(app);
 
   await juniorRoutes(app);
   await approvalRoutes(app);
   await userRoutes(app);
+  await authRoutes(app);
   await auditRoutes(app);
   await notificationRoutes(app);
+  await deviceRoutes(app);
 
   return app;
 }
