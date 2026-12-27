@@ -166,7 +166,6 @@
       const button = element("button", "", heading.textContent);
       button.type = "button";
       button.setAttribute("aria-haspopup", "dialog");
-      button.append(icon("arrow-up-right"));
       button.addEventListener("click", () => inspect(card));
       heading.replaceChildren(button);
       const img = card.querySelector("img");
